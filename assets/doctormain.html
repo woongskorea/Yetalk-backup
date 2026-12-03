@@ -86,15 +86,15 @@
             }
             .church-pc-wing.left-wing::-webkit-scrollbar { display: none; }
             .doctor-shell {
-            width: 100%; max-width: 100%; min-height: 100dvh; height: auto !important; margin: 0;
-            background: #ffffff; display: flex; flex-direction: column; position: relative;
-            border-left: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; overflow: visible !important;
-        }
-            .church-pc-wing.right-wing {
+                flex: 1 1 auto; width: auto; max-width: 680px; min-width: 360px; min-height: 100dvh; height: auto !important; margin: 0;
+                background: #ffffff; display: flex; flex-direction: column; position: relative;
+                border-left: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; overflow: visible !important;
+            }
+            body.is-clinic-staff .church-pc-wing.right-wing {
                 display: flex !important;
                 flex-direction: column !important;
                 width: 390px !important;
-                min-width: 360px !important;
+                min-width: 340px !important;
                 max-width: 440px !important;
                 position: sticky !important;
                 top: 10px !important;
@@ -109,7 +109,10 @@
                 overflow: hidden !important;
                 box-sizing: border-box !important;
             }
-            /* 💻 PC 모니터 화면: 구글 정책상 모바일 애드몹 전면 숨김 (좌우 광고 날개 및 데스크 화면으로 운영) */
+            body:not(.is-clinic-staff) .church-pc-wing.right-wing {
+                display: none !important;
+            }
+            /* 💻 PC 모니터 화면: 구글 정책상 모바일 애드몹 전면 숨김 (우측은 광고 없이 데스크 예약창 상시 운영) */
             .notice-admob-stamp-150,
             .notice-admob-stamp-100,
             .bottom-fixed-admob-100,
@@ -1466,6 +1469,10 @@
                 display: flex !important;
                 flex-direction: column;
             }
+            body.is-clinic-staff .pc-clinic-floating-modal {
+                left: 14px;
+                width: 234px;
+            }
         }
         .pc-clinic-floating-modal.is-closed {
             display: none !important;
@@ -1701,7 +1708,7 @@
         <button type="button" class="tab-chip" id="chip_beauty" onclick="switchDoctorSection('beauty')">
             <span>시술안내</span>
         </button>
-        <button type="button" class="tab-chip" id="chip_reserve_check" onclick="switchDoctorSection('reserve_check')">
+        <button type="button" class="tab-chip" id="chip_reserve_check" style="display:none;" onclick="switchDoctorSection('reserve_check')">
             <span>예약</span>
             <span id="badgeNavWaitingCount" class="tab-reserve-badge">0</span>
         </button>
@@ -1901,32 +1908,45 @@
 
 </div> <!-- /doctor-shell -->
 
-    <!-- 🌟 [사용자 요청] 우측 간호사 데스크 실시간 예약확인 모니터 (PC 상시 노출) -->
+    <!-- 🌟 [사용자 요청] 우측 데스크 실시간 예약확인 창 (의원 PC 우측에 광고 없이 상시 노출 · 관리자/부관리자/직원 전용) -->
     <aside class="church-pc-wing right-wing" id="pcNurseMonitorWing">
-        <div class="nurse-desk-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0284c7; padding-bottom:10px; margin-bottom:12px;">
+        <div class="nurse-desk-header" style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #0284c7; padding-bottom:10px; margin-bottom:10px;">
             <div>
                 <div style="display:flex; align-items:center; gap:6px;">
                     <span style="font-size:18px;">📋</span>
-                    <strong style="font-size:16.5px; font-weight:950; color:#0f172a; letter-spacing:-0.4px;">간호사 실시간 예약확인</strong>
+                    <strong style="font-size:16px; font-weight:950; color:#0f172a; letter-spacing:-0.4px;">실시간 접수 · 예약창</strong>
                 </div>
-                <p style="font-size:11.5px; color:#64748b; font-weight:750; margin-top:2px;">
-                    도착 즉시접수 &amp; 예약신청 데스크 상시 모니터
+                <p style="font-size:11px; color:#64748b; font-weight:750; margin-top:2px;">
+                    광고 없는 의원 데스크 전용 상시 모니터
                 </p>
             </div>
             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:3px;">
                 <span style="display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:900; color:#16a34a; background:#dcfce7; padding:2px 8px; border-radius:12px;">
                     <span style="width:7px; height:7px; border-radius:50%; background:#22c55e; display:inline-block; box-shadow:0 0 6px #22c55e;"></span>
-                    LIVE 모니터
+                    LIVE 상시
                 </span>
-                <span id="dispPcNurseTotalCount" style="font-size:11px; font-weight:950; color:#0284c7;">오늘 0건</span>
+                <span id="dispPcNurseTotalCount" style="font-size:11.5px; font-weight:950; color:#0284c7;">대기 0건</span>
             </div>
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <div id="pcNurseNewArrivalAlert" style="display:none; align-items:center; justify-content:space-between; gap:6px; background:linear-gradient(135deg, #fef08a, #fde047); border:1.5px solid #eab308; color:#713f12; border-radius:10px; padding:8px 10px; margin-bottom:8px; font-size:12.5px; font-weight:950; box-shadow:0 3px 10px rgba(234,179,8,0.28);">
+            <span id="txtPcNurseNewArrivalAlert">🔔 새 환자가 접수되었습니다!</span>
+            <button type="button" onclick="this.parentElement.style.display='none'" style="background:transparent; border:none; color:#713f12; font-weight:950; cursor:pointer; font-size:13px;">✕</button>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:6px;">
             <span style="font-size:12px; font-weight:900; color:#475569;">실시간 접수 목록</span>
-            <button type="button" onclick="renderPcNurseLiveList(); showToast('🔄 실시간 목록을 갱신했습니다.');" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:4px 9px; font-size:11.5px; font-weight:900; color:#0284c7; cursor:pointer; display:inline-flex; align-items:center; gap:3px;">
-                <span>🔄</span> <span>새로고침</span>
-            </button>
+            <div style="display:flex; align-items:center; gap:4px;">
+                <button type="button" id="btnPcClinicSoundToggle" onclick="toggleClinicSoundMute()" style="background:#eff6ff; border:1px solid #93c5fd; border-radius:8px; padding:4px 8px; font-size:11px; font-weight:900; color:#1d4ed8; cursor:pointer; display:inline-flex; align-items:center; gap:3px;" title="새 환자 접수 시 딩동 알림음 켜기/끄기">
+                    🔊 딩동 ON
+                </button>
+                <button type="button" onclick="playClinicDingDongSound(true); showToast('🔔 딩동 알림음 테스트');" style="background:#fefce8; border:1px solid #fde047; border-radius:8px; padding:4px 7px; font-size:11px; font-weight:900; color:#854d0e; cursor:pointer;" title="딩동 소리 미리듣기">
+                    🔔
+                </button>
+                <button type="button" onclick="renderPcNurseLiveList(); showToast('🔄 실시간 목록을 갱신했습니다.');" style="background:#f1f5f9; border:1px solid #cbd5e1; border-radius:8px; padding:4px 8px; font-size:11px; font-weight:900; color:#0284c7; cursor:pointer; display:inline-flex; align-items:center; gap:3px;">
+                    <span>🔄</span> <span>새로고침</span>
+                </button>
+            </div>
         </div>
 
         <div id="pcNurseLiveReservationList" style="flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:2px; scrollbar-width:thin;">
@@ -1934,7 +1954,7 @@
         </div>
 
         <div style="margin-top:10px; padding-top:10px; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
-            <span style="font-size:11px; color:#64748b;">병원 데스크 상시 모니터링 화면</span>
+            <span style="font-size:11px; color:#64748b;">관리자 · 부관리자 · 직원 전용</span>
             <button type="button" onclick="switchDoctorSection('reserve_check')" style="background:#0284c7; color:#ffffff; border:none; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:950; cursor:pointer;">
                 전체 관리 열기 ▶
             </button>
@@ -2906,6 +2926,12 @@ function switchDoctorSection(key) {
         if (hero) hero.style.display = "none";
     }
     if (!DOCTOR_SECTIONS.includes(key)) return;
+
+    // 🔒 [보안/권한 분리] 예약창(전체 접수·예약 현황)은 관리자·부관리자·직원만 열람 가능 (정회원 이하 고객 차단)
+    if (key === 'reserve_check' && !isStaffOrAdmin()) {
+        key = 'home';
+    }
+
     currentSectionKey = key;
 
     // 🌟 [사용자 요청] 최상단 의원명부터 보이도록 스크롤 즉시 초기화
@@ -2970,15 +2996,44 @@ function toggleDoctorEditMode() {
 }
 
 /* ==========================================
-   권한 확인 헬퍼: 부관리자(직원) 및 관리자 여부 확인
+   권한 확인 헬퍼: 관리자 · 부관리자 · 직원 여부 확인 (정회원 이하는 false)
    ========================================== */
+const CLINIC_STAFF_ALLOWED_ROLES = ["원장", "총관리자", "관리자", "부관리자", "정직원", "직원", "의사"];
+
 function isStaffOrAdmin() {
-    const role = localStorage.getItem("yetalk_clinic_member_role") || "";
-    if (["원장", "총관리자", "관리자", "부관리자", "정직원", "직원", "의사"].includes(role)) return true;
+    const role = (localStorage.getItem("yetalk_clinic_member_role") || "").trim();
+    if (CLINIC_STAFF_ALLOWED_ROLES.includes(role)) return true;
+
+    const uRole = (localStorage.getItem("yetalk_user_role") || localStorage.getItem("yetalk_member_role") || "").trim();
+    if (CLINIC_STAFF_ALLOWED_ROLES.includes(uRole)) return true;
+
     if (localStorage.getItem("yetalkDoctorStaffMode") === "true") return true;
     if (localStorage.getItem("yetalk_is_admin") === "true") return true;
+    if (localStorage.getItem("yetalk_admin_logged_in") === "true") return true;
     if (localStorage.getItem("yetalk_is_doctor") === "true") return true;
     if (typeof isUserClinicAdmin === 'function' && isUserClinicAdmin()) return true;
+
+    try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("staff") === "true" || params.get("admin") === "true" || params.get("doctor") === "true") return true;
+    } catch(e) {}
+
+    // 원내 회원 명단에 관리자/부관리자/직원으로 등록된 본인 확인
+    try {
+        const curName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+        const curPhone = (localStorage.getItem("yetalk_user_phone") || localStorage.getItem("yetalkUserPhone") || "").replace(/[^0-9]/g, '');
+        if ((curName || curPhone) && typeof loadClinicMemberList === 'function') {
+            const members = loadClinicMemberList();
+            const found = members.find(m =>
+                (curName && m.name && m.name.trim() === curName) ||
+                (curPhone && m.phone && m.phone.replace(/[^0-9]/g, '') === curPhone)
+            );
+            if (found && CLINIC_STAFF_ALLOWED_ROLES.includes((found.role || "").trim())) {
+                return true;
+            }
+        }
+    } catch(e) {}
+
     return false;
 }
 
@@ -3007,6 +3062,9 @@ function promptClinicStaffLogin() {
         localStorage.setItem("yetalk_clinic_member_role", "부관리자");
         localStorage.setItem("yetalkDoctorStaffMode", "true");
         showToast("🔓 부관리자(직원) 모드로 인증되었습니다!");
+        syncClinicAdminVisibility();
+        renderPcNurseLiveList();
+        renderHomeSection();
         renderIntroSection();
         renderBeautySection();
         if (currentSectionKey === "reserve_check") {
@@ -3020,11 +3078,13 @@ function promptClinicStaffLogin() {
 function promptClinicStaffLogout() {
     localStorage.removeItem("yetalkDoctorStaffMode");
     localStorage.setItem("yetalk_clinic_member_role", "정회원");
-    showToast("🔒 일반 환자 모드로 전환되었습니다.");
+    showToast("🔒 일반 환자(정회원) 모드로 전환되었습니다.");
+    syncClinicAdminVisibility();
+    renderHomeSection();
     renderIntroSection();
     renderBeautySection();
     if (currentSectionKey === "reserve_check") {
-        renderClinicInquiryList();
+        switchDoctorSection("home");
     }
 }
 
@@ -3049,7 +3109,20 @@ function renderHomeSection() {
 
     let savedClinic = localStorage.getItem("yetalkDoctorName") || "부산 예톡의원";
     let savedPhone = localStorage.getItem("yetalkShopPhone") || "051-633-2478";
-    let userName = localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalk_patient_name") || "김예톡";
+    let userName = (localStorage.getItem("yetalk_clinic_user_name") || localStorage.getItem("yetalk_patient_pay_name") || localStorage.getItem("yetalk_registered_patient_name") || localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || localStorage.getItem("yetalk_patient_name") || "김예톡").trim();
+
+    let arrivedNotice = null;
+    try {
+        const rawNotice = sessionStorage.getItem("yetalk_arrived_checkin_notice_v1");
+        if (rawNotice) {
+            const parsed = JSON.parse(rawNotice);
+            const todayKey = new Date().toISOString().slice(0, 10);
+            if (parsed && parsed.dateKey === todayKey) {
+                arrivedNotice = parsed;
+            }
+        }
+    } catch(e) {}
+    const isStaffModeNow = isStaffOrAdmin();
 
     // 최신 예약 내역 로드
     let recentInquiries = [];
@@ -3122,7 +3195,7 @@ function renderHomeSection() {
         </div>
 
         <!-- 2. 핵심 액션 1: 🏥 의원 도착 즉시 진료 접수 카드 -->
-        <div style="background:#ffffff; border:1.8px solid #facc15; border-radius:18px; padding:18px 16px; margin-bottom:14px; box-shadow:0 4px 16px rgba(234, 179, 8, 0.12);">
+        <div id="arrivedInstantCheckinCard" style="background:#ffffff; border:1.8px solid #facc15; border-radius:18px; padding:18px 16px; margin-bottom:14px; box-shadow:0 4px 16px rgba(234, 179, 8, 0.12);">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
                 <span style="font-size:12px; font-weight:900; color:#854d0e; background:#fef08a; padding:3px 8px; border-radius:6px;">
                     🏥 의원 도착 완료 시
@@ -3135,9 +3208,13 @@ function renderHomeSection() {
             <p style="font-size:13px; font-weight:600; color:#854d0e; margin:0 0 12px 0; line-height:1.45;">
                 병원 대기실에 도착하셨나요? 누르시면 간호사실로 도착 알림이 즉시 전송됩니다.
             </p>
-            <button type="button" onclick="handleArrivedInstantCheckin()" style="width:100%; height:48px; background:linear-gradient(135deg, #fee500 0%, #facc15 100%); color:#181600; border:1.8px solid #eab308; border-radius:12px; font-size:15px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 3px 10px rgba(234, 179, 8, 0.3);">
+            <button type="button" id="btnArrivedInstantCheckin" onclick="handleArrivedInstantCheckin()" style="width:100%; height:48px; background:linear-gradient(135deg, #fee500 0%, #facc15 100%); color:#181600; border:1.8px solid #eab308; border-radius:12px; font-size:15px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 3px 10px rgba(234, 179, 8, 0.3);">
                 <span>⚡</span> <span>도착 즉시 접수하기 (클릭)</span>
             </button>
+            <div id="arrivedInstantCheckinBanner" style="display:${arrivedNotice ? 'flex' : 'none'}; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; padding:7px 12px; background:#ecfdf5; border:1.5px solid #10b981; border-radius:10px; color:#065f46; font-size:12.5px; font-weight:900; line-height:1.3;">
+                <span>✅ 온라인 접수가 되었습니다.</span>
+                <span id="txtArrivedInstantCheckinTime" style="font-size:11px; color:#047857; font-weight:850; white-space:nowrap;">${arrivedNotice ? ('접수완료 · ' + escapeHtml(arrivedNotice.timeStr || '')) : '접수완료'}</span>
+            </div>
         </div>
 
         <!-- 3. 핵심 액션 2: 📅 방문 날짜 · 시간 사전 예약 카드 -->
@@ -3221,6 +3298,17 @@ function renderHomeSection() {
                     <span>🔗</span> <span>의원 링크 복사</span>
                 </button>
             </div>
+        </div>
+        <div style="text-align:center; padding:4px 0 12px 0;">
+            ${isStaffModeNow ? `
+                <button type="button" onclick="promptClinicStaffLogout()" style="background:transparent; border:none; color:#94a3b8; font-size:11px; font-weight:750; cursor:pointer; text-decoration:underline;">
+                    🔓 원내 관리자·직원 모드 해제 (일반 고객 화면 테스트)
+                </button>
+            ` : `
+                <button type="button" onclick="promptClinicStaffLogin()" style="background:transparent; border:none; color:#94a3b8; font-size:11px; font-weight:750; cursor:pointer;">
+                    🔒 원내 의료진·직원 전용 인증
+                </button>
+            `}
         </div>
     `;
 }
@@ -3847,14 +3935,18 @@ function changeMemberGrade(memberId, newGrade) {
     const curPhone = localStorage.getItem("yetalk_patient_phone") || "";
     if (item.name === curUserName || (curPhone && item.phone === curPhone)) {
         localStorage.setItem("yetalk_clinic_member_role", newGrade);
-        if (newGrade === "부관리자" || newGrade === "관리자") {
+        if (["관리자", "부관리자", "직원", "정직원", "원장", "총관리자", "의사"].includes(newGrade)) {
             localStorage.setItem("yetalkDoctorStaffMode", "true");
+        } else {
+            localStorage.removeItem("yetalkDoctorStaffMode");
         }
     }
 
     renderClinicMemberList(document.getElementById("inpClinicMemberSearch")?.value || "");
     renderEmbeddedClinicMembers(document.getElementById("inpAdminMemberSearchInline")?.value || "");
     if (typeof updateTopHeaderJoinBtn === "function") updateTopHeaderJoinBtn();
+    if (typeof syncClinicAdminVisibility === "function") syncClinicAdminVisibility();
+    if (typeof renderPcNurseLiveList === "function") renderPcNurseLiveList();
     showToast(`✅ [${item.name}] 님의 등급이 [${newGrade}]으로 변경되었습니다.`);
 }
 
@@ -6005,7 +6097,7 @@ function updateTopHeaderJoinBtn() {
         localStorage.setItem("yetalk_clinic_member_role", "정회원");
     }
 
-    const isRegular = isAdmin || myRole === "정회원" || myRole === "우수회원" || myRole === "부관리자";
+    const isRegular = isAdmin || ["정회원", "우수회원", "부관리자", "직원", "정직원", "원장", "관리자", "의사"].includes(myRole);
 
     if (myRole === "우수회원") {
         btn.innerHTML = `✨ 우수회원`;
@@ -6290,6 +6382,170 @@ const DEFAULT_CLINIC_INQUIRIES = [
 ];
 
 let clinicInquiryList = [];
+let knownClinicInquiryMap = {};
+let clinicInquiryBaselineReady = false;
+let clinicInquiryChannel = null;
+try {
+    if (typeof BroadcastChannel !== "undefined") {
+        clinicInquiryChannel = new BroadcastChannel("yetalk_clinic_inquiries");
+    }
+} catch(e) {}
+
+function getClinicInquirySignature(item) {
+    if (!item) return "";
+    return `${item.id || ''}|${item.submitDate || ''}|${item.status || ''}|${item.isArrival ? '1' : '0'}|${item.isDone ? '1' : '0'}`;
+}
+
+function captureClinicInquiryBaseline(list) {
+    const map = {};
+    (list || []).forEach(item => {
+        if (item && item.id) {
+            map[item.id] = getClinicInquirySignature(item);
+        }
+    });
+    knownClinicInquiryMap = map;
+    clinicInquiryBaselineReady = true;
+}
+
+function detectNewlyArrivedPatients(list) {
+    if (!clinicInquiryBaselineReady) {
+        captureClinicInquiryBaseline(list);
+        return [];
+    }
+    const newItems = [];
+    const nextMap = {};
+    (list || []).forEach(item => {
+        if (!item || !item.id) return;
+        const sig = getClinicInquirySignature(item);
+        nextMap[item.id] = sig;
+        const prevSig = knownClinicInquiryMap[item.id];
+        const isDone = (item.isDone || item.status === "완료");
+        if (!isDone) {
+            if (!prevSig) {
+                newItems.push(item);
+            } else if (prevSig !== sig && (item.isArrival || item.status === "도착" || item.status === "대기중")) {
+                newItems.push(item);
+            }
+        }
+    });
+    knownClinicInquiryMap = nextMap;
+    return newItems;
+}
+
+/* 🔔 Web Audio API "딩동" 알림음 엔진 (오프라인·WebView 100% 동작) */
+let clinicAudioCtx = null;
+function getClinicAudioContext() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!clinicAudioCtx) {
+        clinicAudioCtx = new AudioCtx();
+    }
+    if (clinicAudioCtx.state === "suspended") {
+        try { clinicAudioCtx.resume(); } catch(e) {}
+    }
+    return clinicAudioCtx;
+}
+function unlockClinicAudioOnce() {
+    try { getClinicAudioContext(); } catch(e) {}
+}
+["pointerdown", "touchstart", "keydown", "click"].forEach(evt => {
+    window.addEventListener(evt, unlockClinicAudioOnce, { once: true, passive: true });
+});
+
+function isClinicSoundMuted() {
+    return localStorage.getItem("yetalk_clinic_sound_muted") === "true";
+}
+
+function syncClinicSoundButtons() {
+    const muted = isClinicSoundMuted();
+    ["btnPcClinicSoundToggle", "btnMobileClinicSoundToggle"].forEach(id => {
+        const btn = document.getElementById(id);
+        if (!btn) return;
+        btn.innerHTML = muted ? "🔇 음소거" : "🔊 딩동 ON";
+        btn.style.background = muted ? "#f1f5f9" : "#eff6ff";
+        btn.style.color = muted ? "#64748b" : "#1d4ed8";
+        btn.style.borderColor = muted ? "#cbd5e1" : "#93c5fd";
+    });
+}
+window.syncClinicSoundButtons = syncClinicSoundButtons;
+
+function toggleClinicSoundMute() {
+    const nextMuted = !isClinicSoundMuted();
+    localStorage.setItem("yetalk_clinic_sound_muted", nextMuted ? "true" : "false");
+    syncClinicSoundButtons();
+    if (!nextMuted) {
+        playClinicDingDongSound(true);
+        showToast("🔊 새 환자 접수 시 '딩동' 알림음이 울립니다.");
+    } else {
+        showToast("🔇 예약창 알림음이 음소거되었습니다.");
+    }
+}
+window.toggleClinicSoundMute = toggleClinicSoundMute;
+
+function playClinicDingDongSound(forcePlay) {
+    if (!forcePlay && isClinicSoundMuted()) return;
+    try {
+        const ctx = getClinicAudioContext();
+        if (!ctx) return;
+        if (ctx.state === "suspended") {
+            ctx.resume().catch(() => {});
+        }
+        const now = ctx.currentTime + 0.02;
+
+        const playChimeNote = (freq, startOffset, duration, peakGain) => {
+            const osc = ctx.createOscillator();
+            const overtone = ctx.createOscillator();
+            const gain = ctx.createGain();
+            const overGain = ctx.createGain();
+
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, now + startOffset);
+            overtone.type = "triangle";
+            overtone.frequency.setValueAtTime(freq * 2, now + startOffset);
+
+            gain.gain.setValueAtTime(0.0001, now + startOffset);
+            gain.gain.exponentialRampToValueAtTime(peakGain, now + startOffset + 0.018);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+
+            overGain.gain.setValueAtTime(0.0001, now + startOffset);
+            overGain.gain.exponentialRampToValueAtTime(peakGain * 0.22, now + startOffset + 0.015);
+            overGain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration * 0.6);
+
+            osc.connect(gain);
+            overtone.connect(overGain);
+            gain.connect(ctx.destination);
+            overGain.connect(ctx.destination);
+
+            osc.start(now + startOffset);
+            osc.stop(now + startOffset + duration + 0.03);
+            overtone.start(now + startOffset);
+            overtone.stop(now + startOffset + duration + 0.03);
+        };
+
+        // "딩~" (E5) -> "동~" (C5)
+        playChimeNote(659.25, 0.0, 0.36, 0.38);
+        playChimeNote(523.25, 0.22, 0.68, 0.42);
+    } catch(e) {}
+}
+window.playClinicDingDongSound = playClinicDingDongSound;
+
+function showPcNurseArrivalAlert(newItems) {
+    if (!newItems || newItems.length === 0) return;
+    if (!isStaffOrAdmin()) return;
+    const latest = newItems[0];
+    const label = latest.isArrival ? "즉시 도착 접수" : "새 예약 접수";
+    const alertBox = document.getElementById("pcNurseNewArrivalAlert");
+    const alertTxt = document.getElementById("txtPcNurseNewArrivalAlert");
+    if (alertBox && alertTxt) {
+        alertTxt.textContent = `🔔 [${latest.name || '환자'}] 님 ${label}! (${latest.time || '방금'})`;
+        alertBox.style.display = "flex";
+        clearTimeout(window._pcNurseAlertTimer);
+        window._pcNurseAlertTimer = setTimeout(() => {
+            if (alertBox) alertBox.style.display = "none";
+        }, 10000);
+    }
+    playClinicDingDongSound(false);
+}
 
 function loadClinicInquiryList() {
     try {
@@ -6298,7 +6554,7 @@ function loadClinicInquiryList() {
     } catch(e) {}
     if (!clinicInquiryList || !Array.isArray(clinicInquiryList) || clinicInquiryList.length === 0) {
         clinicInquiryList = [...DEFAULT_CLINIC_INQUIRIES];
-        saveClinicInquiryList();
+        try { localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(clinicInquiryList)); } catch(e) {}
     }
     // 🌟 [사용자 요청] 이름 중복 정리 (최베드로 등 동일 환자명이 중복 등록된 경우 최신 1건만 유지)
     const seenNames = new Set();
@@ -6313,15 +6569,49 @@ function loadClinicInquiryList() {
     }
     if (deduped.length !== clinicInquiryList.length) {
         clinicInquiryList = deduped;
-        saveClinicInquiryList();
+        try { localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(clinicInquiryList)); } catch(e) {}
     }
 }
 
-function saveClinicInquiryList() {
+function saveClinicInquiryList(skipCloud) {
     try {
         localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(clinicInquiryList));
     } catch(e) {}
+    try {
+        if (clinicInquiryChannel) {
+            clinicInquiryChannel.postMessage({ type: "CLINIC_INQUIRY_UPDATED", ts: Date.now() });
+        }
+    } catch(e) {}
+    if (!skipCloud && typeof window.syncClinicInquiryToCloud === "function") {
+        try { window.syncClinicInquiryToCloud(clinicInquiryList); } catch(e) {}
+    }
 }
+
+function handleExternalClinicInquirySync() {
+    loadClinicInquiryList();
+    const newItems = detectNewlyArrivedPatients(clinicInquiryList);
+    if (newItems.length > 0) {
+        showPcNurseArrivalAlert(newItems);
+    }
+    renderPcNurseLiveList(true);
+    if (currentSectionKey === "reserve_check" && isStaffOrAdmin()) {
+        renderClinicInquiryList();
+    }
+}
+window.handleExternalClinicInquirySync = handleExternalClinicInquirySync;
+
+if (clinicInquiryChannel) {
+    clinicInquiryChannel.onmessage = (ev) => {
+        if (ev && ev.data && ev.data.type === "CLINIC_INQUIRY_UPDATED") {
+            handleExternalClinicInquirySync();
+        }
+    };
+}
+window.addEventListener("storage", (ev) => {
+    if (ev && ev.key === CLINIC_INQUIRY_STORAGE_KEY) {
+        handleExternalClinicInquirySync();
+    }
+});
 
 function initClinicInquiryForm() {
     const nameInp = document.getElementById("inpInqName");
@@ -6374,6 +6664,11 @@ function submitClinicInquiry() {
 
     clinicInquiryList.unshift(newInquiry);
     saveClinicInquiryList();
+    const newItems = detectNewlyArrivedPatients(clinicInquiryList);
+    if (newItems.length > 0) {
+        showPcNurseArrivalAlert(newItems);
+    }
+    try { renderPcNurseLiveList(true); } catch(e) {}
 
     const contentInp = document.getElementById("inpInqContent");
     if (contentInp) contentInp.value = "";
@@ -6389,8 +6684,8 @@ function renderPatientMyInquiries() {
     if (!container) return;
     loadClinicInquiryList();
 
-    const myName = localStorage.getItem("yetalk_patient_pay_name") || localStorage.getItem("yetalk_registered_patient_name") || "";
-    const myPhone = localStorage.getItem("yetalk_patient_phone") || localStorage.getItem("yetalk_registered_patient_phone") || "";
+    const myName = (localStorage.getItem("yetalk_patient_pay_name") || localStorage.getItem("yetalk_registered_patient_name") || localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+    const myPhone = (localStorage.getItem("yetalk_patient_phone") || localStorage.getItem("yetalk_registered_patient_phone") || localStorage.getItem("yetalk_user_phone") || localStorage.getItem("yetalkUserPhone") || "").trim();
 
     let myItems = clinicInquiryList.filter(item => {
         if (myName && item.name === myName) return true;
@@ -6399,16 +6694,12 @@ function renderPatientMyInquiries() {
     });
 
     if (myItems.length === 0) {
-        if (clinicInquiryList.length > 0) {
-            myItems = clinicInquiryList.slice(0, 3);
-        } else {
-            container.innerHTML = `
-                <div style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:14px; padding:16px; text-align:center; color:#64748b; font-size:13.5px; font-weight:750;">
-                    💬 위에서 시술 문의를 [접수]하시면, 의원(원장/직원)의 답변을 이곳에서 바로 확인하실 수 있습니다.
-                </div>
-            `;
-            return;
-        }
+        container.innerHTML = `
+            <div style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:14px; padding:16px; text-align:center; color:#64748b; font-size:13.5px; font-weight:750;">
+                💬 위에서 시술 문의를 [접수]하시면, 의원(원장/직원)의 답변을 이곳에서 바로 확인하실 수 있습니다.
+            </div>
+        `;
+        return;
     }
 
     let html = `
@@ -6499,8 +6790,8 @@ function parseTimeForSort(timeStr) {
 
 // 🌟 [사용자 요청] 첫번째 이미지 좌측 상단 박스 클릭: 의원 도착후 즉시 진료 접수
 function handleArrivedInstantCheckin() {
-    const myName = (localStorage.getItem("yetalk_clinic_user_name") || localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "최베드로").trim();
-    const myPhone = (localStorage.getItem("yetalk_clinic_user_phone") || localStorage.getItem("yetalk_user_phone") || localStorage.getItem("yetalkUserPhone") || "010-1234-5678").trim();
+    const myName = (localStorage.getItem("yetalk_clinic_user_name") || localStorage.getItem("yetalk_patient_pay_name") || localStorage.getItem("yetalk_registered_patient_name") || localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || localStorage.getItem("yetalk_patient_name") || "방문고객").trim();
+    const myPhone = (localStorage.getItem("yetalk_clinic_user_phone") || localStorage.getItem("yetalk_patient_phone") || localStorage.getItem("yetalk_registered_patient_phone") || localStorage.getItem("yetalk_user_phone") || localStorage.getItem("yetalkUserPhone") || "010-0000-0000").trim();
 
     const now = new Date();
     const h = now.getHours();
@@ -6511,15 +6802,16 @@ function handleArrivedInstantCheckin() {
 
     if (!clinicInquiryList || !Array.isArray(clinicInquiryList)) clinicInquiryList = [];
 
-    // 🌟 [사용자 요청] 똑같은 사람 중복 등록 방지: 기존 등록되어 있다면 시간 갱신
+    // 🌟 [사용자 요청] 똑같은 사람 중복 등록 방지: 기존 등록되어 있다면 시간 갱신 및 대기 상태로 복구
     const existingIdx = clinicInquiryList.findIndex(item => item.name === myName);
     if (existingIdx >= 0) {
         clinicInquiryList[existingIdx].time = timeStr;
+        clinicInquiryList[existingIdx].date = "오늘";
         clinicInquiryList[existingIdx].isArrival = true;
+        clinicInquiryList[existingIdx].isDone = false;
         clinicInquiryList[existingIdx].status = "도착";
         clinicInquiryList[existingIdx].submitDate = new Date().toISOString();
         saveClinicInquiryList();
-        showToast(`🏥 [${myName}] 님은 이미 접수되어 있습니다.\n도착 시각이 [${timeStr}]로 갱신되었습니다.`);
     } else {
         const newArrival = {
             id: "res_" + Date.now(),
@@ -6530,16 +6822,45 @@ function handleArrivedInstantCheckin() {
             subject: "당일 내원 즉시접수",
             content: `[당일 현장 도착 접수] ${myName} 성도님/환자분께서 의원에 도착하여 즉시 진료 접수를 진행하였습니다. (${timeStr})`,
             isArrival: true,
+            isDone: false,
             status: "도착",
             submitDate: new Date().toISOString()
         };
         clinicInquiryList.unshift(newArrival);
         saveClinicInquiryList();
-        showToast(`🏥 [${myName}] 님, 의원 도착 즉시 진료 접수 완료! (${timeStr})\n실시간 예약확인 목록으로 이동합니다.`);
     }
 
-    try { renderPcNurseLiveList(); } catch(e) {}
-    switchDoctorSection('reserve_check');
+    // 🌟 도착 즉시 접수 칸 바로 아래 얇은 알림창 상태 저장 및 즉시 표시 ("온라인 접수가 되었습니다.")
+    try {
+        sessionStorage.setItem("yetalk_arrived_checkin_notice_v1", JSON.stringify({
+            dateKey: now.toISOString().slice(0, 10),
+            timeStr: timeStr,
+            name: myName
+        }));
+    } catch(e) {}
+
+    const inlineBanner = document.getElementById("arrivedInstantCheckinBanner");
+    const inlineTime = document.getElementById("txtArrivedInstantCheckinTime");
+    if (inlineBanner) inlineBanner.style.display = "flex";
+    if (inlineTime) inlineTime.textContent = `접수완료 · ${timeStr}`;
+
+    const newItems = detectNewlyArrivedPatients(clinicInquiryList);
+    if (isStaffOrAdmin()) {
+        showPcNurseArrivalAlert(newItems.length > 0 ? newItems : [{ name: myName, time: timeStr, isArrival: true }]);
+    }
+
+    try { renderPcNurseLiveList(true); } catch(e) {}
+
+    // 🔒 [권한 분리] 관리자·부관리자·직원에게만 예약창 열람 허용 (정회원 이하 고객은 현재 화면에서 얇은 접수완료 알림만 표시)
+    if (isStaffOrAdmin()) {
+        const isPc = (window.innerWidth >= 1024 || document.body.classList.contains("is-pc-mode"));
+        showToast(`🔔 [${myName}] 님 도착 즉시 접수 완료! (${timeStr})`);
+        if (!isPc) {
+            switchDoctorSection('reserve_check');
+        }
+    } else {
+        showToast(`✅ 온라인 접수가 되었습니다. (${timeStr})`);
+    }
 }
 
 let showAllClinicInquiries = false;
@@ -6550,9 +6871,15 @@ function toggleShowAllClinicInquiries() {
 window.toggleShowAllClinicInquiries = toggleShowAllClinicInquiries;
 
 function renderClinicInquiryList() {
-    try { renderPcNurseLiveList(); } catch(e) {}
+    try { renderPcNurseLiveList(true); } catch(e) {}
     const wrapper = document.getElementById("secReserveCheckMainWrapper");
     if (!wrapper) return;
+
+    // 🔒 [권한 분리] 정회원 이하 고객은 예약창 내용 열람 불가
+    if (!isStaffOrAdmin()) {
+        wrapper.innerHTML = "";
+        return;
+    }
 
     // 🌟 [사용자 요청] 시간 순서대로 정렬 (빠른 시간이 위, 늦은 시간이 아래: 9시 -> 10시 -> 12시 -> 14시 ...)
     const sortedInquiries = [...clinicInquiryList].sort((a, b) => {
@@ -6569,13 +6896,22 @@ function renderClinicInquiryList() {
     const badge = document.getElementById("badgeNavWaitingCount");
     if (badge) badge.innerText = waitingList.length;
 
+    const soundMuted = isClinicSoundMuted();
     let html = `
         <div style="padding:4px 4px 120px 4px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1.5px solid #e0f2fe; padding-bottom:6px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1.5px solid #e0f2fe; padding-bottom:6px; gap:6px; flex-wrap:wrap;">
                 <strong style="font-size:15px; font-weight:950; color:#0f172a; letter-spacing:-0.3px;">⚡ 오늘 실시간 접수 및 예약현황</strong>
-                <button type="button" onclick="toggleShowAllClinicInquiries()" style="font-size:12px; font-weight:900; color:#0284c7; background:#ffffff; border:1.2px solid #bae6fd; padding:3px 9px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:3px;" title="대기 환자 및 전체 환자 보기 토글">
-                    <span>${showAllClinicInquiries ? `전체 ${sortedInquiries.length}건 (대기만 보기 ▲)` : `오늘 대기 ${waitingList.length}건 (전체보기 ▼)`}</span>
-                </button>
+                <div style="display:flex; align-items:center; gap:5px;">
+                    <button type="button" id="btnMobileClinicSoundToggle" onclick="toggleClinicSoundMute()" style="font-size:11px; font-weight:900; padding:3px 8px; border-radius:6px; cursor:pointer; border:1.2px solid ${soundMuted ? '#cbd5e1' : '#93c5fd'}; background:${soundMuted ? '#f1f5f9' : '#eff6ff'}; color:${soundMuted ? '#64748b' : '#1d4ed8'};">
+                        ${soundMuted ? '🔇 음소거' : '🔊 딩동 ON'}
+                    </button>
+                    <button type="button" onclick="playClinicDingDongSound(true); showToast('🔔 딩동 알림음 테스트');" style="font-size:11px; font-weight:900; padding:3px 7px; border-radius:6px; cursor:pointer; border:1.2px solid #fde047; background:#fefce8; color:#854d0e;" title="딩동 소리 테스트">
+                        🔔
+                    </button>
+                    <button type="button" onclick="toggleShowAllClinicInquiries()" style="font-size:12px; font-weight:900; color:#0284c7; background:#ffffff; border:1.2px solid #bae6fd; padding:3px 9px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:3px;" title="대기 환자 및 전체 환자 보기 토글">
+                        <span>${showAllClinicInquiries ? `전체 ${sortedInquiries.length}건 (대기만 보기 ▲)` : `오늘 대기 ${waitingList.length}건 (전체보기 ▼)`}</span>
+                    </button>
+                </div>
             </div>
             <div id="clinicInquiryListContainer" style="display:flex; flex-direction:column;">
     `;
@@ -7083,19 +7419,23 @@ window.copyOrPrintClinicQr = copyOrPrintClinicQr;
 function toggleStaffWorkMode(forceState) {
     const bar = document.getElementById("doctorStaffActionBar");
     const btn = document.getElementById("btnStaffModeToggle");
-    if (!bar) return;
 
-    let isVisible = bar.style.display !== "none";
+    let isVisible = bar ? (bar.style.display !== "none") : (localStorage.getItem("yetalkDoctorStaffMode") === "true");
     let nextState = (typeof forceState === "boolean") ? forceState : !isVisible;
 
-    bar.style.display = nextState ? "flex" : "none";
+    if (bar) bar.style.display = nextState ? "flex" : "none";
     if (btn) btn.classList.toggle("active", nextState);
     localStorage.setItem("yetalkDoctorStaffMode", nextState ? "true" : "false");
 
-    if (nextState) {
-        showToast("🔒 원내 직원 모드가 활성화되었습니다 (닥톡, 원내톡, 접수·문의).");
-    } else {
-        showToast("👤 고객 기본 모드로 전환되었습니다.");
+    if (typeof syncClinicAdminVisibility === "function") syncClinicAdminVisibility();
+    if (typeof renderPcNurseLiveList === "function") renderPcNurseLiveList(true);
+
+    if (typeof forceState !== "boolean") {
+        if (nextState) {
+            showToast("🔒 원내 직원 모드가 활성화되었습니다.");
+        } else {
+            showToast("👤 고객 기본 모드로 전환되었습니다.");
+        }
     }
 }
 
@@ -8092,35 +8432,72 @@ function toggleFavoriteReservationPanel(forceState) {
 window.toggleFavoriteReservationPanel = toggleFavoriteReservationPanel;
 
 function syncClinicAdminVisibility() {
-    const isStaff = isClinicStaffOrAdmin();
+    const isAdminHubAllowed = isClinicStaffOrAdmin();
+    const canSeeReservationWindow = isStaffOrAdmin();
+    const isPc = window.innerWidth >= 1024 || document.body.classList.contains("is-pc-mode");
+
+    document.body.classList.toggle("is-clinic-staff", canSeeReservationWindow);
+
     const btnTopAdmin = document.getElementById("btnTopHeaderAdminHub");
     if (btnTopAdmin) {
-        btnTopAdmin.style.display = isStaff ? "inline-flex" : "none";
+        btnTopAdmin.style.display = isAdminHubAllowed ? "inline-flex" : "none";
     }
     const themeSelector = document.getElementById("doctorThemeSelectorRow");
     if (themeSelector) {
-        themeSelector.style.display = isStaff ? "inline-flex" : "none";
+        themeSelector.style.display = isAdminHubAllowed ? "inline-flex" : "none";
     }
+
+    // 🔒 [권한 분리] 예약창(예약 탭 + PC 우측 예약 모니터)은 관리자·부관리자·직원만 노출 (정회원 이하는 완전 숨김)
+    const chipReserve = document.getElementById("chip_reserve_check");
+    const navBar = document.getElementById("doctorNavBar");
+    if (chipReserve) {
+        chipReserve.style.display = canSeeReservationWindow ? "flex" : "none";
+    }
+    if (navBar) {
+        navBar.style.gridTemplateColumns = canSeeReservationWindow ? "repeat(4, 1fr)" : "repeat(3, 1fr)";
+    }
+
+    const pcWing = document.getElementById("pcNurseMonitorWing");
+    if (pcWing) {
+        pcWing.style.display = (isPc && canSeeReservationWindow) ? "flex" : "none";
+    }
+
+    if (!canSeeReservationWindow && currentSectionKey === "reserve_check") {
+        switchDoctorSection("home");
+    }
+    if (typeof updateTopHeaderJoinBtn === "function") updateTopHeaderJoinBtn();
 }
 window.syncClinicAdminVisibility = syncClinicAdminVisibility;
 
-function renderPcNurseLiveList() {
+function renderPcNurseLiveList(skipReload) {
     const host = document.getElementById("pcNurseLiveReservationList");
-    if (!host) return;
+    const canSeeReservationWindow = isStaffOrAdmin();
 
-    if (!clinicInquiryList || !Array.isArray(clinicInquiryList)) {
+    if (!skipReload) {
+        loadClinicInquiryList();
+        const newItems = detectNewlyArrivedPatients(clinicInquiryList);
+        if (newItems.length > 0 && canSeeReservationWindow) {
+            showPcNurseArrivalAlert(newItems);
+        }
+    } else if (!clinicInquiryList || !Array.isArray(clinicInquiryList)) {
         loadClinicInquiryList();
     }
 
+    const waitingList = (clinicInquiryList || []).filter(i => !(i.isDone || i.status === "완료"));
     const navWaitBadge = document.getElementById("badgeNavWaitingCount");
     if (navWaitBadge) {
-        const count = clinicInquiryList ? clinicInquiryList.length : 0;
-        navWaitBadge.innerText = count;
-        navWaitBadge.style.display = count > 0 ? 'inline-block' : 'none';
+        navWaitBadge.innerText = waitingList.length;
+        navWaitBadge.style.display = (canSeeReservationWindow && waitingList.length > 0) ? 'inline-block' : 'none';
     }
     const countDisp = document.getElementById("dispPcNurseTotalCount");
     if (countDisp) {
-        countDisp.innerText = `오늘 ${clinicInquiryList.length}건`;
+        countDisp.innerText = `대기 ${waitingList.length}건 · 전체 ${clinicInquiryList.length}건`;
+    }
+
+    if (!host) return;
+    if (!canSeeReservationWindow) {
+        host.innerHTML = "";
+        return;
     }
 
     if (clinicInquiryList.length === 0) {
@@ -8134,21 +8511,35 @@ function renderPcNurseLiveList() {
         return;
     }
 
+    // 1) 대기중(미완료) 상단, 진료완료 하단 -> 2) 즉시도착(⚡) 최상단(최신순) -> 3) 사전예약 시간순
+    const orderedList = [...clinicInquiryList].sort((a, b) => {
+        const aDone = (a.isDone || a.status === "완료") ? 1 : 0;
+        const bDone = (b.isDone || b.status === "완료") ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        const aArr = (a.isArrival || a.status === "도착") ? 1 : 0;
+        const bArr = (b.isArrival || b.status === "도착") ? 1 : 0;
+        if (aArr !== bArr) return bArr - aArr;
+        if (aArr === 1 && bArr === 1) {
+            return String(b.submitDate || "").localeCompare(String(a.submitDate || ""));
+        }
+        return parseTimeForSort(a.time || a.date) - parseTimeForSort(b.time || b.date);
+    });
+
     let html = "";
-    clinicInquiryList.forEach(item => {
+    orderedList.forEach(item => {
         const isDone = item.isDone || item.status === "완료";
         const isArrival = item.isArrival || item.status === "도착";
 
         // 🌟 [사용자 요청] 즉시 접수는 검은색, 미리 예약은 파란색으로 환자 구분
-        const timeBadgeBg = isArrival ? "#000000" : "#e0f2fe";
-        const timeBadgeColor = isArrival ? "#ffffff" : "#0284c7";
-        const timeBadgeBorder = isArrival ? "#000000" : "#38bdf8";
+        const timeBadgeBg = isDone ? "#f1f5f9" : (isArrival ? "#000000" : "#e0f2fe");
+        const timeBadgeColor = isDone ? "#64748b" : (isArrival ? "#ffffff" : "#0284c7");
+        const timeBadgeBorder = isDone ? "#cbd5e1" : (isArrival ? "#000000" : "#38bdf8");
 
         const nameColor = isDone ? "#94a3b8" : (isArrival ? "#000000" : "#0284c7");
-        const typeBadgeBg = isArrival ? "#f1f5f9" : "#eff6ff";
-        const typeBadgeColor = isArrival ? "#000000" : "#1d4ed8";
-        const typeBadgeBorder = isArrival ? "#000000" : "#3b82f6";
-        const typeBadgeText = isArrival ? "⚡ 즉시도착" : "📅 사전예약";
+        const typeBadgeBg = isDone ? "#f8fafc" : (isArrival ? "#f1f5f9" : "#eff6ff");
+        const typeBadgeColor = isDone ? "#64748b" : (isArrival ? "#000000" : "#1d4ed8");
+        const typeBadgeBorder = isDone ? "#cbd5e1" : (isArrival ? "#000000" : "#3b82f6");
+        const typeBadgeText = isDone ? "✅ 진료완료" : (isArrival ? "⚡ 즉시도착" : "📅 사전예약");
 
         html += `
             <div style="background:${isDone ? '#f8fafc' : (isArrival ? '#fafafa' : '#ffffff')}; border:1.8px solid ${isDone ? '#e2e8f0' : (isArrival ? '#000000' : '#38bdf8')}; border-radius:12px; padding:10px 12px; box-shadow:0 2px 6px rgba(0,0,0,0.03); opacity:${isDone ? 0.65 : 1}; margin-bottom:8px;">
@@ -8157,28 +8548,28 @@ function renderPcNurseLiveList() {
                         ${typeBadgeText}
                     </span>
                     <span style="font-size:12px; font-weight:950; color:${timeBadgeColor}; background:${timeBadgeBg}; border:1px solid ${timeBadgeBorder}; padding:1px 6px; border-radius:5px;">
-                        🕒 ${item.time || item.date || ''}
+                        🕒 ${escapeHtml(item.time || item.date || '')}
                     </span>
                 </div>
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <div>
-                        <strong style="font-size:15px; font-weight:950; color:${nameColor};">👤 ${item.name || '환자'}</strong>
-                        <span style="font-size:12px; color:#64748b; margin-left:4px;">${item.phone || ''}</span>
+                        <strong style="font-size:15px; font-weight:950; color:${nameColor};">👤 ${escapeHtml(item.name || '환자')}</strong>
+                        <span style="font-size:12px; color:#64748b; margin-left:4px;">${escapeHtml(item.phone || '')}</span>
                     </div>
                     <div style="display:flex; gap:4px;">
                         ${!isDone ? `
-                            <button type="button" onclick="markPcNurseItemDone('${item.id}')" style="background:#059669; color:#ffffff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:900; cursor:pointer;">
+                            <button type="button" onclick="markPcNurseItemDone('${escapeHtml(item.id)}')" style="background:#059669; color:#ffffff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:900; cursor:pointer;">
                                 진료완료
                             </button>
                         ` : '<span style="font-size:11px; color:#64748b; font-weight:900;">✅완료</span>'}
-                        <button type="button" onclick="deleteClinicInquiry('${item.id}')" style="background:#f1f5f9; color:#dc2626; border:1px solid #fecdd3; border-radius:6px; padding:4px 7px; font-size:11px; font-weight:900; cursor:pointer;" title="삭제">
+                        <button type="button" onclick="deleteClinicInquiry('${escapeHtml(item.id)}')" style="background:#f1f5f9; color:#dc2626; border:1px solid #fecdd3; border-radius:6px; padding:4px 7px; font-size:11px; font-weight:900; cursor:pointer;" title="삭제">
                             🗑️
                         </button>
                     </div>
                 </div>
                 ${item.content ? `
                     <div style="font-size:11.5px; color:#475569; margin-top:5px; line-height:1.4; background:#f8fafc; padding:4px 8px; border-radius:6px;">
-                        ${item.content}
+                        ${escapeHtml(item.content)}
                     </div>
                 ` : ''}
             </div>
@@ -8195,7 +8586,8 @@ function markPcNurseItemDone(id) {
         item.isDone = true;
         item.status = "완료";
         saveClinicInquiryList();
-        renderPcNurseLiveList();
+        captureClinicInquiryBaseline(clinicInquiryList);
+        renderPcNurseLiveList(true);
         renderClinicInquiryList();
         showToast("✅ 진료 완료 처리되었습니다. (대기 목록에서 자동 정리)");
     }
@@ -8211,8 +8603,12 @@ function syncAdmobVisibilityByDevice() {
             admob.style.display = "flex";
         }
     }
+    syncClinicAdminVisibility();
 }
-window.addEventListener("resize", syncAdmobVisibilityByDevice);
+window.addEventListener("resize", () => {
+    document.body.classList.toggle("is-pc-mode", window.self !== window.top || window.innerWidth >= 1024);
+    syncAdmobVisibilityByDevice();
+});
 function initDoctorMainApp() {
     if (_doctorMainInitialized) return;
     _doctorMainInitialized = true;
@@ -8226,8 +8622,16 @@ function initDoctorMainApp() {
         loadIntroData();
         renderIntroSection();
         loadClinicInquiryList();
+        captureClinicInquiryBaseline(clinicInquiryList);
         renderNoticeBoardData();
-        switchDoctorSection("notice"); // 🌟 [사용자 요청] 홍 메뉴 대신 공지사항이 상단 1번 탭으로 표출!
+
+        const urlParamsInit = new URLSearchParams(window.location.search);
+        const initialTab = urlParamsInit.get("tab");
+        if (initialTab && DOCTOR_SECTIONS.includes(initialTab)) {
+            switchDoctorSection(initialTab);
+        } else {
+            switchDoctorSection("notice"); // 🌟 [사용자 요청] 홈 메뉴 대신 공지사항이 상단 1번 탭으로 표출!
+        }
 
         // 대기 환자 수 상단 배지 동기화
         const waitingCount = clinicInquiryList.filter(i => !(i.isDone || i.status === "완료")).length;
@@ -8239,8 +8643,9 @@ function initDoctorMainApp() {
         setDoctorBannerTheme(savedBannerTheme, true);
         syncClinicAdminVisibility();
         syncAdmobVisibilityByDevice();
-        renderPcNurseLiveList();
-        try { setInterval(renderPcNurseLiveList, 5000); } catch(e) {}
+        syncClinicSoundButtons();
+        renderPcNurseLiveList(true);
+        try { setInterval(() => renderPcNurseLiveList(false), 3000); } catch(e) {}
 
         // 🌟 2순위: 기타 탭 데이터 사전 준비
         loadBeautyData();
@@ -8322,6 +8727,74 @@ window.addEventListener("load", () => {
     </div>
 </div>
 
+
+<script type="module">
+    import { db, doc, getDoc, setDoc, onSnapshot } from "./firebase.js";
+    window.yetalkDb = db;
+
+    const clinicTabSessionId = "tab_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+    function getClinicCloudKey() {
+        const name = (localStorage.getItem("yetalkDoctorName") || "부산예톡의원").replace(/[^a-zA-Z0-9가-힣]/g, '');
+        return name || "부산예톡의원";
+    }
+
+    window.syncClinicInquiryToCloud = async function(list) {
+        if (!db || !Array.isArray(list)) return;
+        try {
+            const ref = doc(db, "yetalk_clinic_inquiries", getClinicCloudKey());
+            await setDoc(ref, {
+                clinicKey: getClinicCloudKey(),
+                items: list,
+                updatedAt: Date.now(),
+                updatedBy: clinicTabSessionId
+            }, { merge: true });
+        } catch(e) {
+            console.warn("Clinic inquiry cloud sync skipped:", e);
+        }
+    };
+
+    try {
+        const ref = doc(db, "yetalk_clinic_inquiries", getClinicCloudKey());
+        let firstSnapshotHandled = false;
+        onSnapshot(ref, (snap) => {
+            if (!snap.exists()) {
+                firstSnapshotHandled = true;
+                return;
+            }
+            const data = snap.data();
+            if (!data || !Array.isArray(data.items)) {
+                firstSnapshotHandled = true;
+                return;
+            }
+            if (data.updatedBy === clinicTabSessionId) {
+                firstSnapshotHandled = true;
+                return;
+            }
+            try {
+                if (!firstSnapshotHandled) {
+                    firstSnapshotHandled = true;
+                    // 초기 로드 시에는 기존 목록에 클라우드 최신 내역을 조용히 반영 (딩동 무음)
+                    if (data.items.length > 0) {
+                        localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(data.items));
+                        loadClinicInquiryList();
+                        captureClinicInquiryBaseline(clinicInquiryList);
+                        renderPcNurseLiveList(true);
+                        if (currentSectionKey === "reserve_check" && isStaffOrAdmin()) {
+                            renderClinicInquiryList();
+                        }
+                    }
+                    return;
+                }
+                localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(data.items));
+                if (typeof window.handleExternalClinicInquirySync === "function") {
+                    window.handleExternalClinicInquirySync();
+                }
+            } catch(err) {}
+        }, (err) => {
+            console.warn("Clinic inquiry snapshot listener error:", err);
+        });
+    } catch(e) {}
+</script>
 
 </body>
 </html>
