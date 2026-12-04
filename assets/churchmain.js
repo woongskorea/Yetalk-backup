@@ -376,6 +376,7 @@ function goToLiveWorship(tabKey) {
 }
 
 function goToDetailPage(secId, targetLink) {
+    if (typeof stopOtherCardVideos === "function") stopOtherCardVideos(-1);
     sessionStorage.setItem("church_last_active_card_idx", secId.toString());
     const curChurch = sessionStorage.getItem("yetalk_viewing_church") || localStorage.getItem("yetalkChurchName") || "부산제일감리교회";
     const mode = localStorage.getItem("yetalk_current_church_mode") || "home";
@@ -700,7 +701,7 @@ function renderChurchView() {
     `;
     vp.appendChild(footerCard);
 
-    updateSlideContent(1, 0);
+    updateSlideContent(activeSecId, currentSlideIndices[activeSecId] || 0);
 }
 
 function changeCardSlide(secId, dir) {
@@ -728,6 +729,30 @@ function extractChurchCardYtId(url) {
     return "";
 }
 
+function stopOtherCardVideos(keepSecId) {
+    MENU_DEFINITIONS.forEach(m => {
+        if (m.id === keepSecId) return;
+        const wrap = document.getElementById(`slide_video_wrap_${m.id}`);
+        if (wrap && wrap.innerHTML) {
+            const iframe = wrap.querySelector("iframe");
+            if (iframe && iframe.contentWindow) {
+                try {
+                    iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "*");
+                    iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: "stopVideo", args: [] }), "*");
+                } catch (e) {}
+            }
+            wrap.innerHTML = "";
+            wrap.style.display = "none";
+        }
+        const imgEl = document.getElementById(`slide_img_${m.id}`);
+        const curSlide = churchSlideData[m.id] && churchSlideData[m.id][currentSlideIndices[m.id] || 0];
+        if (imgEl && !(curSlide && curSlide.isAdmob250)) {
+            imgEl.style.display = "block";
+        }
+    });
+}
+window.stopOtherCardVideos = stopOtherCardVideos;
+
 function updateSlideContent(secId, idx) {
     const slides = churchSlideData[secId];
     if (!slides || !slides[idx]) return;
@@ -752,7 +777,7 @@ function updateSlideContent(secId, idx) {
         if (prayBannerEl) {
             prayBannerEl.style.display = (idx === 0 && !useVideo) ? "flex" : "none";
         }
-        if (useVideo && videoWrap) {
+        if (useVideo && videoWrap && secId === activeSecId && !document.hidden) {
             if (imgEl) imgEl.style.display = "none";
             videoWrap.style.display = "block";
             const targetSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=0&loop=1&playlist=${ytId}&controls=1&rel=0&playsinline=1&enablejsapi=1`;
@@ -849,6 +874,8 @@ function setupSectionObserver() {
                 }
                 activeSecId = closestIdx;
                 try { sessionStorage.setItem("church_last_active_card_idx", closestIdx.toString()); } catch(e){}
+                stopOtherCardVideos(closestIdx);
+                updateSlideContent(closestIdx, currentSlideIndices[closestIdx] || 0);
                 updateChipsBar(closestIdx);
                 checkAdmobFooterExclusion();
             }
@@ -927,6 +954,8 @@ function scrollToCard(index) {
 
     activeSecId = index;
     try { sessionStorage.setItem("church_last_active_card_idx", index.toString()); } catch(e){}
+    stopOtherCardVideos(index);
+    updateSlideContent(index, currentSlideIndices[index] || 0);
     updateChipsBar(index);
     const target = document.getElementById(`section_card_${index}`);
     const vp = document.getElementById("churchViewport");
@@ -1541,10 +1570,23 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
+// 🌟 다른 화면/페이지/예톡홈 이동 시 교회 카드 유튜브 소리 즉시 차단
+window.addEventListener("pagehide", () => stopOtherCardVideos(-1));
+window.addEventListener("beforeunload", () => stopOtherCardVideos(-1));
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        stopOtherCardVideos(-1);
+    } else {
+        updateSlideContent(activeSecId, currentSlideIndices[activeSecId] || 0);
+    }
+});
+
 // 🌟 [PC 100% 호환 연동] 부모 창(yetalktv.html)으로부터 메뉴 이동 및 데이터 새로고침 수신
 window.addEventListener("message", (event) => {
     if (!event.data) return;
-    if (event.data.type === "YETALK_NAVIGATE_CARD") {
+    if (event.data.type === "YETALK_PAUSE_MEDIA" || event.data.type === "YETALK_STOP_AUDIO") {
+        stopOtherCardVideos(-1);
+    } else if (event.data.type === "YETALK_NAVIGATE_CARD") {
         const idx = typeof event.data.index === "number" ? event.data.index : 0;
         if (typeof scrollToCard === "function") {
             scrollToCard(idx);
