@@ -25773,7 +25773,8 @@ window.openLiveWorshipView = openLiveWorshipView;
         const body = document.getElementById("bbrContentBody");
         if (!body) return;
         const items = Array.from(body.querySelectorAll(".bible-verse-item"));
-        const target = items.find(el => {
+        const exactKey = `${currentUserBibleBook || ""}_${currentUserBibleCh || 1}_${vNum}`;
+        const target = items.find(el => (el.getAttribute("data-verse-key") || "") === exactKey) || items.find(el => {
             const key = el.getAttribute("data-verse-key") || "";
             if (key.endsWith("_" + vNum)) return true;
             const numSpan = el.querySelector(".bible-verse-num");
@@ -25827,13 +25828,14 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (typeof foldHomeBibleBooks === "function") foldHomeBibleBooks();
         inp.blur();
 
-        setTimeout(() => {
+        const scrollToExactTarget = () => {
             if (vNum && vNum >= 1) {
                 const verseInp = document.getElementById("inpQuickVerseJump");
                 if (verseInp) verseInp.value = String(vNum);
                 const body = document.getElementById("bbrContentBody");
                 const items = body ? Array.from(body.querySelectorAll(".bible-verse-item")) : [];
-                const target = items.find(el => {
+                const exactKey = `${book}_${ch}_${vNum}`;
+                const target = items.find(el => (el.getAttribute("data-verse-key") || "") === exactKey) || items.find(el => {
                     const key = el.getAttribute("data-verse-key") || "";
                     if (key.endsWith("_" + vNum)) return true;
                     const numSpan = el.querySelector(".bible-verse-num");
@@ -25849,6 +25851,10 @@ window.openLiveWorshipView = openLiveWorshipView;
                         target.style.backgroundColor = prevBg || "";
                         setTimeout(() => { target.style.transition = prevTransition || ""; }, 300);
                     }, 2000);
+                    // 모바일 키보드가 닫히며 화면 높이가 바뀐 뒤에도 정확한 절 위치 유지
+                    setTimeout(() => {
+                        target.scrollIntoView({ behavior: "auto", block: "center" });
+                    }, 320);
                     return;
                 } else if (typeof showBibleToast === "function") {
                     showBibleToast(`${book} ${ch}장에는 ${vNum}절이 없습니다.`);
@@ -25856,7 +25862,9 @@ window.openLiveWorshipView = openLiveWorshipView;
             }
             const navBar = document.querySelector("#dailyBibleReadingSection .bible-simple-nav-bar");
             if (navBar) navBar.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 80);
+        };
+
+        requestAnimationFrame(() => setTimeout(scrollToExactTarget, 100));
     }
     window.jumpToQuickBookChapterVerse = jumpToQuickBookChapterVerse;
 
