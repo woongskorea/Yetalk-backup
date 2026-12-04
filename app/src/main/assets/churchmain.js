@@ -622,6 +622,13 @@ function renderChurchView() {
                         ` : ''}
                     </div>
                     ${sec.id === 1 ? liveBannerHtml : ''}
+                    ${sec.id === 4 ? `
+                        <div id="prayRoomEnterBanner_4" style="display:flex; justify-content:center; margin-top:26px; pointer-events:auto;">
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(4, 'churchpray.html');" style="background:linear-gradient(135deg, rgba(2,132,199,0.92), rgba(37,99,235,0.95)); border:2.5px solid #bae6fd; border-radius:16px; padding:14px 28px; color:#ffffff; font-size:24px; font-weight:950; letter-spacing:-0.5px; box-shadow:0 8px 24px rgba(2,132,199,0.45); cursor:pointer; display:inline-flex; align-items:center; gap:10px; text-shadow:0 2px 6px rgba(0,0,0,0.35);">
+                                <span>🙏</span> <span>중보기도실 입장</span>
+                            </button>
+                        </div>
+                    ` : ''}
                 </div>
 
                 <div class="card-bottom-content">
@@ -734,13 +741,18 @@ function updateSlideContent(secId, idx) {
     const bodyEl = document.getElementById(`slide_body_${secId}`);
     const dotsEl = document.getElementById(`dots_${secId}`);
 
+    const prayBannerEl = document.getElementById(`prayRoomEnterBanner_${secId}`);
     if (cur.isAdmob250) {
         if (imgEl) imgEl.style.display = "none";
         if (videoWrap) { videoWrap.innerHTML = ""; videoWrap.style.display = "none"; }
         if (admobEl) admobEl.style.display = "flex";
+        if (prayBannerEl) prayBannerEl.style.display = "none";
     } else {
         const ytId = extractChurchCardYtId(cur.yt);
         const useVideo = (cur.mediaType === "video" && !!ytId) || (secId === 1 && idx === 0 && cur.mediaType !== "image" && !!ytId);
+        if (prayBannerEl) {
+            prayBannerEl.style.display = (idx === 0 && !useVideo) ? "flex" : "none";
+        }
         if (useVideo && videoWrap) {
             if (imgEl) imgEl.style.display = "none";
             videoWrap.style.display = "block";
