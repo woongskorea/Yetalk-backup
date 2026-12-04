@@ -24114,8 +24114,8 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
     window.stopLivePrayerVideo = stopLivePrayerVideo;
 
-    function clickLivePrayerTrack(autoOpenFromMidnight) {
-        if (!autoOpenFromMidnight && isLivePrayerVideoOpen) {
+    function clickLivePrayerTrack(autoOpenFromMidnight, forceMode) {
+        if (!autoOpenFromMidnight && !forceMode && isLivePrayerVideoOpen) {
             stopLivePrayerVideo();
             return;
         }
@@ -24123,7 +24123,14 @@ window.openLiveWorshipView = openLiveWorshipView;
         const h = new Date().getHours();
         const midnightUrl = (localStorage.getItem("yetalk_live_prayer_midnight_url") || "").trim();
         const normalUrl = (localStorage.getItem("yetalk_live_prayer_normal_url") || localStorage.getItem("yetalk_admin_prayer_music_url_5") || DEFAULT_DAILY_REPENT_BGM_URL_5 || "").trim();
-        const url = (h === 0 && midnightUrl) ? midnightUrl : normalUrl;
+        let url = "";
+        if (forceMode === "midnight") {
+            url = midnightUrl || normalUrl;
+        } else if (forceMode === "normal") {
+            url = normalUrl || midnightUrl;
+        } else {
+            url = (h === 0 && midnightUrl) ? midnightUrl : normalUrl;
+        }
         const ytId = extractYouTubeVideoId(url);
         const sec = document.getElementById("livePrayerVideoSection");
         let iframe = document.getElementById("livePrayerVideoIframe");
@@ -24192,7 +24199,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
     window.closeLivePrayerAdminModal = closeLivePrayerAdminModal;
 
-    function saveLivePrayerAdminSettings() {
+    function saveLivePrayerAdminSettings(playMode) {
         const inpMid = document.getElementById("inpLivePrayerMidnightUrl");
         const inpNorm = document.getElementById("inpLivePrayerNormalUrl");
         const midUrl = ((inpMid ? inpMid.value : "").trim()) || (inpMid ? (inpMid.dataset.prevUrl || "").trim() : "");
@@ -24221,7 +24228,10 @@ window.openLiveWorshipView = openLiveWorshipView;
         closeLivePrayerAdminModal();
         showBibleToast("✅ 라이브 기도 관리실 설정이 저장·전체 배포되었습니다.");
         const h = new Date().getHours();
-        if (h === 0 && midUrl) {
+        if (playMode === "midnight" || playMode === "normal") {
+            isLivePrayerVideoOpen = false;
+            clickLivePrayerTrack(true, playMode);
+        } else if (h === 0 && midUrl) {
             isLivePrayerVideoOpen = false;
             clickLivePrayerTrack(true);
         } else if (isLivePrayerVideoOpen) {
@@ -24230,6 +24240,22 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
     }
     window.saveLivePrayerAdminSettings = saveLivePrayerAdminSettings;
+
+    function swapLivePrayerAdminUrls() {
+        const inpMid = document.getElementById("inpLivePrayerMidnightUrl");
+        const inpNorm = document.getElementById("inpLivePrayerNormalUrl");
+        if (!inpMid || !inpNorm) return;
+        const midVal = (inpMid.value || "").trim() || (inpMid.dataset.prevUrl || "").trim();
+        const normVal = (inpNorm.value || "").trim() || (inpNorm.dataset.prevUrl || "").trim();
+        inpMid.value = "";
+        inpMid.dataset.prevUrl = normVal;
+        inpMid.placeholder = normVal || "밤 12~1시 자동 재생할 유튜브 주소를 붙여넣으세요";
+        inpNorm.value = "";
+        inpNorm.dataset.prevUrl = midVal;
+        inpNorm.placeholder = midVal || "평상시 라이브기도실 클릭 시 띄울 유튜브 주소를 붙여넣으세요";
+        showBibleToast("🔄 1번(밤 12시)과 2번(일반 시간대) 주소를 서로 바꿨습니다. [저장]을 눌러주세요.");
+    }
+    window.swapLivePrayerAdminUrls = swapLivePrayerAdminUrls;
 
     function clickPrayerMusicTrack(trackNum) {
         if (trackNum === 5) {
@@ -25555,6 +25581,13 @@ window.openLiveWorshipView = openLiveWorshipView;
                         <input type="text" id="inpLivePrayerMidnightUrl" placeholder="밤 12~1시 자동 재생할 유튜브 주소를 붙여넣으세요" onfocus="if(this.value){this.dataset.prevUrl=this.value; this.placeholder=this.value; this.value='';}" onblur="if(!this.value && this.dataset.prevUrl){this.placeholder=this.dataset.prevUrl;}" style="width:100%; box-sizing:border-box; border:1.5px solid #fca5a5; border-radius:10px; padding:11px 34px 11px 12px; font-size:14px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
                         <button type="button" onclick="var i=document.getElementById('inpLivePrayerMidnightUrl'); if(i){i.value=''; i.dataset.prevUrl=''; i.placeholder='밤 12~1시 자동 재생할 유튜브 주소를 붙여넣으세요'; i.focus();}" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer;" title="주소 비우기">✕</button>
                     </div>
+                    <div style="display:flex; justify-content:flex-end;">
+                        <button type="button" onclick="saveLivePrayerAdminSettings('midnight')" style="background:#dc2626; color:#ffffff; border:none; border-radius:8px; padding:7px 12px; font-size:12.5px; font-weight:900; cursor:pointer;">▶ 1번(밤 12시) 영상 바로 재생</button>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:center; margin:-8px 0;">
+                    <button type="button" onclick="swapLivePrayerAdminUrls()" style="background:#eff6ff; border:1.5px solid #93c5fd; color:#1d4ed8; border-radius:20px; padding:6px 14px; font-size:12.5px; font-weight:900; cursor:pointer;">🔄 1번 ↔ 2번 주소 서로 바꾸기</button>
                 </div>
 
                 <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:8px;">
@@ -25565,6 +25598,9 @@ window.openLiveWorshipView = openLiveWorshipView;
                     <div style="position:relative; width:100%;">
                         <input type="text" id="inpLivePrayerNormalUrl" placeholder="평상시 라이브기도실 클릭 시 띄울 유튜브 주소를 붙여넣으세요" onfocus="if(this.value){this.dataset.prevUrl=this.value; this.placeholder=this.value; this.value='';}" onblur="if(!this.value && this.dataset.prevUrl){this.placeholder=this.dataset.prevUrl;}" style="width:100%; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:10px; padding:11px 34px 11px 12px; font-size:14px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
                         <button type="button" onclick="var i=document.getElementById('inpLivePrayerNormalUrl'); if(i){i.value=''; i.dataset.prevUrl=''; i.placeholder='평상시 라이브기도실 클릭 시 띄울 유튜브 주소를 붙여넣으세요'; i.focus();}" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer;" title="주소 비우기">✕</button>
+                    </div>
+                    <div style="display:flex; justify-content:flex-end;">
+                        <button type="button" onclick="saveLivePrayerAdminSettings('normal')" style="background:#0284c7; color:#ffffff; border:none; border-radius:8px; padding:7px 12px; font-size:12.5px; font-weight:900; cursor:pointer;">▶ 2번(일반 시간) 영상 바로 재생</button>
                     </div>
                 </div>
 
