@@ -617,7 +617,6 @@ function renderChurchView() {
                             <div class="card-top-admin-group">
                                 <button type="button" class="btn-card-admin-room" onclick="event.stopPropagation(); location.href='churchadmin.html';" title="교회 관리실 이동">🏛️ 관리</button>
                                 <button type="button" class="btn-card-admin-edit" onclick="event.stopPropagation(); openCardSlideEdit(${sec.id});" title="현재 카드 슬라이드 수정">✏️ 화면수정</button>
-                                <button type="button" class="btn-card-admin-edit" style="background:linear-gradient(135deg, #dc2626, #b91c1c); border-color:#f87171;" onclick="event.stopPropagation(); openCardVideoInputModal(${sec.id});" title="유튜브 영상 / 이미지 전환 및 주소 입력">🎬 영상 입력</button>
                             </div>
                         ` : ''}
                     </div>
@@ -1142,7 +1141,30 @@ function submitChurchOffering() {
     }, 600);
 }
 
+let _editModalMediaType = "image";
+
+function setEditModalMediaType(mode) {
+    _editModalMediaType = (mode === "video") ? "video" : "image";
+    const btnImg = document.getElementById("btnEditMediaImage");
+    const btnVid = document.getElementById("btnEditMediaVideo");
+    const imgSec = document.getElementById("editImageSection");
+    const vidSec = document.getElementById("editVideoSection");
+    if (btnImg && btnVid) {
+        if (_editModalMediaType === "video") {
+            btnVid.style.cssText = "padding:11px 8px; border-radius:9px; border:2px solid #ef4444; background:#dc2626; color:#ffffff; font-size:13.5px; font-weight:950; cursor:pointer;";
+            btnImg.style.cssText = "padding:11px 8px; border-radius:9px; border:1.5px solid #475569; background:#1e293b; color:#cbd5e1; font-size:13.5px; font-weight:900; cursor:pointer;";
+        } else {
+            btnImg.style.cssText = "padding:11px 8px; border-radius:9px; border:2px solid #38bdf8; background:#0284c7; color:#ffffff; font-size:13.5px; font-weight:950; cursor:pointer;";
+            btnVid.style.cssText = "padding:11px 8px; border-radius:9px; border:1.5px solid #475569; background:#1e293b; color:#cbd5e1; font-size:13.5px; font-weight:900; cursor:pointer;";
+        }
+    }
+    if (imgSec) imgSec.style.display = (_editModalMediaType === "image") ? "flex" : "none";
+    if (vidSec) vidSec.style.display = (_editModalMediaType === "video") ? "flex" : "none";
+}
+window.setEditModalMediaType = setEditModalMediaType;
+
 function openCurrentSlideEdit() {
+    if (!checkIsSubAdminOrAbove()) return;
     if (typeof notifyParentMenuChange === "function") {
         notifyParentMenuChange(activeSecId, "focus_edit");
     }
@@ -1150,24 +1172,29 @@ function openCurrentSlideEdit() {
     const cur = churchSlideData[activeSecId][slideIdx];
     const menu = MENU_DEFINITIONS[activeSecId] || MENU_DEFINITIONS[0];
 
-    document.getElementById("modalCardTitleLabel").innerText = `✏️ [${menu.cat}] #${slideIdx + 1} 수정`;
+    document.getElementById("modalCardTitleLabel").innerText = `✏️ [${menu.cat}] #${slideIdx + 1} 화면 수정`;
     document.getElementById("inpCardTitle").value = cur.title || "";
     document.getElementById("inpCardVerse").value = cur.verse || "";
     document.getElementById("inpCardBody").value = cur.body || "";
     tempEditImgBase64 = cur.img || "";
     document.getElementById("prevFirstCardImg").src = tempEditImgBase64;
 
-    const ytRow = document.getElementById("worshipYtEditRow");
-    if (ytRow) {
-        if (activeSecId === 1) {
-            ytRow.style.display = "flex";
-            const inpYt = document.getElementById("inpCardYt");
-            if (inpYt) inpYt.value = cur.yt || "";
-            const chkBroadcast = document.getElementById("chkBroadcastToYetalkTv");
-            if (chkBroadcast) chkBroadcast.checked = (localStorage.getItem("yetalk_church_live_broadcast") === "true");
-        } else {
-            ytRow.style.display = "none";
-        }
+    const savedYt = (cur.yt || "").trim();
+    const isDefaultVideo = (cur.mediaType === "video") || (activeSecId === 1 && slideIdx === 0 && cur.mediaType !== "image");
+    setEditModalMediaType(isDefaultVideo ? "video" : "image");
+
+    const inpYt = document.getElementById("inpCardYt");
+    if (inpYt) {
+        inpYt.value = "";
+        inpYt.dataset.prevUrl = savedYt || (activeSecId === 1 && slideIdx === 0 ? "https://youtu.be/9TtnEcppkvk" : "");
+        inpYt.placeholder = inpYt.dataset.prevUrl || "https://youtu.be/9TtnEcppkvk 주소를 붙여넣으세요";
+    }
+
+    const broadcastRow = document.getElementById("worshipBroadcastRow");
+    if (broadcastRow) {
+        broadcastRow.style.display = (activeSecId === 1) ? "flex" : "none";
+        const chkBroadcast = document.getElementById("chkBroadcastToYetalkTv");
+        if (chkBroadcast) chkBroadcast.checked = (localStorage.getItem("yetalk_church_live_broadcast") === "true");
     }
 
     openModal("churchMainEditModal");
@@ -1216,18 +1243,24 @@ function handleFirstCardFile(event) {
 }
 
 function saveCurrentCardData() {
+    if (!checkIsSubAdminOrAbove()) return;
     const slideIdx = currentSlideIndices[activeSecId] || 0;
     const target = churchSlideData[activeSecId][slideIdx];
 
     target.title = document.getElementById("inpCardTitle").value.trim();
     target.verse = document.getElementById("inpCardVerse").value.trim();
     target.body = document.getElementById("inpCardBody").value.trim();
+    target.mediaType = _editModalMediaType;
     if (tempEditImgBase64) target.img = tempEditImgBase64;
 
-    if (activeSecId === 1) {
-        const inpYt = document.getElementById("inpCardYt");
-        if (inpYt) target.yt = inpYt.value.trim();
+    const inpYt = document.getElementById("inpCardYt");
+    if (inpYt) {
+        const enteredYt = inpYt.value.trim();
+        const prevYt = (inpYt.dataset.prevUrl || "").trim();
+        target.yt = enteredYt || prevYt || (activeSecId === 1 && slideIdx === 0 ? "https://youtu.be/9TtnEcppkvk" : "");
+    }
 
+    if (activeSecId === 1) {
         const chkBroadcast = document.getElementById("chkBroadcastToYetalkTv");
         if (chkBroadcast) {
             localStorage.setItem("yetalk_church_live_broadcast", chkBroadcast.checked ? "true" : "false");
@@ -1242,6 +1275,7 @@ function saveCurrentCardData() {
         shared[sharedKey].title = target.title;
         shared[sharedKey].verse = target.verse;
         shared[sharedKey].body = target.body;
+        shared[sharedKey].mediaType = target.mediaType;
         if (target.yt !== undefined) shared[sharedKey].yt = target.yt;
         if (tempEditImgBase64) shared[sharedKey].img = tempEditImgBase64;
         localStorage.setItem(SHARED_WORSHIP_KEY, JSON.stringify(shared));
@@ -1359,7 +1393,7 @@ function openModal(id) {
 }
 function closeModal(id) {
     const el = document.getElementById(id);
-    if (el) { el.classList.remove("show"); if (id === "churchCardVideoModal") el.style.display = "none"; }
+    if (el) { el.classList.remove("show"); el.style.display = "none"; }
 }
 
 function showToast(msg) {
