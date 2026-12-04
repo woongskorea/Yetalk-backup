@@ -671,6 +671,35 @@
         </div>
     </div>
 
+    <!-- 🌟 [사용자 요청] 부관리자 이상 전용 영상 입력 / 이미지·영상 선택 모달 -->
+    <div class="modal-overlay" id="churchCardVideoModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.72); backdrop-filter:blur(4px); z-index:25000; align-items:center; justify-content:center; padding:16px;">
+        <div class="modal-card-edit" style="max-width:460px; width:100%; padding:20px 18px; background:#0f172a; border:1.5px solid #334155; border-radius:16px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #334155; padding-bottom:8px;">
+                <strong style="color:#f87171; font-size:15.5px; font-weight:950;" id="modalVideoTitleLabel">🎬 예배 영상 / 이미지 설정</strong>
+                <button type="button" style="background:none; border:none; color:#94a3b8; font-size:22px; cursor:pointer;" onclick="closeModal('churchCardVideoModal')">✕</button>
+            </div>
+            <div>
+                <label style="font-size:12px; color:#cbd5e1; font-weight:850; display:block; margin-bottom:6px;">화면 표시 방식 선택 (교회에서 자유롭게 선택)</label>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                    <button type="button" id="btnModeSelectVideo" onclick="setCardVideoModalMediaType('video')" style="padding:10px 8px; border-radius:10px; border:2px solid #ef4444; background:#dc2626; color:#ffffff; font-size:13px; font-weight:950; cursor:pointer;">🎬 유튜브 영상</button>
+                    <button type="button" id="btnModeSelectImage" onclick="setCardVideoModalMediaType('image')" style="padding:10px 8px; border-radius:10px; border:1.5px solid #475569; background:#1e293b; color:#cbd5e1; font-size:13px; font-weight:900; cursor:pointer;">🖼️ 대표 이미지</button>
+                </div>
+            </div>
+            <div>
+                <label style="font-size:12px; color:#38bdf8; font-weight:850; display:block; margin-bottom:5px;">유튜브 영상 주소 (커서만 넣으면 바로 입력 가능)</label>
+                <div style="position:relative; width:100%;">
+                    <input type="text" id="inpCardVideoUrlOnly" placeholder="https://www.youtube.com/watch?v=... 주소를 붙여넣으세요" onfocus="if(this.value){this.dataset.prevUrl=this.value; this.placeholder=this.value; this.value='';}" onblur="if(!this.value && this.dataset.prevUrl){this.placeholder=this.dataset.prevUrl;}" onkeydown="if(event.key==='Enter'){event.preventDefault(); saveCardVideoInputModal();}" style="width:100%; box-sizing:border-box; border:1.8px solid #38bdf8; border-radius:10px; padding:11px 34px 11px 12px; font-size:13.5px; font-weight:800; color:#ffffff; background:#1e293b; outline:none;">
+                    <button type="button" onclick="var el=document.getElementById('inpCardVideoUrlOnly'); if(el){el.value=''; el.dataset.prevUrl=''; el.placeholder='https://www.youtube.com/watch?v=... 주소를 붙여넣으세요'; el.focus();}" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer;" title="지우기">✕</button>
+                </div>
+                <div style="font-size:11px; color:#94a3b8; margin-top:5px; line-height:1.4;">* 기본은 예톡 제공 영상이 나오며, 교회에서 주소를 넣으시면 즉시 해당 교회 영상으로 바뀝니다.</div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+                <button type="button" style="background:#334155; color:#ffffff; border:none; padding:9px 16px; border-radius:8px; font-size:13px; cursor:pointer;" onclick="closeModal('churchCardVideoModal')">취소</button>
+                <button type="button" style="background:linear-gradient(135deg, #dc2626, #b91c1c); color:#ffffff; border:none; padding:9px 20px; border-radius:8px; font-size:13.5px; font-weight:950; cursor:pointer;" onclick="saveCardVideoInputModal()">💾 저장하기</button>
+            </div>
+        </div>
+    </div>
+
     <!-- 관리자 슬라이드 편집 모달 -->
     <div class="modal-overlay" id="churchMainEditModal">
         <div class="modal-card-edit" style="max-width:480px; padding:20px 18px;">
@@ -736,13 +765,13 @@
             </div>
             <!-- 전화번호 인풋 -->
             <div style="width:100%; margin-bottom:10px;">
-                <input type="tel" id="inpSimpleJoinPhone" value="010-1234-5678" placeholder="휴대폰 번호 입력" style="width:100%; height:48px; background:#e8edf3; border:none; border-radius:12px; padding:0 16px; font-size:15px; font-weight:800; color:#0f172a; outline:none; text-align:left; font-family:inherit;">
+                <input type="tel" id="inpSimpleJoinPhone" value="" placeholder="휴대폰 번호 입력" style="width:100%; height:48px; background:#e8edf3; border:none; border-radius:12px; padding:0 16px; font-size:15px; font-weight:800; color:#0f172a; outline:none; text-align:left; font-family:inherit;">
             </div>
             <!-- 🌟 [사용자 요청] 연하게 표시되는 예톡 자동 연동 아이디 -->
             <div style="width:100%; margin-bottom:18px; text-align:left;">
                 <div style="display:flex; align-items:center; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:10px; padding:7px 12px; gap:6px;">
                     <span style="font-size:11.5px; color:#94a3b8; font-weight:800; white-space:nowrap;">자동 아이디:</span>
-                    <input type="text" id="inpSimpleJoinAutoId" value="최예톡" readonly style="border:none; background:transparent; font-size:12.5px; font-weight:800; color:#64748b; outline:none; width:100%; font-family:inherit;">
+                    <input type="text" id="inpSimpleJoinAutoId" value="" readonly style="border:none; background:transparent; font-size:12.5px; font-weight:800; color:#64748b; outline:none; width:100%; font-family:inherit;">
                 </div>
                 <div style="font-size:10.5px; color:#94a3b8; margin-top:4px; padding-left:2px;">
                     ※ 예톡 가입자는 기존 계정으로 성도 등록만 즉시 연동됩니다.
@@ -979,19 +1008,19 @@
     const DEFAULT_CHURCH_BIZ = {
         durationMin: 15, // 1시간 중 15분간 교우기업 집중 노출
         biz1: {
-            name: "제일청과 · 과일유통",
-            owner: "박집사",
-            region: "부산 남구 대연동",
-            phone: "010-2345-6789",
-            desc: "성도님 특별 할인! 매일 아침 신선한 산지직송 제철과일 배송",
+            name: "",
+            owner: "",
+            region: "",
+            phone: "",
+            desc: "",
             img: ""
         },
         biz2: {
-            name: "은혜 인테리어 · 설비",
-            owner: "이권사",
-            region: "부산 수영구",
-            phone: "010-3456-7890",
-            desc: "교회 비품 공사 및 아파트 주택 리모델링 전문 무료 견적",
+            name: "",
+            owner: "",
+            region: "",
+            phone: "",
+            desc: "",
             img: ""
         }
     };
@@ -999,9 +1028,54 @@
     function getChurchBizData() {
         try {
             const raw = localStorage.getItem(CHURCH_BIZ_STORAGE_KEY);
-            if (raw) return JSON.parse(raw);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                // 기존 샘플 가짜 데이터("제일청과 · 과일유통", "010-2345-6789" 등)가 남아있으면 빈 칸으로 정리
+                if (parsed && parsed.biz1 && (parsed.biz1.phone === "010-2345-6789" || parsed.biz1.name === "제일청과 · 과일유통")) {
+                    parsed.biz1 = Object.assign({}, DEFAULT_CHURCH_BIZ.biz1);
+                }
+                if (parsed && parsed.biz2 && (parsed.biz2.phone === "010-3456-7890" || parsed.biz2.name === "은혜 인테리어 · 설비")) {
+                    parsed.biz2 = Object.assign({}, DEFAULT_CHURCH_BIZ.biz2);
+                }
+                return parsed;
+            }
         } catch(e){}
         return DEFAULT_CHURCH_BIZ;
+    }
+
+    function renderBizCardHtml(b, idxLabel, tagBg, tagColor, subColor, icon) {
+        const hasContent = !!(b && (b.name || b.owner || b.phone || b.desc));
+        if (!hasContent) {
+            return `
+                <div class="church-pc-ad-card" onclick="if(typeof checkIsSubAdminOrAbove==='function' && checkIsSubAdminOrAbove()){openChurchBizModal();}" style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:14px; padding:14px 12px; cursor:pointer; text-align:center;">
+                    <div class="ad-tag-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                        <span class="ad-tag" style="color:${tagColor}; font-size:10px; font-weight:950; background:${tagBg}; padding:2px 6px; border-radius:5px;">${idxLabel}</span>
+                        <span class="ad-subtag" style="font-size:10px; font-weight:850; color:#94a3b8;">미등록</span>
+                    </div>
+                    <strong class="ad-heading" style="display:block; font-size:12.5px; font-weight:800; color:#64748b; margin-bottom:4px;">등록된 교우기업이 없습니다</strong>
+                    <p class="ad-desc" style="font-size:11px; color:#94a3b8; font-weight:700; margin:0; line-height:1.4;">관리자가 실제 교우 사업체를 등록하면 표시됩니다.</p>
+                </div>
+            `;
+        }
+        const safeName = b.name || "";
+        const safeOwner = b.owner || "";
+        const safeRegion = b.region || "우리교회 교우";
+        const safePhone = b.phone || "";
+        const safeDesc = b.desc || "";
+        const ownerLine = [safeOwner ? `대표: ${safeOwner}` : "", safePhone ? `(${safePhone})` : ""].filter(Boolean).join(" ");
+        return `
+            <div class="church-pc-ad-card" onclick="alert('🏢 [${safeName}${safeOwner ? ' - ' + safeOwner : ''}]\\n\\n• 지역: ${safeRegion}\\n• 연락처: ${safePhone || '미등록'}\\n• 소개: ${safeDesc}')" title="클릭 시 사업체 상세 및 연락처 안내" style="background:#ffffff; border:1.8px solid #cbd5e1; border-radius:14px; padding:12px; cursor:pointer; transition:all 0.15s ease; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+                <div class="ad-tag-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+                    <span class="ad-tag" style="color:${tagColor}; font-size:10px; font-weight:950; background:${tagBg}; padding:2px 6px; border-radius:5px;">${idxLabel}</span>
+                    <span class="ad-subtag" style="font-size:10px; font-weight:850; color:${subColor};">${safeRegion}</span>
+                </div>
+                ${b.img ? `<img src="${b.img}" alt="${safeName}" style="width:100%; height:75px; object-fit:cover; border-radius:8px; margin-bottom:6px;">` : `<div style="font-size:24px; text-align:center; margin-bottom:4px;">${icon}</div>`}
+                <strong class="ad-heading" style="display:block; font-size:13.5px; font-weight:950; color:#0f172a; line-height:1.3; margin-bottom:2px;">${safeName}</strong>
+                ${ownerLine ? `<div style="font-size:11px; font-weight:900; color:#059669; margin-bottom:4px;">${ownerLine}</div>` : ""}
+                ${safeDesc ? `<p class="ad-desc" style="font-size:11px; color:#475569; font-weight:700; line-height:1.45; margin:0 0 6px 0; word-break:keep-all;">${safeDesc}</p>` : ""}
+                <div class="ad-action-pill" style="font-size:10.5px; font-weight:900; background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; border-radius:6px; padding:4px 0; text-align:center;">📞 교우 사업체 문의하기</div>
+            </div>
+        `;
     }
 
     function renderChurchBizSlots() {
@@ -1012,34 +1086,11 @@
         const b1 = data.biz1 || DEFAULT_CHURCH_BIZ.biz1;
         const b2 = data.biz2 || DEFAULT_CHURCH_BIZ.biz2;
 
-        container.innerHTML = `
-            <!-- 교우기업 1 -->
-            <div class="church-pc-ad-card" onclick="alert('🏢 [${b1.name} - ${b1.owner}]\n\n• 지역: ${b1.region}\n• 연락처: ${b1.phone}\n• 소개: ${b1.desc}')" title="클릭 시 사업체 상세 및 연락처 안내" style="background:#ffffff; border:1.8px solid #cbd5e1; border-radius:14px; padding:12px; cursor:pointer; transition:all 0.15s ease; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-                <div class="ad-tag-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                    <span class="ad-tag" style="color:#0284c7; font-size:10px; font-weight:950; background:#e0f2fe; padding:2px 6px; border-radius:5px;">교우기업 01</span>
-                    <span class="ad-subtag" style="font-size:10px; font-weight:850; color:#0369a1;">${b1.region || '우리교회 교우'}</span>
-                </div>
-                ${b1.img ? `<img src="${b1.img}" alt="${b1.name}" style="width:100%; height:75px; object-fit:cover; border-radius:8px; margin-bottom:6px;">` : `<div style="font-size:24px; text-align:center; margin-bottom:4px;">🏪</div>`}
-                <strong class="ad-heading" style="display:block; font-size:13.5px; font-weight:950; color:#0f172a; line-height:1.3; margin-bottom:2px;">${b1.name}</strong>
-                <div style="font-size:11px; font-weight:900; color:#059669; margin-bottom:4px;">대표: ${b1.owner || '성도'} (${b1.phone})</div>
-                <p class="ad-desc" style="font-size:11px; color:#475569; font-weight:700; line-height:1.45; margin:0 0 6px 0; word-break:keep-all;">${b1.desc}</p>
-                <div class="ad-action-pill" style="font-size:10.5px; font-weight:900; background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; border-radius:6px; padding:4px 0; text-align:center;">📞 교우 사업체 문의하기</div>
-            </div>
-
-            <!-- 교우기업 2 -->
-            <div class="church-pc-ad-card" onclick="alert('🏢 [${b2.name} - ${b2.owner}]\n\n• 지역: ${b2.region}\n• 연락처: ${b2.phone}\n• 소개: ${b2.desc}')" title="클릭 시 사업체 상세 및 연락처 안내" style="background:#ffffff; border:1.8px solid #cbd5e1; border-radius:14px; padding:12px; cursor:pointer; transition:all 0.15s ease; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
-                <div class="ad-tag-row" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                    <span class="ad-tag" style="color:#059669; font-size:10px; font-weight:950; background:#dcfce7; padding:2px 6px; border-radius:5px;">교우기업 02</span>
-                    <span class="ad-subtag" style="font-size:10px; font-weight:850; color:#15803d;">${b2.region || '우리교회 교우'}</span>
-                </div>
-                ${b2.img ? `<img src="${b2.img}" alt="${b2.name}" style="width:100%; height:75px; object-fit:cover; border-radius:8px; margin-bottom:6px;">` : `<div style="font-size:24px; text-align:center; margin-bottom:4px;">🛠️</div>`}
-                <strong class="ad-heading" style="display:block; font-size:13.5px; font-weight:950; color:#0f172a; line-height:1.3; margin-bottom:2px;">${b2.name}</strong>
-                <div style="font-size:11px; font-weight:900; color:#059669; margin-bottom:4px;">대표: ${b2.owner || '성도'} (${b2.phone})</div>
-                <p class="ad-desc" style="font-size:11px; color:#475569; font-weight:700; line-height:1.45; margin:0 0 6px 0; word-break:keep-all;">${b2.desc}</p>
-                <div class="ad-action-pill" style="font-size:10.5px; font-weight:900; background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; border-radius:6px; padding:4px 0; text-align:center;">📞 교우 사업체 문의하기</div>
-            </div>
-        `;
+        container.innerHTML =
+            renderBizCardHtml(b1, "교우기업 01", "#e0f2fe", "#0284c7", "#0369a1", "🏪") +
+            renderBizCardHtml(b2, "교우기업 02", "#dcfce7", "#059669", "#15803d", "🛠️");
     }
+    window.renderChurchBizSlots = renderChurchBizSlots;
 
     function openChurchBizModal() {
         const data = getChurchBizData();
@@ -1079,24 +1130,27 @@
         const data = {
             durationMin: isNaN(durationMin) ? 10 : durationMin,
             biz1: {
-                name: document.getElementById("inpBiz1Name")?.value.trim() || "제일청과 · 과일유통",
-                owner: document.getElementById("inpBiz1Owner")?.value.trim() || "박집사",
-                region: document.getElementById("inpBiz1Region")?.value.trim() || "부산 남구 대연동",
-                phone: document.getElementById("inpBiz1Phone")?.value.trim() || "010-2345-6789",
-                desc: document.getElementById("inpBiz1Desc")?.value.trim() || "성도님 특별할인! 신선한 산지직송 제철과일",
+                name: document.getElementById("inpBiz1Name")?.value.trim() || "",
+                owner: document.getElementById("inpBiz1Owner")?.value.trim() || "",
+                region: document.getElementById("inpBiz1Region")?.value.trim() || "",
+                phone: document.getElementById("inpBiz1Phone")?.value.trim() || "",
+                desc: document.getElementById("inpBiz1Desc")?.value.trim() || "",
                 img: document.getElementById("inpBiz1Img")?.value.trim() || ""
             },
             biz2: {
-                name: document.getElementById("inpBiz2Name")?.value.trim() || "은혜 인테리어 · 설비",
-                owner: document.getElementById("inpBiz2Owner")?.value.trim() || "이권사",
-                region: document.getElementById("inpBiz2Region")?.value.trim() || "부산 수영구",
-                phone: document.getElementById("inpBiz2Phone")?.value.trim() || "010-3456-7890",
-                desc: document.getElementById("inpBiz2Desc")?.value.trim() || "교회 및 주택 리모델링 전문 상담",
+                name: document.getElementById("inpBiz2Name")?.value.trim() || "",
+                owner: document.getElementById("inpBiz2Owner")?.value.trim() || "",
+                region: document.getElementById("inpBiz2Region")?.value.trim() || "",
+                phone: document.getElementById("inpBiz2Phone")?.value.trim() || "",
+                desc: document.getElementById("inpBiz2Desc")?.value.trim() || "",
                 img: document.getElementById("inpBiz2Img")?.value.trim() || ""
             }
         };
 
         localStorage.setItem(CHURCH_BIZ_STORAGE_KEY, JSON.stringify(data));
+        if (typeof window.saveChurchConfigToCloud === "function") {
+            window.saveChurchConfigToCloud({ churchBiz: data });
+        }
         closeChurchBizModal();
         renderChurchBizSlots();
         alert("✅ 우리교회 교우기업 광고 및 노출 시간 설정이 성공적으로 저장되었습니다!");
@@ -1420,11 +1474,11 @@
         const inpAutoId = document.getElementById("inpSimpleJoinAutoId");
 
         let defaultName = savedName || "";
-        if (defaultName.includes("최웅식") || defaultName.includes("최용식")) defaultName = "성도";
-        const defaultPhone = savedPhone || "010-1234-5678";
+        if (defaultName.includes("최웅식") || defaultName.includes("최용식")) defaultName = "";
+        const defaultPhone = savedPhone || "";
         let autoId = savedId;
         if (!autoId || autoId.includes("woongsik")) {
-            autoId = (defaultName && defaultName !== "성도") ? `ye_${defaultName}` : "최예톡";
+            autoId = defaultName ? `ye_${defaultName}` : "";
         }
 
         if (inpName) inpName.value = defaultName;
@@ -1436,8 +1490,7 @@
             inpName.oninput = () => {
                 const curN = inpName.value.trim();
                 if (inpAutoId) {
-                    if (curN) inpAutoId.value = `ye_${curN}`;
-                    else inpAutoId.value = "ye_member";
+                    inpAutoId.value = curN ? `ye_${curN}` : "";
                 }
             };
         }
@@ -1458,9 +1511,9 @@
 
         let name = (inpName?.value || "").trim() || "성도";
         if (name.includes("최웅식") || name.includes("최용식")) name = "성도";
-        const phone = (inpPhone?.value || "010-1234-5678").trim() || "010-1234-5678";
+        const phone = (inpPhone?.value || "").trim();
         let myId = (inpAutoId?.value || "").trim();
-        if (!myId || myId.includes("woongsik")) myId = (name === "성도") ? "최예톡" : `ye_${name}`;
+        if (!myId || myId.includes("woongsik")) myId = (name === "성도") ? "" : `ye_${name}`;
         let currentChurch = localStorage.getItem("yetalkChurchName") || "예톡행복한교회";
         if (!currentChurch || currentChurch.includes("움직이는") || currentChurch.includes("작은교회") || currentChurch.includes("최웅식") || currentChurch.includes("최용식") || currentChurch.includes("김예톡") || currentChurch.includes("최예톡")) {
             currentChurch = "예톡행복한교회";
