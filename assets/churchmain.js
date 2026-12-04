@@ -755,10 +755,10 @@ function updateSlideContent(secId, idx) {
         if (useVideo && videoWrap) {
             if (imgEl) imgEl.style.display = "none";
             videoWrap.style.display = "block";
-            const targetSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&loop=1&playlist=${ytId}&controls=1&rel=0&playsinline=1&enablejsapi=1`;
+            const targetSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=0&loop=1&playlist=${ytId}&controls=1&rel=0&playsinline=1&enablejsapi=1`;
             const curIframe = videoWrap.querySelector("iframe");
             if (!curIframe || curIframe.src !== targetSrc) {
-                videoWrap.innerHTML = `<iframe src="${targetSrc}" style="width:100%; height:100%; border:0; display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+                videoWrap.innerHTML = `<iframe id="slide_yt_iframe_${secId}" src="${targetSrc}" style="width:100%; height:100%; border:0; display:block;" allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe><button type="button" onclick="event.stopPropagation(); var f=document.getElementById('slide_yt_iframe_${secId}'); if(f&&f.contentWindow){f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');f.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');f.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');} this.style.display='none';" style="position:absolute; top:56px; left:16px; z-index:25; background:rgba(15,23,42,0.78); color:#ffffff; border:1.5px solid #38bdf8; border-radius:20px; padding:5px 12px; font-size:12px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 8px rgba(0,0,0,0.4);">🔊 소리 켜기</button>`;
             }
         } else {
             if (videoWrap) { videoWrap.innerHTML = ""; videoWrap.style.display = "none"; }
