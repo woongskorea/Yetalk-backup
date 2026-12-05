@@ -5936,17 +5936,14 @@
                 <span id="currentUploadChannelLabel" style="display:none;">말씀1</span>
             </div>
 
-            <!-- 1. 유튜브 링크 주소 (필수) - 일반 회원도 필수 노출 -->
+            <!-- 1. 유튜브 링크 주소 (필수) - 직접 붙여넣기만 가능 -->
             <div id="studioUrlSection" style="margin-bottom:14px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                    <label id="lblStudioUrlTitle" style="color:#38bdf8; font-size:13.5px; font-weight:950; margin:0;">유튜브 링크 주소 (터치 시 바로 붙여넣기)</label>
+                    <label id="lblStudioUrlTitle" style="color:#38bdf8; font-size:13.5px; font-weight:950; margin:0;">유튜브 링크 주소 (직접 붙여넣기)</label>
                     <button type="button" onclick="clearInputAndFocus('ytInpUrl')" style="background:transparent; border:none; color:#94a3b8; font-size:11.5px; font-weight:900; cursor:pointer;">✕ 지우기</button>
                 </div>
                 <div style="position:relative; display:flex; align-items:center;">
-                    <input type="text" id="ytInpUrl" class="modal-input" placeholder="유튜브 링크를 붙여넣으세요" onclick="handleYtUrlFocusAndPaste(this)" onfocus="this.select()" style="width:100%; padding:12px 85px 12px 14px; font-size:14px; font-weight:800; background:#0b1120; color:#38bdf8; border:1.8px solid #38bdf8; border-radius:10px; box-sizing:border-box; transition:all 0.2s ease;">
-                    <button type="button" onclick="pasteClipboardToInput('ytInpUrl')" style="position:absolute; right:6px; background:linear-gradient(135deg, #0284c7, #2563eb); border:none; color:#ffffff; border-radius:8px; font-size:12px; font-weight:950; padding:7px 10px; cursor:pointer; box-shadow:0 2px 6px rgba(2,132,199,0.3);">
-                        📋 붙여넣기
-                    </button>
+                    <input type="text" id="ytInpUrl" class="modal-input" placeholder="여기에 유튜브 링크를 직접 붙여넣으세요" style="width:100%; padding:12px 14px; font-size:14px; font-weight:800; background:#0b1120; color:#38bdf8; border:1.8px solid #38bdf8; border-radius:10px; box-sizing:border-box; transition:all 0.2s ease;">
                 </div>
             </div>
 
@@ -9164,7 +9161,14 @@
             return;
         }
 
-        const uploadChannel = currentStudioUploadCategory || '찬양';
+        const uploadChannel = currentStudioUploadCategory || '말씀1';
+        try {
+            let delIds = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_video_ids') || '[]');
+            if (delIds.includes(videoId)) {
+                delIds = delIds.filter(id => id !== videoId);
+                localStorage.setItem('yetalk_permanently_deleted_video_ids', JSON.stringify(delIds));
+            }
+        } catch(e){}
         const isMaster = (typeof isMasterAdminUser === 'function') && isMasterAdminUser();
         const defaultMotto = (localStorage.getItem("yetalk_global_tv_motto") || "내 안에 계신 하나님을 기쁘시게 하는 인생을 살아갑시다.").trim();
         const inputPromo = titleInp ? titleInp.value.trim() : "";
@@ -9257,8 +9261,12 @@
             showToast(`🎉 [${uploadChannel}] 최신 영상으로 성공적으로 등록되었습니다!`);
         }
 
-        // 🌟 등록한 해당 분류 1번부터 즉시 연속 재생!
+        // 🌟 등록한 해당 분류로 이동 후 방금 올린 영상 즉시 재생!
         selectAndPlayCategoryDirectly(uploadChannel);
+        const uploadedIdx = shortsFeedList.findIndex(item => item.videoId === videoId);
+        if (uploadedIdx > 0) {
+            jumpToShortsSlide(uploadedIdx);
+        }
     }
 
     /* 🌟 [사용자 요청] 총관리실 모달 & 기본 은혜 소개글 편집/저장 */
@@ -9410,7 +9418,7 @@
         }
     }
 
-    let currentStudioUploadCategory = '찬양';
+    let currentStudioUploadCategory = '말씀1';
     let currentStudioPinSlot = 0; // 0: 최신순, 1: 1번 고정, 2: 2번 고정, 3: 3번 고정
 
     function selectUploadModalCategory(cat) {
@@ -12650,7 +12658,8 @@ function buildShortsFeedList(targetChannelKey = null) {
         fallbackSlots.forEach((s, sIdx) => {
             if (shortsFeedList.length >= 9) return;
             const vid = s.videoId || '';
-            if (vid && !shortsFeedList.some(item => item.slotIdx === sIdx && item.videoId === vid)) {
+            const title = s.title || `${chKey} 영상`;
+            if (vid && !deletedVids.includes(vid) && !deletedTitles.some(dt => title.includes(dt)) && !shortsFeedList.some(item => item.slotIdx === sIdx && item.videoId === vid)) {
                 shortsFeedList.push({
                     chKey: chKey,
                     slotIdx: sIdx,
@@ -13769,7 +13778,10 @@ function handleAdminDeleteAction() {
 
     deleteVideoFromAllLocations(currentSlide.videoId, titleStr);
     showToast('🗑️ 영상이 영구적으로 완전 삭제되었습니다.');
-    playNextShortsVideo();
+    buildShortsFeedList(currentShortsChannelKey);
+    renderShortsSlides();
+    const nextIdx = Math.min(currentShortsIndex, Math.max(0, shortsFeedList.length - 1));
+    jumpToShortsSlide(nextIdx);
 }
 
 function deleteCurrentShortsVideoDirect(slide) {
