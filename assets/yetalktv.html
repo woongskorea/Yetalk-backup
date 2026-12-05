@@ -12046,10 +12046,13 @@ https://yetalk.cc`;
                     const existingVideoIds = new Set(localFeeds.map(f => f.videoId));
                     let newCount = 0;
 
+                    let deletedVids = [];
+                    try { deletedVids = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_video_ids') || '[]'); } catch(e){}
+
                     const cloudList = [];
                     snap.forEach(doc => {
                         const data = doc.data();
-                        if (data && data.videoId) {
+                        if (data && data.videoId && !deletedVids.includes(data.videoId)) {
                             cloudList.push({
                                 id: doc.id,
                                 videoId: data.videoId,
@@ -13895,6 +13898,7 @@ function closeAdminSlotEditModal() {
 }
 
 function saveFixedChannelsToStorageAndCloud() {
+    localStorage.setItem('yetalk_fixed_tv_v15', JSON.stringify(fixedChannelsData));
     localStorage.setItem('yetalk_fixed_tv_v13', JSON.stringify(fixedChannelsData));
     localStorage.setItem('yetalk_fixed_tv_v12', JSON.stringify(fixedChannelsData));
     if (window.yetalkDb && window.yetalkFs) {
@@ -14093,15 +14097,21 @@ function deleteVideoFromAllLocations(targetVideoId, targetTitle) {
         feeds = feeds.filter(f => f.videoId !== targetVideoId && (!targetTitle || f.title !== targetTitle));
         localStorage.setItem('yetalkSavedCustomFeeds', JSON.stringify(feeds));
 
-        // Firestore 클라우드에서도 완전 영구 삭제
+        // Firestore 클라우드에서도 완전 영구 삭제 (yetalk_tv_feeds + yetalk_videos)
         if (window.yetalkDb && window.yetalkFs) {
             try {
-                const { doc, deleteDoc, setDoc, serverTimestamp } = window.yetalkFs;
+                const { doc, deleteDoc, setDoc, serverTimestamp, collection, query, where, getDocs } = window.yetalkFs;
                 toDeleteFeeds.forEach(f => {
                     if (f.id) {
                         deleteDoc(doc(window.yetalkDb, 'yetalk_tv_feeds', String(f.id))).catch(() => {});
+                        deleteDoc(doc(window.yetalkDb, 'yetalk_videos', String(f.id))).catch(() => {});
                     }
                 });
+                if (collection && query && where && getDocs) {
+                    getDocs(query(collection(window.yetalkDb, 'yetalk_videos'), where('videoId', '==', targetVideoId)))
+                        .then(snap => snap.forEach(d => deleteDoc(d.ref).catch(() => {})))
+                        .catch(() => {});
+                }
                 deleteDoc(doc(window.yetalkDb, 'yetalk_global_config', 'tv_top_video')).catch(() => {});
                 deleteDoc(doc(window.yetalkDb, 'yetalk_global_config', 'suite_video')).catch(() => {});
                 deleteDoc(doc(window.yetalkDb, 'yetalk_tv_config', 'pinned_community_video')).catch(() => {});
@@ -14562,8 +14572,28 @@ function syncFixedChannelsFromCloud() {
                     if (!data.channels['ENGLISH TV']) needsCloudUpdate = true;
 
                     fixedChannelsData = sanitizeAndMigrateChannelsData(data.channels);
+                    try {
+                        const delVids = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_video_ids') || '[]');
+                        if (delVids.length > 0) {
+                            Object.keys(fixedChannelsData).forEach(k => {
+                                const chObj = fixedChannelsData[k];
+                                if (chObj && Array.isArray(chObj.slots)) {
+                                    chObj.slots.forEach(s => {
+                                        if (Array.isArray(s.videos)) {
+                                            s.videos = s.videos.filter(v => !delVids.includes(v.videoId));
+                                        }
+                                        if (s.videoId && delVids.includes(s.videoId)) {
+                                            s.videoId = (s.videos && s.videos[0]) ? s.videos[0].videoId : '';
+                                            s.title = (s.videos && s.videos[0]) ? s.videos[0].title : '';
+                                        }
+                                    });
+                                }
+                            });
+                        }
+                    } catch(e){}
+                    localStorage.setItem('yetalk_fixed_tv_v15', JSON.stringify(fixedChannelsData));
                     localStorage.setItem('yetalk_fixed_tv_v13', JSON.stringify(fixedChannelsData));
-    localStorage.setItem('yetalk_fixed_tv_v12', JSON.stringify(fixedChannelsData));
+                    localStorage.setItem('yetalk_fixed_tv_v12', JSON.stringify(fixedChannelsData));
 
                     // 클라우드에 4번째 슬롯 누락 시 자동 영구 보정
                     if (needsCloudUpdate && isMasterAdminUser()) {
