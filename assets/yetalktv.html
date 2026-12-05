@@ -9162,17 +9162,22 @@
         }
 
         const uploadChannel = currentStudioUploadCategory || '말씀1';
+        const isMaster = (typeof isMasterAdminUser === 'function') && isMasterAdminUser();
+        const defaultMotto = (localStorage.getItem("yetalk_global_tv_motto") || "내 안에 계신 하나님을 기쁘시게 하는 인생을 살아갑시다.").trim();
+        const inputPromo = titleInp ? titleInp.value.trim() : "";
+        const promoText = inputPromo || `${uploadChannel} 은혜 영상`;
         try {
             let delIds = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_video_ids') || '[]');
             if (delIds.includes(videoId)) {
                 delIds = delIds.filter(id => id !== videoId);
                 localStorage.setItem('yetalk_permanently_deleted_video_ids', JSON.stringify(delIds));
             }
+            let delTitles = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_titles') || '[]');
+            if (delTitles.includes(promoText)) {
+                delTitles = delTitles.filter(t => t !== promoText);
+                localStorage.setItem('yetalk_permanently_deleted_titles', JSON.stringify(delTitles));
+            }
         } catch(e){}
-        const isMaster = (typeof isMasterAdminUser === 'function') && isMasterAdminUser();
-        const defaultMotto = (localStorage.getItem("yetalk_global_tv_motto") || "내 안에 계신 하나님을 기쁘시게 하는 인생을 살아갑시다.").trim();
-        const inputPromo = titleInp ? titleInp.value.trim() : "";
-        const promoText = inputPromo || `${uploadChannel} 은혜 영상`;
         const churchName = isMaster ? "최웅식" : (localStorage.getItem("yetalk_user_name") || "최베드로");
 
         const isShorts = url.toLowerCase().includes("shorts");
@@ -9188,16 +9193,27 @@
         // 🌟 [사용자 요청] 관리자가 1, 2, 3번 고정을 선택한 경우: 해당 슬롯에 즉시 직접 고정!
         if (isMaster && currentStudioPinSlot >= 1 && currentStudioPinSlot <= 3) {
             const slotIdx = currentStudioPinSlot - 1;
-            if (fixedChannelsData && fixedChannelsData[uploadChannel] && fixedChannelsData[uploadChannel].slots) {
-                const ch = fixedChannelsData[uploadChannel];
-                if (ch.slots[slotIdx]) {
-                    const targetSlot = ch.slots[slotIdx];
-                    targetSlot.videoId = videoId;
-                    targetSlot.title = promoText;
-                    if (!targetSlot.videos) targetSlot.videos = [];
-                    targetSlot.videos.unshift({ videoId: videoId, title: promoText });
-                    saveFixedChannelsToStorageAndCloud();
-                }
+            if (!fixedChannelsData || typeof fixedChannelsData !== 'object') {
+                fixedChannelsData = {};
+            }
+            if (!fixedChannelsData[uploadChannel]) {
+                fixedChannelsData[uploadChannel] = (DEFAULT_FIXED_CHANNELS[uploadChannel])
+                    ? JSON.parse(JSON.stringify(DEFAULT_FIXED_CHANNELS[uploadChannel]))
+                    : {
+                        key: uploadChannel,
+                        title: `${uploadChannel} 예톡유튜브`,
+                        icon: '📺',
+                        slots: Array.from({length: 12}, (_, i) => ({ id: i + 1, label: `${uploadChannel} ${i + 1}`, title: '', videoId: '' }))
+                    };
+            }
+            const ch = fixedChannelsData[uploadChannel];
+            if (ch && ch.slots && ch.slots[slotIdx]) {
+                const targetSlot = ch.slots[slotIdx];
+                targetSlot.videoId = videoId;
+                targetSlot.title = promoText;
+                if (!targetSlot.videos) targetSlot.videos = [];
+                targetSlot.videos.unshift({ videoId: videoId, title: promoText });
+                saveFixedChannelsToStorageAndCloud();
             }
         }
 
@@ -12451,7 +12467,7 @@ function sanitizeAndMigrateChannelsData(input) {
         channels = JSON.parse(JSON.stringify(DEFAULT_FIXED_CHANNELS));
     }
 
-    const fixedKeys = ['찬양', '회개', '간증', '천국', '말씀', '기도', '쇼츠', '애국'];
+    const fixedKeys = ['말씀1', '말씀2', '말씀3', '심판', '천국', '회개', '간증', '말씀', '찬양', '기도', '쇼츠', '애국'];
     fixedKeys.forEach(k => {
         if (!channels[k]) {
             channels[k] = JSON.parse(JSON.stringify(DEFAULT_FIXED_CHANNELS[k]));
@@ -12572,7 +12588,8 @@ function buildShortsFeedList(targetChannelKey = null) {
             const s = ch.slots[sIdx];
             const vid = s.videoId || (s.videos && s.videos[0] ? s.videos[0].videoId : '') || '';
             const title = (s.videos && s.videos[0] ? s.videos[0].title : '') || s.title || s.label || `${chKey} 영상`;
-            if (vid && !deletedVids.includes(vid) && !deletedTitles.some(dt => title.includes(dt))) {
+            const isUserPinned = Array.isArray(s.videos) && s.videos.length > 0;
+            if (vid && !deletedVids.includes(vid) && (isUserPinned || !deletedTitles.some(dt => title.includes(dt)))) {
                 shortsFeedList.push({
                     chKey: chKey,
                     slotIdx: sIdx,
@@ -12602,7 +12619,6 @@ function buildShortsFeedList(targetChannelKey = null) {
     const matchingCustom = customFeeds.filter(f => {
         if (!f || !f.videoId) return false;
         if (deletedVids.includes(f.videoId)) return false;
-        if (deletedTitles.some(dt => f.title && f.title.includes(dt))) return false;
         if (addedVids.has(f.videoId)) return false;
         const cat = f.category || f.channel || '';
         return (cat === chKey || (!cat && chKey === '찬양'));
@@ -12674,19 +12690,7 @@ function buildShortsFeedList(targetChannelKey = null) {
         });
     }
 
-    // 만약 영상이 하나도 없으면 기본 은혜 영상 제공
-    if (shortsFeedList.length === 0) {
-        shortsFeedList.push({
-            chKey: chKey,
-            slotIdx: 0,
-            videoSubIdx: 0,
-            icon: '👑',
-            chTitle: `${chKey}TV`,
-            slotLabel: '1번',
-            slotTitle: '손경민 - 은혜 (모든 것이 은혜 한없는 은혜)',
-            videoId: 'pZuW2CV0mXY'
-        });
-    }
+    // 모든 영상이 삭제되어 0개인 경우 기본 영상을 억지로 다시 넣지 않고 빈 상태 유지 (renderShortsSlides에서 안내 표시)
 }
 
 // 🌟 [화면 1] 흰색 바탕 & 1페이지 축소 핏 카테고리 뷰 렌더링
@@ -13780,8 +13784,15 @@ function handleAdminDeleteAction() {
     showToast('🗑️ 영상이 영구적으로 완전 삭제되었습니다.');
     buildShortsFeedList(currentShortsChannelKey);
     renderShortsSlides();
-    const nextIdx = Math.min(currentShortsIndex, Math.max(0, shortsFeedList.length - 1));
-    jumpToShortsSlide(nextIdx);
+    if (shortsFeedList.length === 0) {
+        currentShortsIndex = 0;
+        if (typeof stopAllOtherShortsPlayers === 'function') stopAllOtherShortsPlayers(-1);
+        const slotTitleEl = document.getElementById('shortsSlotTitle');
+        if (slotTitleEl) slotTitleEl.innerText = '표시할 영상이 없습니다 (영상추가로 등록해주세요)';
+    } else {
+        const nextIdx = Math.min(currentShortsIndex, shortsFeedList.length - 1);
+        jumpToShortsSlide(nextIdx);
+    }
 }
 
 function deleteCurrentShortsVideoDirect(slide) {
@@ -14016,7 +14027,7 @@ function deleteVideoFromAllLocations(targetVideoId, targetTitle) {
             localStorage.setItem('yetalk_permanently_deleted_video_ids', JSON.stringify(deletedVids));
         }
 
-        if (targetTitle) {
+        if (targetTitle && !targetTitle.endsWith('은혜 영상') && targetTitle !== '현재 영상') {
             let deletedTitles = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_titles') || '[]');
             if (!deletedTitles.includes(targetTitle)) {
                 deletedTitles.push(targetTitle);
@@ -14135,7 +14146,7 @@ function syncExistingChannelsToCommunityFeeds() {
         const existingVids = new Set(feeds.map(f => f.videoId));
         let addedCount = 0;
 
-        const fixedKeys = ['찬양', '회개', '간증', '천국', '말씀', '기도', '쇼츠', '애국'];
+        const fixedKeys = ['말씀1', '말씀2', '말씀3', '심판', '천국', '회개', '간증', '말씀', '찬양', '기도', '쇼츠', '애국'];
         fixedKeys.forEach(k => {
             const ch = fixedChannelsData[k];
             if (ch && ch.slots) {
