@@ -7436,18 +7436,25 @@
                     </button>
                 </div>
 
-                <!-- 🌟 [사용자 요청] 참여 인원수 자동 연동 식사비 총액 / 1인당 계산기 -->
-                <div style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:6px;">
+                <!-- 🌟 [사용자 요청] 참여 인원수 자동 연동 식사비 총액 / 1인당 계산기 + 카톡 보내기 -->
+                <div style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                         <span style="font-size:13px; font-weight:950; color:#065f46; white-space:nowrap;">💰 식사비 총액</span>
                         <div style="display:flex; align-items:center; gap:5px; flex:1; justify-content:flex-end;">
-                            <input type="number" id="inpMealTotalAmount" min="0" inputmode="numeric" placeholder="금액 입력" oninput="updateMealSplitCalc()" style="width:120px; height:34px; border:1.5px solid #34d399; border-radius:8px; padding:0 8px; font-size:14px; font-weight:900; color:#0f172a; background:#ffffff; text-align:right; outline:none; box-sizing:border-box;">
+                            <input type="number" id="inpMealTotalAmount" min="0" inputmode="numeric" placeholder="금액 입력" oninput="updateMealSplitCalc()" style="width:120px; height:34px; border:1.5px solid #34d399; border-radius:8px; padding:0 8px; font-size:14.5px; font-weight:900; color:#0f172a; background:#ffffff; text-align:right; outline:none; box-sizing:border-box;">
                             <span style="font-size:13px; font-weight:900; color:#065f46;">원</span>
                         </div>
                     </div>
-                    <div id="mealSplitResultLine" style="font-size:13px; font-weight:950; color:#047857; text-align:right;">
-                        1인당 0원 <span style="font-size:11.5px; color:#b45309; font-weight:850;">(쏠일 있으면 쏘아주세요)</span>
+                    <div id="mealSplitResultLine" style="font-size:13.5px; font-weight:950; color:#047857; text-align:right; line-height:1.4;">
+                        1인당 <span style="font-size:20px; font-weight:950; color:#065f46;">0원</span> <span style="font-size:11.5px; color:#b45309; font-weight:850;">(쏠일 있으면 쏘아주세요)</span>
                     </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="font-size:12.5px; font-weight:900; color:#065f46; white-space:nowrap;">🏦 내 계좌</span>
+                        <input type="text" id="inpMealMyAccount" placeholder="은행 계좌번호 예금주 (자동 고정 저장)" oninput="saveMealMyAccount()" style="flex:1; min-width:0; height:34px; border:1.5px solid #86efac; border-radius:8px; padding:0 9px; font-size:12.5px; font-weight:850; color:#0f172a; background:#ffffff; outline:none; box-sizing:border-box;">
+                    </div>
+                    <button type="button" onclick="sendMealSplitKakao()" style="width:100%; height:40px; border-radius:10px; border:1.5px solid #eab308; background:#fee500; color:#191919; font-size:14px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 5px rgba(234,179,8,0.25); touch-action:manipulation;">
+                        <span>💬</span> <span id="btnMealKakaoShareLabel">카톡 보내기 (1인당 금액 전달)</span>
+                    </button>
                 </div>
 
                 <!-- 추첨 결과 알림 배너 (추첨 전에는 숨김) -->
@@ -22966,13 +22973,67 @@ window.openLiveWorshipView = openLiveWorshipView;
     function updateMealSplitCalc() {
         const inp = document.getElementById('inpMealTotalAmount');
         const res = document.getElementById('mealSplitResultLine');
+        const kLbl = document.getElementById('btnMealKakaoShareLabel');
         if (!res) return;
         const total = parseInt((inp ? inp.value : '').replace(/[^0-9]/g, ''), 10) || 0;
         const count = mealParticipantCount || 3;
         const perPerson = total > 0 ? Math.round(total / count) : 0;
-        res.innerHTML = `1인당 <span style="font-size:15px; color:#065f46;">${perPerson.toLocaleString('ko-KR')}원</span> <span style="font-size:11.5px; color:#b45309; font-weight:850;">(쏠일 있으면 쏘아주세요)</span>`;
+        const formatted = perPerson.toLocaleString('ko-KR');
+        res.innerHTML = `1인당 <span style="font-size:20px; font-weight:950; color:#065f46;">${formatted}원</span> <span style="font-size:11.5px; color:#b45309; font-weight:850;">(쏠일 있으면 쏘아주세요)</span>`;
+        if (kLbl) {
+            kLbl.innerText = total > 0 ? `카톡 보내기 (1인당 ${formatted}원)` : `카톡 보내기 (1인당 금액 전달)`;
+        }
     }
     window.updateMealSplitCalc = updateMealSplitCalc;
+
+    function saveMealMyAccount() {
+        const accInp = document.getElementById('inpMealMyAccount');
+        if (!accInp) return;
+        try { localStorage.setItem('yetalk_meal_my_account', accInp.value.trim()); } catch(e){}
+    }
+    window.saveMealMyAccount = saveMealMyAccount;
+
+    function loadMealMyAccount() {
+        const accInp = document.getElementById('inpMealMyAccount');
+        if (!accInp) return;
+        try { accInp.value = localStorage.getItem('yetalk_meal_my_account') || ''; } catch(e){}
+    }
+    window.loadMealMyAccount = loadMealMyAccount;
+
+    function sendMealSplitKakao() {
+        const inp = document.getElementById('inpMealTotalAmount');
+        const total = parseInt((inp ? inp.value : '').replace(/[^0-9]/g, ''), 10) || 0;
+        if (total <= 0) {
+            alert("식사비 총액을 먼저 입력해 주세요.");
+            if (inp) inp.focus();
+            return;
+        }
+        const count = mealParticipantCount || 3;
+        const perPerson = Math.round(total / count);
+        const accVal = (document.getElementById('inpMealMyAccount')?.value || localStorage.getItem('yetalk_meal_my_account') || '').trim();
+        if (accVal) {
+            try { localStorage.setItem('yetalk_meal_my_account', accVal); } catch(e){}
+        }
+        const accLine = accVal ? `\n• 계좌: ${accVal}` : '';
+        const msgText = `🍽️ 오늘 식사비 안내\n• 총액: ${total.toLocaleString('ko-KR')}원 (${count}명)\n• 1인당 ${perPerson.toLocaleString('ko-KR')}원입니다.${accLine}\n\n예톡은 플레이스토어에서 다운 받으세요.\nhttps://yetalk.cc/?v=2`;
+
+        try {
+            if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+                window.AndroidBridge.copyToClipboard(msgText);
+            }
+        } catch(e) {}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(msgText).catch(() => {});
+        }
+        if (window.AndroidBridge && typeof window.AndroidBridge.shareToKakaoFriends === "function") {
+            window.AndroidBridge.shareToKakaoFriends(msgText);
+        } else if (navigator.share) {
+            navigator.share({ title: "예톡 식사비 안내", text: msgText }).catch(() => {});
+        } else if (typeof showBibleToast === "function") {
+            showBibleToast("📋 금액 안내 문구가 복사되었습니다! 카톡에 붙여넣어 보내주세요.");
+        }
+    }
+    window.sendMealSplitKakao = sendMealSplitKakao;
 
     function renderMealParticipantCards() {
         const row = document.getElementById('mealLotteryCardsRow');
@@ -23305,6 +23366,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         renderMealParticipantCards();
         switchMealPrayerTab('family');
         resetMealPrayerLotteryState();
+        loadMealMyAccount();
         updateMealSplitCalc();
         const modal = document.getElementById('mealPrayerLotteryModal');
         if (modal) {
