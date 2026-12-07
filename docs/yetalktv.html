@@ -14740,6 +14740,23 @@ function syncFixedChannelsFromCloud() {
                 }
             }
         });
+
+        // 🌟 [사용자 요청] 예톡유튜브 메뉴 이름/추가 줄 실시간 구독 (핸드폰 ↔ 컴퓨터 즉시 동기화)
+        const menuCfgRef = doc(window.yetalkDb, 'yetalk_tv_config', 'menu_config');
+        onSnapshot(menuCfgRef, (snap) => {
+            if (snap && snap.exists()) {
+                const d = snap.data();
+                if (d && d.config) {
+                    try { localStorage.setItem('yetalk_tv_menu_config_v1', JSON.stringify(d.config)); } catch(e){}
+                    if (typeof applyTvMenuConfig === 'function') applyTvMenuConfig();
+                    if (typeof renderStudioTenSlots === 'function' && currentStudioUploadCategory) {
+                        const titleLbl = document.getElementById('lblStudioTenSlotsTitle');
+                        const labels = (d.config && d.config.labels) || {};
+                        if (titleLbl) titleLbl.innerText = labels[currentStudioUploadCategory] || currentStudioUploadCategory;
+                    }
+                }
+            }
+        });
     } catch(e){}
 }
 
