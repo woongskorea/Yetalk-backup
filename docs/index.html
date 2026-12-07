@@ -24342,32 +24342,64 @@ window.openLiveWorshipView = openLiveWorshipView;
         return "";
     }
 
+    const PRAYER_REPLAY_START_SEC = 3840; // 1시간 4분 후 (64분 = 3840초)
+    const PRAYER_REPLAY_DURATION_SEC = 4800; // 총 1시간 20분 방영 (80분 = 4800초)
+    const PRAYER_REPLAY_END_SEC = PRAYER_REPLAY_START_SEC + PRAYER_REPLAY_DURATION_SEC; // 8640초
+
     function getLivePrayerBroadcastMode() {
         const now = new Date();
         const h = now.getHours();
         const m = now.getMinutes();
-        // 밤 11시 50분 ~ 새벽 1시 10분: 생방송 라이브 시간
+        // 라이브: 밤 11시 50분(23:50) ~ 새벽 1시 10분(01:10)
         if ((h === 23 && m >= 50) || h === 0 || (h === 1 && m <= 10)) return 'live';
         if (isWithinLivePrayerSchedule()) return 'live';
-        // 그 외 짝수 시간 10분전(01:50, 03:50, ... ~ 21:50)부터 2시간 주기 재방송
+        // 그 외 짝수 시간 10분 전부터 재방 (1시간 4분 지점부터 1시간 20분간)
         return 'replay';
+    }
+
+    async function fetchLatestChannelVideoId(chId) {
+        if (!chId) return "";
+        const cacheKey = "yetalk_ch_latest_vid_" + chId;
+        try {
+            const cached = JSON.parse(sessionStorage.getItem(cacheKey) || "null");
+            if (cached && cached.vid && (Date.now() - cached.ts) < 600000) {
+                return cached.vid;
+            }
+        } catch(e){}
+        try {
+            const rssUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(chId)}`;
+            const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
+            if (res.ok) {
+                const json = await res.json();
+                const first = json && Array.isArray(json.items) ? json.items[0] : null;
+                const link = (first && (first.link || first.guid)) || "";
+                const vid = extractYouTubeVideoId(link) || (link.includes("yt:video:") ? link.split("yt:video:")[1].trim() : "");
+                if (vid && vid.length === 11) {
+                    try { sessionStorage.setItem(cacheKey, JSON.stringify({ vid, ts: Date.now() })); } catch(e){}
+                    return vid;
+                }
+            }
+        } catch(e){}
+        return "";
     }
 
     function buildPrayerYouTubeEmbedSrc(raw, forceReplay) {
         if (!raw) return "";
+        const mode = forceReplay ? 'replay' : getLivePrayerBroadcastMode();
         const chId = extractYouTubeChannelId(raw);
         if (chId) {
-            const mode = forceReplay ? 'replay' : getLivePrayerBroadcastMode();
             if (mode === 'live') {
                 return `https://www.youtube.com/embed/live_stream?channel=${chId}&autoplay=1&enablejsapi=1&rel=0&playsinline=1`;
             }
-            // 녹화 없이도 채널 최신 라이브/영상을 자동 재방송하는 업로드 재생목록(UC -> UU)
             const uploadsId = 'UU' + chId.substring(2);
-            return `https://www.youtube.com/embed/videoseries?list=${uploadsId}&autoplay=1&loop=1&enablejsapi=1&rel=0&playsinline=1`;
+            return `https://www.youtube.com/embed/videoseries?list=${uploadsId}&start=${PRAYER_REPLAY_START_SEC}&autoplay=1&enablejsapi=1&rel=0&playsinline=1`;
         }
         const ytId = extractYouTubeVideoId(raw);
         if (ytId) {
-            return `https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&rel=0&playsinline=1`;
+            if (mode === 'replay') {
+                return `https://www.youtube.com/embed/${ytId}?start=${PRAYER_REPLAY_START_SEC}&end=${PRAYER_REPLAY_END_SEC}&autoplay=1&enablejsapi=1&rel=0&playsinline=1`;
+            }
+            return `https://www.youtube.com/embed/${ytId}?autoplay=1&enablejsapi=1&rel=0&playsinline=1`;
         }
         return "";
     }
@@ -24493,9 +24525,14 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
     window.togglePrayerVideoPin = togglePrayerVideoPin;
 
+    let _livePrayerReplayEndTimer = null;
     function stopLivePrayerVideo() {
         isLivePrayerVideoOpen = false;
         activePrayerVideoMode = "";
+        if (_livePrayerReplayEndTimer) {
+            clearTimeout(_livePrayerReplayEndTimer);
+            _livePrayerReplayEndTimer = null;
+        }
         const sec = document.getElementById("livePrayerVideoSection");
         const iframe = document.getElementById("livePrayerVideoIframe");
         if (iframe) iframe.src = "";
@@ -24511,6 +24548,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         const now = new Date();
         const h = now.getHours();
         const m = now.getMinutes();
+        // 라이브 시작(23:50) 및 2시간 주기 짝수시 10분전 재방 시작(01:50, 03:50, ..., 21:50)
         const isLiveTrigger = (h === 23 && m === 50);
         const isEvenReplayTrigger = (h % 2 === 1 && m === 50 && h !== 23);
         const slotKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${h}-${m}`;
@@ -24532,6 +24570,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
         stopDailyRepentPrayerAudio();
         const url = midnightUrl || normalUrl;
+        const mode = getLivePrayerBroadcastMode();
         const embedSrc = buildPrayerYouTubeEmbedSrc(url);
         const sec = document.getElementById("livePrayerVideoSection");
         let iframe = document.getElementById("livePrayerVideoIframe");
@@ -24549,6 +24588,27 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
         if (iframe) {
             iframe.src = embedSrc;
+            // 재방 모드에서 채널 주소(UC...)인 경우, 1시간 4분(3840초) 시작이 정확히 먹히도록 최신 영상 ID를 찾아 적용
+            const chId = extractYouTubeChannelId(url);
+            if (mode === 'replay' && chId) {
+                fetchLatestChannelVideoId(chId).then(latestVid => {
+                    if (latestVid && isLivePrayerVideoOpen && getLivePrayerBroadcastMode() === 'replay') {
+                        const exactSrc = `https://www.youtube.com/embed/${latestVid}?start=${PRAYER_REPLAY_START_SEC}&end=${PRAYER_REPLAY_END_SEC}&autoplay=1&enablejsapi=1&rel=0&playsinline=1`;
+                        const curIfr = document.getElementById("livePrayerVideoIframe");
+                        if (curIfr && curIfr.src !== exactSrc) {
+                            curIfr.src = exactSrc;
+                        }
+                    }
+                });
+            }
+        }
+        if (_livePrayerReplayEndTimer) clearTimeout(_livePrayerReplayEndTimer);
+        if (mode === 'replay') {
+            _livePrayerReplayEndTimer = setTimeout(() => {
+                if (isLivePrayerVideoOpen && getLivePrayerBroadcastMode() === 'replay') {
+                    stopLivePrayerVideo();
+                }
+            }, PRAYER_REPLAY_DURATION_SEC * 1000);
         }
         if (titleSpan) {
             titleSpan.innerText = "🔥 365 기도 운동 (BRCM)";
