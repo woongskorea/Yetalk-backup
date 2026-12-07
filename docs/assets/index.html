@@ -24781,9 +24781,116 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
     window.switchModalMusicTrackTab = switchModalMusicTrackTab;
 
+    function renderPrayerMusicTracksList() {
+        const box = document.getElementById("prayerMusicTracksListContainer");
+        if (!box) return;
+        const tracks = [
+            { num: 1, icon: "🎵", name: "기도음악 1" },
+            { num: 2, icon: "🎶", name: "방언(한국)" },
+            { num: 3, icon: "🌿", name: "기도음악 2" },
+            { num: 4, icon: "🕊️", name: "방언기도" }
+        ];
+        box.innerHTML = tracks.map(t => {
+            const curUrl = (typeof getActivePrayerMusicUrl === "function" ? getActivePrayerMusicUrl(t.num) : "") || "";
+            const safeEsc = curUrl.replace(/"/g, "&quot;");
+            return `
+                <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:7px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <strong style="font-size:14px; font-weight:950; color:#1e40af;">${t.icon} ${t.name}</strong>
+                        <span style="font-size:11px; color:#64748b; font-weight:800;">현재 저장 주소 표시</span>
+                    </div>
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        <div style="position:relative; flex:1; min-width:0;">
+                            <input type="text" id="inpPrayerTrackUrl_${t.num}" value="${safeEsc}" placeholder="${t.name} 유튜브 영상 주소" style="width:100%; height:40px; box-sizing:border-box; border:1.5px solid #93c5fd; border-radius:9px; padding:0 28px 0 10px; font-size:12.5px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
+                            <button type="button" onclick="var el=document.getElementById('inpPrayerTrackUrl_${t.num}'); if(el){el.value=''; el.placeholder='${t.name} 유튜브 영상 주소'; el.focus();}" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:14px; cursor:pointer;" title="지우기">✕</button>
+                        </div>
+                        <button type="button" onclick="saveSinglePrayerTrackUrl(${t.num})" style="height:40px; flex-shrink:0; background:linear-gradient(135deg, #1d4ed8, #2563eb); color:#ffffff; border:none; border-radius:9px; padding:0 13px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">💾 저장</button>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+    window.renderPrayerMusicTracksList = renderPrayerMusicTracksList;
+
+    function saveSinglePrayerTrackUrl(trackNum) {
+        const inp = document.getElementById("inpPrayerTrackUrl_" + trackNum);
+        const newUrl = (inp ? inp.value : "").trim();
+        const trackNames = ["", "기도음악 1", "방언(한국)", "기도음악 2", "방언기도"];
+        const tName = trackNames[trackNum] || `음악 ${trackNum}`;
+        if (!newUrl) {
+            alert(`[${tName}] 저장할 유튜브 주소를 입력해 주세요.`);
+            if (inp) inp.focus();
+            return;
+        }
+        const isAdm = (typeof isYetalkMasterAdmin === "function") && isYetalkMasterAdmin();
+        if (isAdm) {
+            localStorage.setItem("yetalk_admin_prayer_music_url_" + trackNum, newUrl);
+            localStorage.removeItem("yetalk_my_prayer_music_url_" + trackNum);
+            if (trackNum === 1) {
+                localStorage.setItem("yetalk_admin_prayer_music_url", newUrl);
+                localStorage.removeItem("yetalk_my_prayer_music_url");
+            }
+            if (window.yetalkDb && window.yetalkFs) {
+                try {
+                    const { doc, setDoc, serverTimestamp } = window.yetalkFs;
+                    const payload = {
+                        ["prayerMusicUrl_" + trackNum]: newUrl,
+                        updatedAt: serverTimestamp(),
+                        updatedBy: localStorage.getItem("yetalk_user_name") || "admin"
+                    };
+                    if (trackNum === 1) payload.prayerMusicUrl = newUrl;
+                    setDoc(doc(window.yetalkDb, "yetalk_global_config", "suite_video"), payload, { merge: true }).catch(() => {});
+                } catch(e){}
+            }
+            showBibleToast(`🌐 [${tName}] 저장 및 전체 회원 배포 완료!`);
+        } else {
+            localStorage.setItem("yetalk_my_prayer_music_url_" + trackNum, newUrl);
+            if (trackNum === 1) localStorage.setItem("yetalk_my_prayer_music_url", newUrl);
+            showBibleToast(`✅ [${tName}] 유튜브 주소가 저장되었습니다.`);
+        }
+        closeAdminChangePrayerMusicModal();
+        selectPrayerMusicTrack(trackNum);
+    }
+    window.saveSinglePrayerTrackUrl = saveSinglePrayerTrackUrl;
+
+    function saveAllPrayerTrackUrls() {
+        const isAdm = (typeof isYetalkMasterAdmin === "function") && isYetalkMasterAdmin();
+        const payload = { updatedBy: localStorage.getItem("yetalk_user_name") || "admin" };
+        let savedCount = 0;
+        for (let i = 1; i <= 4; i++) {
+            const inp = document.getElementById("inpPrayerTrackUrl_" + i);
+            const url = (inp ? inp.value : "").trim();
+            if (!url) continue;
+            savedCount++;
+            if (isAdm) {
+                localStorage.setItem("yetalk_admin_prayer_music_url_" + i, url);
+                localStorage.removeItem("yetalk_my_prayer_music_url_" + i);
+                if (i === 1) {
+                    localStorage.setItem("yetalk_admin_prayer_music_url", url);
+                    localStorage.removeItem("yetalk_my_prayer_music_url");
+                    payload.prayerMusicUrl = url;
+                }
+                payload["prayerMusicUrl_" + i] = url;
+            } else {
+                localStorage.setItem("yetalk_my_prayer_music_url_" + i, url);
+                if (i === 1) localStorage.setItem("yetalk_my_prayer_music_url", url);
+            }
+        }
+        if (isAdm && savedCount > 0 && window.yetalkDb && window.yetalkFs) {
+            try {
+                const { doc, setDoc, serverTimestamp } = window.yetalkFs;
+                payload.updatedAt = serverTimestamp();
+                setDoc(doc(window.yetalkDb, "yetalk_global_config", "suite_video"), payload, { merge: true }).catch(() => {});
+            } catch(e){}
+        }
+        closeAdminChangePrayerMusicModal();
+        showBibleToast(isAdm ? `🌐 기도음악 ${savedCount}개 저장 및 전체 회원 배포 완료!` : `✅ 기도음악 ${savedCount}개가 저장되었습니다.`);
+    }
+    window.saveAllPrayerTrackUrls = saveAllPrayerTrackUrls;
+
     function openAdminChangePrayerMusicModal() {
         const modal = document.getElementById("modalDailyRepentMusicChange");
-        switchModalMusicTrackTab(selectedPrayerTrack || 1);
+        renderPrayerMusicTracksList();
         if (modal) {
             modal.style.setProperty("display", "flex", "important");
             modal.classList.add("show");
@@ -25915,44 +26022,25 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
                 <button type="button" onclick="closeAdminChangePrayerMusicModal()" style="background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.35); border-radius:50%; width:34px; height:34px; color:#ffffff; font-size:18px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
             </div>
-            <div style="padding:20px 18px 32px 18px; display:flex; flex-direction:column; gap:15px; box-sizing:border-box; width:100%; flex:1;">
-                <p style="margin:0; font-size:14.5px; font-weight:800; color:#334155; line-height:1.55;">
-                    원하시는 기도음악을 선택하신 후, 복사해 온 유튜브 주소를 붙여넣고 우측의 <strong>[저장하기]</strong>를 눌러주세요.
+            <div style="padding:16px 16px 32px 16px; display:flex; flex-direction:column; gap:12px; box-sizing:border-box; width:100%; flex:1;">
+                <p style="margin:0; font-size:13.5px; font-weight:800; color:#334155; line-height:1.5;">
+                    각 기도음악 아래 입력창에서 현재 저장된 유튜브 주소를 바로 확인하고, 새 주소를 붙여넣어 <strong>[저장]</strong>을 눌러주세요.
                 </p>
 
-                <!-- 트랙 1 ~ 4 선택 탭 (누구나 변경 가능) -->
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <button type="button" id="tabModalMusicTrack1" onclick="switchModalMusicTrackTab(1)" style="padding:11px 8px; border-radius:10px; border:2px solid #2563eb; background:#2563eb; color:#ffffff; font-size:13.5px; font-weight:950; cursor:pointer;">🎵 기도음악 1</button>
-                    <button type="button" id="tabModalMusicTrack2" onclick="switchModalMusicTrackTab(2)" style="padding:11px 8px; border-radius:10px; border:1.5px solid #cbd5e1; background:#ffffff; color:#475569; font-size:13.5px; font-weight:950; cursor:pointer;">🎶 방언(한국)</button>
-                    <button type="button" id="tabModalMusicTrack3" onclick="switchModalMusicTrackTab(3)" style="padding:11px 8px; border-radius:10px; border:1.5px solid #cbd5e1; background:#ffffff; color:#475569; font-size:13.5px; font-weight:950; cursor:pointer;">🌿 기도음악 2</button>
-                    <button type="button" id="tabModalMusicTrack4" onclick="switchModalMusicTrackTab(4)" style="padding:11px 8px; border-radius:10px; border:1.5px solid #cbd5e1; background:#ffffff; color:#475569; font-size:13.5px; font-weight:950; cursor:pointer;">🕊️ 방언기도</button>
+                <!-- 🌟 [사용자 요청] 라이브 관리실 스타일: 기도음악 1 ~ 4 각각 아래에 주소 입력창 + 저장 버튼 세로 배치 -->
+                <div id="prayerMusicTracksListContainer" style="display:flex; flex-direction:column; gap:12px;">
+                    <!-- JS로 1~4번 트랙 동적 렌더링 -->
                 </div>
 
-                <div id="txtCurrentPrayerMusicStatus" style="font-size:13.5px; font-weight:850; color:#0369a1; background:#e0f2fe; padding:11px 14px; border-radius:10px;">
-                    현재: <strong style="color:#059669;">기본 은혜 기도음악</strong> 사용 중
-                </div>
+                <button type="button" onclick="saveAllPrayerTrackUrls()" style="width:100%; height:44px; margin-top:4px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; color:#ffffff; font-size:14.5px; font-weight:950; border-radius:10px; cursor:pointer; box-shadow:0 3px 8px rgba(29,78,216,0.28); display:flex; align-items:center; justify-content:center; gap:6px;">
+                    💾 기도음악 1~4 전체 한꺼번에 저장
+                </button>
 
-                <!-- 🌟 [사용자 요청] 희미한 창에 유튜브 주소 복붙 후 우측 저장하기 즉시 터치 -->
-                <div style="display:flex; gap:8px; align-items:center; width:100%; box-sizing:border-box;">
-                    <div style="position:relative; flex:1; min-width:0;">
-                        <input type="text" id="inpAdminPrayerMusicInput" placeholder="유튜브 주소를 길게 눌러 붙여넣으세요" onkeydown="if(event.key==='Enter') saveAdminPrayerMusicFromModal()" style="width:100%; min-width:0; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:10px; padding:12px 34px 12px 12px; font-size:14px; font-weight:800; color:#0f172a; outline:none; background:#f8fafc; user-select:text; -webkit-user-select:text; cursor:text;" onfocus="this.style.background='#ffffff'; this.style.borderColor='#2563eb';" onblur="this.style.background='#f8fafc'; this.style.borderColor='#cbd5e1';">
-                        <button type="button" onclick="document.getElementById('inpAdminPrayerMusicInput').value=''; document.getElementById('inpAdminPrayerMusicInput').focus();" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer;" title="내용 지우기">✕</button>
-                    </div>
-                    <button type="button" onclick="saveAdminPrayerMusicFromModal()" style="flex-shrink:0; height:44px; background:linear-gradient(135deg, #2563eb, #1d4ed8); border:none; color:#ffffff; font-size:14px; font-weight:950; padding:0 15px; border-radius:10px; cursor:pointer; box-shadow:0 2px 6px rgba(37,99,235,0.25); display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">
-                        <span>💾</span> <span>저장하기</span>
-                    </button>
-                </div>
-
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:2px;">
                     <button type="button" onclick="resetToDefaultPrayerMusic()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; font-size:13px; font-weight:900; padding:9px 12px; border-radius:10px; cursor:pointer; white-space:nowrap;" title="원래 기본 은혜음악으로 되돌리기">
                         🔄 기본음악 복원
                     </button>
-                    <div style="display:flex; gap:6px; align-items:center;">
-                        <button type="button" onclick="saveAdminPrayerMusicForEveryone()" style="background:#eff6ff; border:1.2px solid #93c5fd; color:#1d4ed8; font-size:13px; font-weight:950; padding:9px 12px; border-radius:10px; cursor:pointer; white-space:nowrap;" title="관리자용: 모든 전체 회원에게 기본 영상으로 배포">
-                            🌐 전체 배포
-                        </button>
-                        <button type="button" onclick="closeAdminChangePrayerMusicModal()" style="background:#f8fafc; border:1px solid #cbd5e1; color:#475569; font-size:13px; font-weight:900; padding:9px 14px; border-radius:10px; cursor:pointer; white-space:nowrap;">닫기</button>
-                    </div>
+                    <button type="button" onclick="closeAdminChangePrayerMusicModal()" style="background:#f8fafc; border:1px solid #cbd5e1; color:#475569; font-size:13px; font-weight:900; padding:9px 16px; border-radius:10px; cursor:pointer; white-space:nowrap;">닫기</button>
                 </div>
             </div>
         </div>
