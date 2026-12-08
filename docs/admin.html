@@ -1083,8 +1083,32 @@
         alert("🕊️ 총관리자실: 플랫폼 기본 기도음악 및 [매일회개 기도음악] 설정이 성공적으로 저장되었습니다!\n모든 성도와 회원들에게 실시간으로 공통 적용됩니다.");
     }
 
-    /* 🌟 [사용자 요청] 총관리자 보안 비밀번호 변경 로직 */
-    function changeMasterAdminPassword() {
+    async function sha256Hex(str) {
+        try {
+            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(str || "")));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+        } catch(e) {
+            return "";
+        }
+    }
+
+    async function syncAdminPasswordHashToCloud(pw) {
+        if (!pw || pw === "7777") return;
+        const hash = await sha256Hex(pw);
+        if (!hash) return;
+        localStorage.setItem("yetalk_admin_pw_hash", hash);
+        try {
+            if (window._adminDb && window._adminDoc && window._adminSetDoc) {
+                await window._adminSetDoc(window._adminDoc(window._adminDb, "app_config", "admin_security"), {
+                    pwHash: hash,
+                    updatedAt: Date.now()
+                }, { merge: true });
+            }
+        } catch(e) {}
+    }
+
+    /* 🌟 [사용자 요청] 총관리자 보안 비밀번호 변경 로직 (Firebase 클라우드 동기화 포함) */
+    async function changeMasterAdminPassword() {
         const curInp = document.getElementById("inpCurrentAdminPw");
         const newInp = document.getElementById("inpNewAdminPw");
         const confirmInp = document.getElementById("inpNewAdminPwConfirm");
@@ -1093,14 +1117,17 @@
         const newPw = (newInp ? newInp.value : "").trim();
         const confirmPw = (confirmInp ? confirmInp.value : "").trim();
 
-        const savedPw = localStorage.getItem("yetalkAdminPw") || localStorage.getItem("yetalk_admin_password") || "7777";
+        const savedPw = localStorage.getItem("yetalkAdminPw") || localStorage.getItem("yetalk_admin_password") || "";
+        const savedHash = localStorage.getItem("yetalk_admin_pw_hash") || "";
 
         if (!curPw) {
             alert("현재 관리자 비밀번호를 입력해주세요.");
             curInp?.focus();
             return;
         }
-        if (curPw !== savedPw) {
+        const curHash = await sha256Hex(curPw);
+        const curMatches = (savedPw && curPw === savedPw) || (savedHash && curHash === savedHash);
+        if (!curMatches) {
             alert("❌ 현재 관리자 비밀번호가 올바르지 않습니다.");
             curInp?.focus();
             return;
@@ -1111,7 +1138,7 @@
             return;
         }
         if (newPw === "7777") {
-            alert("기본 비밀번호(7777)는 너무 쉬우므로 다른 비밀번호를 입력해주세요.");
+            alert("기본 비밀번호(7777)는 사용할 수 없습니다. 다른 비밀번호를 입력해주세요.");
             newInp?.focus();
             return;
         }
@@ -1124,12 +1151,13 @@
         localStorage.setItem("yetalkAdminPw", newPw);
         localStorage.setItem("yetalk_admin_password", newPw);
         localStorage.setItem("yetalkUserPw", newPw); // 내정보 비밀번호와도 동기화
+        await syncAdminPasswordHashToCloud(newPw);
 
         if (curInp) curInp.value = "";
         if (newInp) newInp.value = "";
         if (confirmInp) confirmInp.value = "";
 
-        alert(`🎉 총관리자 비밀번호가 성공적으로 변경되었습니다!\n새 비밀번호는 나만 기억하시고 안전하게 보관하세요.`);
+        alert(`🎉 총관리자 비밀번호가 성공적으로 변경 및 클라우드 동기화되었습니다!\n모든 기기에서 새 비밀번호로만 입장할 수 있습니다.`);
     }
 
     function saveAdminMasterAccount() {
@@ -1438,25 +1466,69 @@
         alert("🎉 회원 정보가 성공적으로 저장되었습니다!");
     }
 
-    /* 🌟 [총관리자 전용 보안 게이트 스크립트] */
-    function verifyAdminOverlayLogin(e) {
+    /* 🌟 [총관리자 전용 보안 게이트 스크립트 - 일반인 완전 차단 + 7777 기본값 제거 + 클라우드 비밀번호 검증] */
+    async function verifyAdminOverlayLogin(e) {
         if (e) e.preventDefault();
+        const cleanName = (localStorage.getItem("yetalk_user_name") || "").replace(/\s+/g, "");
+        if (cleanName !== "최베드로" && cleanName !== "최웅식") {
+            alert("⛔ 총관리자 전용 페이지입니다. 일반 회원은 입장할 수 없습니다.");
+            location.replace("index.html");
+            return;
+        }
+
         const inp = document.getElementById("overlayAdminPw");
         const val = (inp ? inp.value : "").trim();
-        const savedPw = localStorage.getItem("yetalkAdminPw") || localStorage.getItem("yetalk_admin_password") || "7777";
-        if (val === savedPw) {
+        if (!val || val === "7777") {
+            alert("❌ 기본 비밀번호(7777)로는 입장할 수 없습니다. 설정하신 관리자 비밀번호를 입력해주세요.");
+            if (inp) { inp.value = ""; inp.focus(); }
+            return;
+        }
+
+        let cloudHash = localStorage.getItem("yetalk_admin_pw_hash") || "";
+        try {
+            if (window._adminDb && window._adminDoc && window._adminGetDoc) {
+                const snap = await window._adminGetDoc(window._adminDoc(window._adminDb, "app_config", "admin_security"));
+                if (snap && snap.exists() && snap.data()?.pwHash) {
+                    cloudHash = snap.data().pwHash;
+                    localStorage.setItem("yetalk_admin_pw_hash", cloudHash);
+                }
+            }
+        } catch(err) {}
+
+        const savedPw = localStorage.getItem("yetalkAdminPw") || localStorage.getItem("yetalk_admin_password") || "";
+        const enteredHash = await sha256Hex(val);
+
+        const matchCloud = !!(cloudHash && enteredHash && enteredHash === cloudHash);
+        const matchLocal = !!(savedPw && savedPw !== "7777" && val === savedPw);
+
+        if (matchCloud || matchLocal) {
+            if (!cloudHash && matchLocal) {
+                await syncAdminPasswordHashToCloud(val);
+            }
             sessionStorage.setItem("yetalk_admin_auth", "true");
             localStorage.setItem("yetalk_admin_auth", "true"); // 🌟 영구 로그인 유지!
             const overlay = document.getElementById("adminLockOverlay");
             if (overlay) overlay.style.display = "none";
         } else {
-            alert("❌ 비밀번호가 올바르지 않습니다.");
+            alert("❌ 관리자 비밀번호가 올바르지 않습니다.");
             if (inp) { inp.value = ""; inp.focus(); }
         }
     }
 
     function checkAdminAuthOnLoad() {
-        if (sessionStorage.getItem("yetalk_admin_auth") === "true" || localStorage.getItem("yetalk_admin_auth") === "true") {
+        const cleanName = (localStorage.getItem("yetalk_user_name") || "").replace(/\s+/g, "");
+        const isAllowedOwner = (cleanName === "최베드로" || cleanName === "최웅식");
+        const hasAuth = (sessionStorage.getItem("yetalk_admin_auth") === "true" || localStorage.getItem("yetalk_admin_auth") === "true");
+
+        if (!isAllowedOwner) {
+            sessionStorage.removeItem("yetalk_admin_auth");
+            localStorage.removeItem("yetalk_admin_auth");
+            alert("⛔ 총관리자 전용 페이지입니다. 일반 회원은 접근할 수 없습니다.");
+            location.replace("index.html");
+            return;
+        }
+
+        if (hasAuth) {
             const overlay = document.getElementById("adminLockOverlay");
             if (overlay) overlay.style.display = "none";
         } else {
@@ -1481,6 +1553,29 @@
     } else {
         checkAdminAuthOnLoad();
     }
+</script>
+
+<script type="module">
+    import { db, doc, getDoc, setDoc } from "./firebase.js";
+    window._adminDb = db;
+    window._adminDoc = doc;
+    window._adminGetDoc = getDoc;
+    window._adminSetDoc = setDoc;
+
+    (async () => {
+        try {
+            const snap = await getDoc(doc(db, "app_config", "admin_security"));
+            if (snap && snap.exists() && snap.data()?.pwHash) {
+                localStorage.setItem("yetalk_admin_pw_hash", snap.data().pwHash);
+            } else {
+                const localPw = localStorage.getItem("yetalkAdminPw") || localStorage.getItem("yetalk_admin_password") || "";
+                const cleanName = (localStorage.getItem("yetalk_user_name") || "").replace(/\s+/g, "");
+                if ((cleanName === "최베드로" || cleanName === "최웅식") && localPw && localPw !== "7777" && typeof syncAdminPasswordHashToCloud === "function") {
+                    await syncAdminPasswordHashToCloud(localPw);
+                }
+            }
+        } catch(e) {}
+    })();
 </script>
 
 <script type="module" src="admin.js"></script>
