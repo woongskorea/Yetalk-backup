@@ -24285,30 +24285,35 @@ window.openLiveWorshipView = openLiveWorshipView;
             if (myCustom5) return myCustom5;
             const adminGlobal5 = (localStorage.getItem("yetalk_admin_prayer_music_url_5") || "").trim();
             if (adminGlobal5) return adminGlobal5;
+            if (localStorage.getItem("yetalk_admin_prayer_music_cleared_5") === "true") return "";
             return DEFAULT_DAILY_REPENT_BGM_URL_5;
         } else if (t === 4) {
             const myCustom4 = (localStorage.getItem("yetalk_my_prayer_music_url_4") || "").trim();
             if (myCustom4) return myCustom4;
             const adminGlobal4 = (localStorage.getItem("yetalk_admin_prayer_music_url_4") || "").trim();
             if (adminGlobal4) return adminGlobal4;
+            if (localStorage.getItem("yetalk_admin_prayer_music_cleared_4") === "true") return "";
             return DEFAULT_DAILY_REPENT_BGM_URL_4;
         } else if (t === 3) {
             const myCustom3 = (localStorage.getItem("yetalk_my_prayer_music_url_3") || "").trim();
             if (myCustom3) return myCustom3;
             const adminGlobal3 = (localStorage.getItem("yetalk_admin_prayer_music_url_3") || "").trim();
             if (adminGlobal3) return adminGlobal3;
+            if (localStorage.getItem("yetalk_admin_prayer_music_cleared_3") === "true") return "";
             return DEFAULT_DAILY_REPENT_BGM_URL_3;
         } else if (t === 2) {
             const myCustom2 = (localStorage.getItem("yetalk_my_prayer_music_url_2") || "").trim();
             if (myCustom2) return myCustom2;
             const adminGlobal2 = (localStorage.getItem("yetalk_admin_prayer_music_url_2") || "").trim();
             if (adminGlobal2) return adminGlobal2;
+            if (localStorage.getItem("yetalk_admin_prayer_music_cleared_2") === "true") return "";
             return DEFAULT_DAILY_REPENT_BGM_URL_2;
         } else {
             const myCustom1 = (localStorage.getItem("yetalk_my_prayer_music_url_1") || localStorage.getItem("yetalk_my_prayer_music_url") || "").trim();
             if (myCustom1) return myCustom1;
             const adminGlobal1 = (localStorage.getItem("yetalk_admin_prayer_music_url_1") || localStorage.getItem("yetalk_admin_prayer_music_url") || "").trim();
             if (adminGlobal1) return adminGlobal1;
+            if (localStorage.getItem("yetalk_admin_prayer_music_cleared_1") === "true") return "";
             return DEFAULT_DAILY_REPENT_BGM_URL_1;
         }
     }
@@ -24648,15 +24653,17 @@ window.openLiveWorshipView = openLiveWorshipView;
     function renderLivePrayer4Slots() {
         const box = document.getElementById("livePrayer4SlotsContainer");
         if (!box) return;
-        const midUrl = (localStorage.getItem("yetalk_live_prayer_midnight_url") || "").trim();
+        const midRaw = (localStorage.getItem("yetalk_live_prayer_midnight_url") || "").trim();
+        const midCleared = localStorage.getItem("yetalk_admin_prayer_music_cleared_5") === "true";
+        const midUrl = midRaw || (midCleared ? "" : (DEFAULT_DAILY_REPENT_BGM_URL_5 || ""));
         const sched = getLivePrayerScheduleHours();
-        const extra = getPrayerSchedules("live");
 
         const slots = [
-            { num: 1, label: "1번 (기본 라이브)", url: midUrl, startHour: sched.startHour, endHour: sched.endHour },
-            { num: 2, label: "2번", url: (extra[0] && extra[0].url) ? extra[0].url : "", startHour: (extra[0] && extra[0].startHour != null) ? extra[0].startHour : 0, endHour: (extra[0] && extra[0].endHour != null) ? extra[0].endHour : 24 },
-            { num: 3, label: "3번", url: (extra[1] && extra[1].url) ? extra[1].url : "", startHour: (extra[1] && extra[1].startHour != null) ? extra[1].startHour : 0, endHour: (extra[1] && extra[1].endHour != null) ? extra[1].endHour : 24 },
-            { num: 4, label: "4번", url: (extra[2] && extra[2].url) ? extra[2].url : "", startHour: (extra[2] && extra[2].startHour != null) ? extra[2].startHour : 0, endHour: (extra[2] && extra[2].endHour != null) ? extra[2].endHour : 24 }
+            { num: 1, trackNum: 5, label: "라이브기도실", isLive: true, url: midUrl, startHour: sched.startHour, endHour: sched.endHour },
+            { num: 2, trackNum: 1, label: "기도음악 1 (처음 기본으로 켜지는 것)", isLive: false, url: getActivePrayerMusicUrl(1) || "" },
+            { num: 3, trackNum: 3, label: "기도음악 2", isLive: false, url: getActivePrayerMusicUrl(3) || "" },
+            { num: 4, trackNum: 2, label: "방언(한국)", isLive: false, url: getActivePrayerMusicUrl(2) || "" },
+            { num: 5, trackNum: 4, label: "방언기도", isLive: false, url: getActivePrayerMusicUrl(4) || "" }
         ];
 
         const makeHourOpts = (sel, isEnd) => {
@@ -24677,20 +24684,22 @@ window.openLiveWorshipView = openLiveWorshipView;
             const cardBorder = hasUrl ? "#fca5a5" : "#cbd5e1";
             const badgeBg = hasUrl ? "#dc2626" : "#94a3b8";
             const badgeText = hasUrl ? "주소 있음" : "비어 있음";
+            const timeSelectHtml = s.isLive ? `
+                        <div style="display:flex; align-items:center; gap:4px;">
+                            <select id="selLiveSlotStart_1" style="border:1px solid #cbd5e1; border-radius:6px; padding:2px 4px; font-size:11.5px; font-weight:800; background:#ffffff;">${makeHourOpts(s.startHour, false)}</select>
+                            <span style="font-size:11.5px; font-weight:900;">~</span>
+                            <select id="selLiveSlotEnd_1" style="border:1px solid #cbd5e1; border-radius:6px; padding:2px 4px; font-size:11.5px; font-weight:800; background:#ffffff;">${makeHourOpts(s.endHour, true)}</select>
+                        </div>` : "";
             return `
-                <div id="liveSlotCard_${s.num}" style="background:${cardBg}; border:1.5px solid ${cardBorder}; border-radius:12px; padding:10px 11px; display:flex; flex-direction:column; gap:7px;">
+                <div id="liveSlotCard_${s.num}" data-track="${s.trackNum}" style="background:${cardBg}; border:1.5px solid ${cardBorder}; border-radius:12px; padding:10px 11px; display:flex; flex-direction:column; gap:7px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
                         <div style="display:flex; align-items:center; gap:6px;">
                             <span style="font-size:13.5px; font-weight:950; color:${hasUrl ? '#b91c1c' : '#334155'};">${s.label}</span>
                             <span id="liveSlotBadge_${s.num}" style="font-size:11px; font-weight:950; background:${badgeBg}; color:#ffffff; padding:2px 7px; border-radius:8px;">${badgeText}</span>
                         </div>
-                        <div style="display:flex; align-items:center; gap:4px;">
-                            <select id="selLiveSlotStart_${s.num}" style="border:1px solid #cbd5e1; border-radius:6px; padding:2px 4px; font-size:11.5px; font-weight:800; background:#ffffff;">${makeHourOpts(s.startHour, false)}</select>
-                            <span style="font-size:11.5px; font-weight:900;">~</span>
-                            <select id="selLiveSlotEnd_${s.num}" style="border:1px solid #cbd5e1; border-radius:6px; padding:2px 4px; font-size:11.5px; font-weight:800; background:#ffffff;">${makeHourOpts(s.endHour, true)}</select>
-                        </div>
+                        ${timeSelectHtml}
                     </div>
-                    <input type="text" id="inpLiveSlotUrl_${s.num}" value="${safeEsc}" placeholder="${s.num}번 유튜브 채널/영상 주소 입력" oninput="updateLiveSlotStatus(${s.num})" style="width:100%; height:38px; box-sizing:border-box; border:1.5px solid ${hasUrl ? '#f87171' : '#cbd5e1'}; border-radius:9px; padding:0 10px; font-size:13px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
+                    <input type="text" id="inpLiveSlotUrl_${s.num}" value="${safeEsc}" placeholder="${s.label} 유튜브 주소 입력" oninput="updateLiveSlotStatus(${s.num})" style="width:100%; height:38px; box-sizing:border-box; border:1.5px solid ${hasUrl ? '#f87171' : '#cbd5e1'}; border-radius:9px; padding:0 10px; font-size:13px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
                     <div style="display:flex; justify-content:flex-end; gap:6px;">
                         <button type="button" onclick="copyLiveSlotUrl(${s.num})" style="background:#eff6ff; border:1px solid #93c5fd; color:#1d4ed8; border-radius:7px; padding:5px 10px; font-size:12px; font-weight:900; cursor:pointer;">📋 복사</button>
                         <button type="button" onclick="clearLiveSlotUrl(${s.num})" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:7px; padding:5px 10px; font-size:12px; font-weight:900; cursor:pointer;">🗑️ 삭제</button>
@@ -24873,25 +24882,45 @@ window.openLiveWorshipView = openLiveWorshipView;
         const startHour = s1 ? parseInt(s1.value, 10) : 0;
         const endHour = e1 ? parseInt(e1.value, 10) : 1;
 
-        const extraSchedules = [];
-        for (let i = 2; i <= 4; i++) {
-            const uEl = document.getElementById("inpLiveSlotUrl_" + i);
-            const stEl = document.getElementById("selLiveSlotStart_" + i);
-            const enEl = document.getElementById("selLiveSlotEnd_" + i);
-            const uVal = (uEl ? uEl.value : "").trim();
-            if (uVal) {
-                extraSchedules.push({
-                    startHour: stEl ? parseInt(stEl.value, 10) : 0,
-                    endHour: enEl ? parseInt(enEl.value, 10) : 24,
-                    url: uVal
-                });
-            }
-        }
-        savePrayerSchedules("live", extraSchedules);
-
         localStorage.setItem("yetalk_live_prayer_midnight_url", midUrl);
+        if (midUrl) {
+            localStorage.removeItem("yetalk_admin_prayer_music_cleared_5");
+        } else {
+            localStorage.setItem("yetalk_admin_prayer_music_cleared_5", "true");
+        }
         localStorage.setItem("yetalk_live_prayer_start_hour", String(isNaN(startHour) ? 0 : startHour));
         localStorage.setItem("yetalk_live_prayer_end_hour", String(isNaN(endHour) ? 1 : endHour));
+
+        // 2~5번: 기도음악 1 (track 1), 기도음악 2 (track 3), 방언(한국) (track 2), 방언기도 (track 4)
+        const trackMap = [
+            { slot: 2, track: 1 },
+            { slot: 3, track: 3 },
+            { slot: 4, track: 2 },
+            { slot: 5, track: 4 }
+        ];
+        const trackUrls = {};
+        trackMap.forEach(({ slot, track }) => {
+            const uEl = document.getElementById("inpLiveSlotUrl_" + slot);
+            const uVal = (uEl ? uEl.value : "").trim();
+            trackUrls[track] = uVal;
+            if (uVal) {
+                localStorage.setItem("yetalk_admin_prayer_music_url_" + track, uVal);
+                localStorage.setItem("yetalk_my_prayer_music_url_" + track, uVal);
+                if (track === 1) {
+                    localStorage.setItem("yetalk_admin_prayer_music_url", uVal);
+                    localStorage.setItem("yetalk_my_prayer_music_url", uVal);
+                }
+                localStorage.removeItem("yetalk_admin_prayer_music_cleared_" + track);
+            } else {
+                localStorage.removeItem("yetalk_admin_prayer_music_url_" + track);
+                localStorage.removeItem("yetalk_my_prayer_music_url_" + track);
+                if (track === 1) {
+                    localStorage.removeItem("yetalk_admin_prayer_music_url");
+                    localStorage.removeItem("yetalk_my_prayer_music_url");
+                }
+                localStorage.setItem("yetalk_admin_prayer_music_cleared_" + track, "true");
+            }
+        });
 
         if (window.yetalkDb && window.yetalkFs) {
             try {
@@ -24900,7 +24929,11 @@ window.openLiveWorshipView = openLiveWorshipView;
                     livePrayerMidnightUrl: midUrl,
                     livePrayerStartHour: isNaN(startHour) ? 0 : startHour,
                     livePrayerEndHour: isNaN(endHour) ? 1 : endHour,
-                    livePrayerSchedules: extraSchedules,
+                    prayerMusicUrl_1: trackUrls[1] || "",
+                    prayerMusicUrl_2: trackUrls[2] || "",
+                    prayerMusicUrl_3: trackUrls[3] || "",
+                    prayerMusicUrl_4: trackUrls[4] || "",
+                    prayerMusicUrl: trackUrls[1] || "",
                     updatedAt: serverTimestamp(),
                     updatedBy: localStorage.getItem("yetalk_user_name") || "admin"
                 };
@@ -24908,8 +24941,9 @@ window.openLiveWorshipView = openLiveWorshipView;
             } catch (e) {}
         }
 
+        try { updatePrayerMusicButtonsUI(); } catch (e) {}
         closeLivePrayerAdminModal();
-        showBibleToast("✅ 라이브 기도실 1~4번 목록이 저장·전체 배포되었습니다.");
+        showBibleToast("✅ 기도실 전체 목록(라이브·기도음악1·기도음악2·방언(한국)·방언기도)이 저장·배포되었습니다.");
         if (playMode === "midnight" || isLivePrayerVideoOpen) {
             isLivePrayerVideoOpen = false;
             clickLivePrayerTrack(true, "midnight");
@@ -26422,7 +26456,7 @@ window.openLiveWorshipView = openLiveWorshipView;
             </div>
             <div style="padding:14px 16px 36px 16px; display:flex; flex-direction:column; gap:12px; box-sizing:border-box; width:100%; flex:1;">
                 <div style="background:#fff1f2; border:1.5px solid #fecaca; border-radius:10px; padding:10px 12px; font-size:12.5px; font-weight:800; color:#7f1d1d; line-height:1.45;">
-                    🔴 <strong>라이브 기도실 1~4번 목록 관리</strong> — 주소가 들어있는 칸과 비어있는 칸이 구분되며, <strong>[📋 복사]</strong> 후 다른 번호에 붙여넣어 순서를 바꿀 수 있습니다.
+                    🔴 <strong>기도실 전체 목록 관리</strong> — 이미 입력된 유튜브 주소가 삭제 전까지 그대로 보이며, <strong>[📋 복사]</strong> 후 다른 칸에 붙여넣어 순서를 바꿀 수 있습니다.
                 </div>
 
                 <!-- 1~4번 목록 동적 렌더링 영역 -->
