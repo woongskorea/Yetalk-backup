@@ -24663,33 +24663,117 @@ window.openLiveWorshipView = openLiveWorshipView;
         return localStorage.getItem("yetalk_admin_auth") === "true" || localStorage.getItem("yetalk_is_admin") === "true";
     }
 
+    function renderLivePrayer4Slots() {
+        const box = document.getElementById("livePrayer4SlotsContainer");
+        if (!box) return;
+        const midUrl = (localStorage.getItem("yetalk_live_prayer_midnight_url") || "").trim();
+        const sched = getLivePrayerScheduleHours();
+        const extra = getPrayerSchedules("live");
+
+        const slots = [
+            { num: 1, label: "1번 (기본 라이브)", url: midUrl, startHour: sched.startHour, endHour: sched.endHour },
+            { num: 2, label: "2번", url: (extra[0] && extra[0].url) ? extra[0].url : "", startHour: (extra[0] && extra[0].startHour != null) ? extra[0].startHour : 0, endHour: (extra[0] && extra[0].endHour != null) ? extra[0].endHour : 24 },
+            { num: 3, label: "3번", url: (extra[1] && extra[1].url) ? extra[1].url : "", startHour: (extra[1] && extra[1].startHour != null) ? extra[1].startHour : 0, endHour: (extra[1] && extra[1].endHour != null) ? extra[1].endHour : 24 },
+            { num: 4, label: "4번", url: (extra[2] && extra[2].url) ? extra[2].url : "", startHour: (extra[2] && extra[2].startHour != null) ? extra[2].startHour : 0, endHour: (extra[2] && extra[2].endHour != null) ? extra[2].endHour : 24 }
+        ];
+
+        const makeHourOpts = (sel, isEnd) => {
+            const minH = isEnd ? 1 : 0;
+            const maxH = isEnd ? 24 : 23;
+            let o = "";
+            for (let h = minH; h <= maxH; h++) {
+                const txt = String(h).padStart(2, "0") + "시";
+                o += `<option value="${h}"${Number(sel) === h ? " selected" : ""}>${txt}</option>`;
+            }
+            return o;
+        };
+
+        box.innerHTML = slots.map(s => {
+            const hasUrl = !!(s.url && s.url.trim());
+            const safeEsc = (s.url || "").replace(/"/g, "&quot;");
+            const cardBg = hasUrl ? "#fff1f2" : "#f8fafc";
+            const cardBorder = hasUrl ? "#fca5a5" : "#cbd5e1";
+            const badgeBg = hasUrl ? "#dc2626" : "#94a3b8";
+            const badgeText = hasUrl ? "주소 있음" : "비어 있음";
+            return `
+                <div id="liveSlotCard_${s.num}" style="background:${cardBg}; border:1.5px solid ${cardBorder}; border-radius:12px; padding:10px 11px; display:flex; flex-direction:column; gap:7px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <span style="font-size:13.5px; font-weight:950; color:${hasUrl ? '#b91c1c' : '#334155'};">${s.label}</span>
+                            <span id="liveSlotBadge_${s.num}" style="font-size:11px; font-weight:950; background:${badgeBg}; color:#ffffff; padding:2px 7px; border-radius:8px;">${badgeText}</span>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:4px;">
+                            <select id="selLiveSlotStart_${s.num}" style="border:1px solid #cbd5e1; border-radius:6px; padding:2px 4px; font-size:11.5px; font-weight:800; background:#ffffff;">${makeHourOpts(s.startHour, false)}</select>
+                            <span style="font-size:11.5px; font-weight:900;">~</span>
+                            <select id="selLiveSlotEnd_${s.num}" style="border:1px solid #cbd5e1; border-radius:6px; padding:2px 4px; font-size:11.5px; font-weight:800; background:#ffffff;">${makeHourOpts(s.endHour, true)}</select>
+                        </div>
+                    </div>
+                    <input type="text" id="inpLiveSlotUrl_${s.num}" value="${safeEsc}" placeholder="${s.num}번 유튜브 채널/영상 주소 입력" oninput="updateLiveSlotStatus(${s.num})" style="width:100%; height:38px; box-sizing:border-box; border:1.5px solid ${hasUrl ? '#f87171' : '#cbd5e1'}; border-radius:9px; padding:0 10px; font-size:13px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
+                    <div style="display:flex; justify-content:flex-end; gap:6px;">
+                        <button type="button" onclick="copyLiveSlotUrl(${s.num})" style="background:#eff6ff; border:1px solid #93c5fd; color:#1d4ed8; border-radius:7px; padding:5px 10px; font-size:12px; font-weight:900; cursor:pointer;">📋 복사</button>
+                        <button type="button" onclick="clearLiveSlotUrl(${s.num})" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:7px; padding:5px 10px; font-size:12px; font-weight:900; cursor:pointer;">🗑️ 삭제</button>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+    window.renderLivePrayer4Slots = renderLivePrayer4Slots;
+
+    function updateLiveSlotStatus(num) {
+        const inp = document.getElementById("inpLiveSlotUrl_" + num);
+        const card = document.getElementById("liveSlotCard_" + num);
+        const badge = document.getElementById("liveSlotBadge_" + num);
+        const hasUrl = !!(inp && inp.value.trim());
+        if (card) {
+            card.style.background = hasUrl ? "#fff1f2" : "#f8fafc";
+            card.style.borderColor = hasUrl ? "#fca5a5" : "#cbd5e1";
+        }
+        if (badge) {
+            badge.style.background = hasUrl ? "#dc2626" : "#94a3b8";
+            badge.innerText = hasUrl ? "주소 있음" : "비어 있음";
+        }
+        if (inp) {
+            inp.style.borderColor = hasUrl ? "#f87171" : "#cbd5e1";
+        }
+    }
+    window.updateLiveSlotStatus = updateLiveSlotStatus;
+
+    function copyLiveSlotUrl(num) {
+        const inp = document.getElementById("inpLiveSlotUrl_" + num);
+        const val = (inp ? inp.value : "").trim();
+        if (!val) {
+            showBibleToast(`${num}번 칸이 비어 있어 복사할 주소가 없습니다.`);
+            return;
+        }
+        try {
+            if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+                window.AndroidBridge.copyToClipboard(val);
+            }
+        } catch(e){}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).catch(() => {});
+        }
+        showBibleToast(`📋 ${num}번 주소가 복사되었습니다. 원하는 번호에 붙여넣으세요.`);
+    }
+    window.copyLiveSlotUrl = copyLiveSlotUrl;
+
+    function clearLiveSlotUrl(num) {
+        const inp = document.getElementById("inpLiveSlotUrl_" + num);
+        if (inp) {
+            inp.value = "";
+            updateLiveSlotStatus(num);
+        }
+        showBibleToast(`🗑️ ${num}번 주소가 비워졌습니다. [저장 및 전체 배포]를 눌러 확정하세요.`);
+    }
+    window.clearLiveSlotUrl = clearLiveSlotUrl;
+
     function openLivePrayerAdminModal() {
         if (!isYetalkMasterAdmin()) {
             showBibleToast("관리자 전용 메뉴입니다.");
             return;
         }
         const modal = document.getElementById("livePrayerAdminModal");
-        const inpMid = document.getElementById("inpLivePrayerMidnightUrl");
-        const inpNorm = document.getElementById("inpLivePrayerNormalUrl");
-        const savedMid = localStorage.getItem("yetalk_live_prayer_midnight_url") || "";
-        const savedNorm = localStorage.getItem("yetalk_live_prayer_normal_url") || localStorage.getItem("yetalk_admin_prayer_music_url_5") || "";
-        if (inpMid) {
-            inpMid.value = "";
-            inpMid.dataset.prevUrl = savedMid;
-            inpMid.placeholder = savedMid || "밤 12~1시 자동 재생할 유튜브 주소를 붙여넣으세요";
-        }
-        if (inpNorm) {
-            inpNorm.value = "";
-            inpNorm.dataset.prevUrl = savedNorm;
-            inpNorm.placeholder = savedNorm || "평상시 라이브기도실 클릭 시 띄울 유튜브 주소를 붙여넣으세요";
-        }
-        const selStart = document.getElementById("selLivePrayerStartHour");
-        const selEnd = document.getElementById("selLivePrayerEndHour");
-        const sched = getLivePrayerScheduleHours();
-        if (selStart) selStart.value = String(sched.startHour);
-        if (selEnd) selEnd.value = String(sched.endHour);
-        switchLivePrayerAdminTab("live");
-        renderLivePrayerScheduleLists();
+        renderLivePrayer4Slots();
         if (modal) {
             modal.style.setProperty("display", "flex", "important");
             modal.classList.add("show");
@@ -24800,34 +24884,41 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.closeLivePrayerAdminModal = closeLivePrayerAdminModal;
 
     function saveLivePrayerAdminSettings(playMode) {
-        const inpMid = document.getElementById("inpLivePrayerMidnightUrl");
-        const inpNorm = document.getElementById("inpLivePrayerNormalUrl");
-        const midUrl = ((inpMid ? inpMid.value : "").trim()) || (inpMid ? (inpMid.dataset.prevUrl || "").trim() : "");
-        const normUrl = ((inpNorm ? inpNorm.value : "").trim()) || (inpNorm ? (inpNorm.dataset.prevUrl || "").trim() : "");
-        const selStart = document.getElementById("selLivePrayerStartHour");
-        const selEnd = document.getElementById("selLivePrayerEndHour");
-        const startHour = selStart ? parseInt(selStart.value, 10) : 0;
-        const endHour = selEnd ? parseInt(selEnd.value, 10) : 1;
+        const inp1 = document.getElementById("inpLiveSlotUrl_1");
+        const s1 = document.getElementById("selLiveSlotStart_1");
+        const e1 = document.getElementById("selLiveSlotEnd_1");
+        const midUrl = (inp1 ? inp1.value : "").trim();
+        const startHour = s1 ? parseInt(s1.value, 10) : 0;
+        const endHour = e1 ? parseInt(e1.value, 10) : 1;
+
+        const extraSchedules = [];
+        for (let i = 2; i <= 4; i++) {
+            const uEl = document.getElementById("inpLiveSlotUrl_" + i);
+            const stEl = document.getElementById("selLiveSlotStart_" + i);
+            const enEl = document.getElementById("selLiveSlotEnd_" + i);
+            const uVal = (uEl ? uEl.value : "").trim();
+            if (uVal) {
+                extraSchedules.push({
+                    startHour: stEl ? parseInt(stEl.value, 10) : 0,
+                    endHour: enEl ? parseInt(enEl.value, 10) : 24,
+                    url: uVal
+                });
+            }
+        }
+        savePrayerSchedules("live", extraSchedules);
 
         localStorage.setItem("yetalk_live_prayer_midnight_url", midUrl);
-        localStorage.setItem("yetalk_live_prayer_normal_url", normUrl);
         localStorage.setItem("yetalk_live_prayer_start_hour", String(isNaN(startHour) ? 0 : startHour));
         localStorage.setItem("yetalk_live_prayer_end_hour", String(isNaN(endHour) ? 1 : endHour));
-        if (normUrl) {
-            localStorage.setItem("yetalk_admin_prayer_music_url_5", normUrl);
-        }
 
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, setDoc, serverTimestamp } = window.yetalkFs;
                 const payload = {
                     livePrayerMidnightUrl: midUrl,
-                    livePrayerNormalUrl: normUrl,
                     livePrayerStartHour: isNaN(startHour) ? 0 : startHour,
                     livePrayerEndHour: isNaN(endHour) ? 1 : endHour,
-                    livePrayerSchedules: getPrayerSchedules("live"),
-                    recordedPrayerSchedules: getPrayerSchedules("recorded"),
-                    prayerMusicUrl_5: normUrl || midUrl,
+                    livePrayerSchedules: extraSchedules,
                     updatedAt: serverTimestamp(),
                     updatedBy: localStorage.getItem("yetalk_user_name") || "admin"
                 };
@@ -24836,16 +24927,10 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
 
         closeLivePrayerAdminModal();
-        showBibleToast("✅ 라이브 · 녹화 기도실 설정이 저장·전체 배포되었습니다.");
-        if (playMode === "midnight" || playMode === "normal") {
-            isLivePrayerVideoOpen = false;
-            clickLivePrayerTrack(true, playMode);
-        } else if (isWithinLivePrayerSchedule() && midUrl) {
+        showBibleToast("✅ 라이브 기도실 1~4번 목록이 저장·전체 배포되었습니다.");
+        if (playMode === "midnight" || isLivePrayerVideoOpen) {
             isLivePrayerVideoOpen = false;
             clickLivePrayerTrack(true, "midnight");
-        } else if (isLivePrayerVideoOpen) {
-            isLivePrayerVideoOpen = false;
-            clickLivePrayerTrack(false, activePrayerVideoMode || "normal");
         }
     }
     window.saveLivePrayerAdminSettings = saveLivePrayerAdminSettings;
@@ -26353,96 +26438,22 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
                 <button type="button" onclick="closeLivePrayerAdminModal()" style="background:rgba(255,255,255,0.18); border:1px solid rgba(255,255,255,0.35); border-radius:50%; width:34px; height:34px; color:#ffffff; font-size:18px; font-weight:900; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
             </div>
-            <div style="padding:14px 16px 36px 16px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box; width:100%; flex:1;">
-                <!-- 🌟 [사용자 요청] 관리실 상단 가로 2개 탭: [🔴 라이브 기도실 관리] | [📼 녹화 기도실 관리] -->
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-                    <button type="button" id="tabAdminLivePrayer" onclick="switchLivePrayerAdminTab('live')" style="padding:10px 6px; border-radius:10px; border:2px solid #b91c1c; background:#dc2626; color:#ffffff; font-size:13.5px; font-weight:950; cursor:pointer;">🔴 라이브 기도실 관리</button>
-                    <button type="button" id="tabAdminRecordedPrayer" onclick="switchLivePrayerAdminTab('recorded')" style="padding:10px 6px; border-radius:10px; border:1.5px solid #cbd5e1; background:#f1f5f9; color:#475569; font-size:13.5px; font-weight:950; cursor:pointer;">📼 녹화 기도실 관리</button>
+            <div style="padding:14px 16px 36px 16px; display:flex; flex-direction:column; gap:12px; box-sizing:border-box; width:100%; flex:1;">
+                <div style="background:#fff1f2; border:1.5px solid #fecaca; border-radius:10px; padding:10px 12px; font-size:12.5px; font-weight:800; color:#7f1d1d; line-height:1.45;">
+                    🔴 <strong>라이브 기도실 1~4번 목록 관리</strong> — 주소가 들어있는 칸과 비어있는 칸이 구분되며, <strong>[📋 복사]</strong> 후 다른 번호에 붙여넣어 순서를 바꿀 수 있습니다.
                 </div>
 
-                <!-- 패널 1: 🔴 라이브 기도실 관리 -->
-                <div id="panelAdminLivePrayer" style="display:flex; flex-direction:column; gap:12px;">
-                    <div style="background:#fff1f2; border:1.5px solid #fecaca; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:8px;">
-                        <div style="font-size:15px; font-weight:950; color:#b91c1c;">🔴 기본 라이브 기도실 (채널 고정 / 시간대)</div>
-                        <p style="margin:0; font-size:12.5px; font-weight:800; color:#475569; line-height:1.45;">
-                            채널 ID(<code>UC...</code>) 또는 <code>youtube.com/channel/UC...</code> 주소를 넣으면 매일 새 라이브가 자동 재생됩니다.
-                        </p>
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; background:#ffffff; border:1px solid #fecaca; border-radius:8px; padding:7px 10px;">
-                            <span style="font-size:12.5px; font-weight:900; color:#991b1b;">⏰ 기본 방송 시간:</span>
-                            <select id="selLivePrayerStartHour" style="border:1px solid #fca5a5; border-radius:6px; padding:4px 6px; font-size:12.5px; font-weight:800; color:#0f172a;">
-                                <option value="0">00시(밤 12시)</option><option value="1">01시</option><option value="2">02시</option><option value="3">03시</option><option value="4">04시</option><option value="5">05시</option><option value="6">06시</option><option value="7">07시</option><option value="8">08시</option><option value="9">09시</option><option value="10">10시</option><option value="11">11시</option><option value="12">12시</option><option value="13">13시</option><option value="14">14시</option><option value="15">15시</option><option value="16">16시</option><option value="17">17시</option><option value="18">18시</option><option value="19">19시</option><option value="20">20시</option><option value="21">21시</option><option value="22">22시</option><option value="23">23시</option>
-                            </select>
-                            <span style="font-size:12.5px; font-weight:900; color:#475569;">~</span>
-                            <select id="selLivePrayerEndHour" style="border:1px solid #fca5a5; border-radius:6px; padding:4px 6px; font-size:12.5px; font-weight:800; color:#0f172a;">
-                                <option value="1">01시(새벽 1시)</option><option value="2">02시</option><option value="3">03시</option><option value="4">04시</option><option value="5">05시</option><option value="6">06시</option><option value="7">07시</option><option value="8">08시</option><option value="9">09시</option><option value="10">10시</option><option value="11">11시</option><option value="12">12시</option><option value="13">13시</option><option value="14">14시</option><option value="15">15시</option><option value="16">16시</option><option value="17">17시</option><option value="18">18시</option><option value="19">19시</option><option value="20">20시</option><option value="21">21시</option><option value="22">22시</option><option value="23">23시</option><option value="24">24시(상시)</option>
-                            </select>
-                        </div>
-                        <div style="position:relative; width:100%;">
-                            <input type="text" id="inpLivePrayerMidnightUrl" placeholder="채널 주소(youtube.com/channel/UC...) 또는 라이브 URL" onfocus="if(this.value){this.dataset.prevUrl=this.value; this.placeholder=this.value; this.value='';}" onblur="if(!this.value && this.dataset.prevUrl){this.placeholder=this.dataset.prevUrl;}" style="width:100%; box-sizing:border-box; border:1.5px solid #fca5a5; border-radius:10px; padding:11px 34px 11px 12px; font-size:14px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
-                            <button type="button" onclick="clearMainPrayerUrl('live')" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer;" title="주소 비우기">✕</button>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                            <button type="button" onclick="clearMainPrayerUrl('live')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:8px; padding:7px 11px; font-size:12.5px; font-weight:900; cursor:pointer;">🗑️ 영상 삭제</button>
-                            <button type="button" onclick="saveLivePrayerAdminSettings('midnight')" style="background:#dc2626; color:#ffffff; border:none; border-radius:8px; padding:7px 12px; font-size:12.5px; font-weight:900; cursor:pointer;">▶ 라이브 기도실 바로 재생</button>
-                        </div>
-                    </div>
-
-                    <!-- 시간대별 라이브 방송 추가 -->
-                    <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px;">
-                        <div style="font-size:14px; font-weight:950; color:#0f172a;">➕ 시간대별 라이브 영상 추가</div>
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                            <select id="selAddLiveStartHour" style="border:1px solid #cbd5e1; border-radius:6px; padding:5px 6px; font-size:12.5px; font-weight:800;">
-                                <option value="0">00시</option><option value="1">01시</option><option value="2">02시</option><option value="3">03시</option><option value="4">04시</option><option value="5">05시</option><option value="6">06시</option><option value="7">07시</option><option value="8">08시</option><option value="9">09시</option><option value="10">10시</option><option value="11">11시</option><option value="12">12시</option><option value="13">13시</option><option value="14">14시</option><option value="15">15시</option><option value="16">16시</option><option value="17">17시</option><option value="18">18시</option><option value="19">19시</option><option value="20">20시</option><option value="21">21시</option><option value="22">22시</option><option value="23">23시</option>
-                            </select>
-                            <span>~</span>
-                            <select id="selAddLiveEndHour" style="border:1px solid #cbd5e1; border-radius:6px; padding:5px 6px; font-size:12.5px; font-weight:800;">
-                                <option value="1">01시</option><option value="2">02시</option><option value="3">03시</option><option value="4">04시</option><option value="5">05시</option><option value="6">06시</option><option value="7">07시</option><option value="8">08시</option><option value="9">09시</option><option value="10">10시</option><option value="11">11시</option><option value="12">12시</option><option value="13">13시</option><option value="14">14시</option><option value="15">15시</option><option value="16">16시</option><option value="17">17시</option><option value="18">18시</option><option value="19">19시</option><option value="20">20시</option><option value="21">21시</option><option value="22">22시</option><option value="23">23시</option><option value="24">24시</option>
-                            </select>
-                            <button type="button" onclick="addPrayerScheduleSlot('live')" style="margin-left:auto; background:#0f172a; color:#ffffff; border:none; border-radius:7px; padding:6px 12px; font-size:12.5px; font-weight:900; cursor:pointer;">➕ 시간대 추가</button>
-                        </div>
-                        <input type="text" id="inpAddLiveScheduleUrl" placeholder="추가할 유튜브 채널/라이브 주소 입력" style="width:100%; box-sizing:border-box; border:1.2px solid #cbd5e1; border-radius:8px; padding:9px 10px; font-size:13px; font-weight:700;">
-                        <div id="liveScheduleListContainer" style="display:flex; flex-direction:column; gap:6px;"></div>
-                    </div>
+                <!-- 1~4번 목록 동적 렌더링 영역 -->
+                <div id="livePrayer4SlotsContainer" style="display:flex; flex-direction:column; gap:10px;">
+                    <!-- JS로 1~4번 슬롯 렌더링 -->
                 </div>
 
-                <!-- 패널 2: 📼 녹화 기도실 관리 -->
-                <div id="panelAdminRecordedPrayer" style="display:none; flex-direction:column; gap:12px;">
-                    <div style="background:#eff6ff; border:1.5px solid #bfdbfe; border-radius:12px; padding:14px; display:flex; flex-direction:column; gap:8px;">
-                        <div style="font-size:15px; font-weight:950; color:#0369a1;">📼 기본 녹화 기도실 영상</div>
-                        <p style="margin:0; font-size:12.5px; font-weight:800; color:#475569; line-height:1.45;">
-                            상단의 <strong>[녹화 기도실]</strong> 탭을 누르거나 방송 시간 외에 재생되는 기본 녹화 유튜브 주소입니다.
-                        </p>
-                        <div style="position:relative; width:100%;">
-                            <input type="text" id="inpLivePrayerNormalUrl" placeholder="녹화 기도실 유튜브 주소를 붙여넣으세요" onfocus="if(this.value){this.dataset.prevUrl=this.value; this.placeholder=this.value; this.value='';}" onblur="if(!this.value && this.dataset.prevUrl){this.placeholder=this.dataset.prevUrl;}" style="width:100%; box-sizing:border-box; border:1.5px solid #93c5fd; border-radius:10px; padding:11px 34px 11px 12px; font-size:14px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
-                            <button type="button" onclick="clearMainPrayerUrl('recorded')" style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer;" title="주소 비우기">✕</button>
-                        </div>
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                            <button type="button" onclick="clearMainPrayerUrl('recorded')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:8px; padding:7px 11px; font-size:12.5px; font-weight:900; cursor:pointer;">🗑️ 영상 삭제</button>
-                            <button type="button" onclick="saveLivePrayerAdminSettings('normal')" style="background:#0284c7; color:#ffffff; border:none; border-radius:8px; padding:7px 12px; font-size:12.5px; font-weight:900; cursor:pointer;">▶ 녹화 기도실 바로 재생</button>
-                        </div>
+                <div style="display:flex; gap:8px; justify-content:space-between; align-items:center; margin-top:4px;">
+                    <button type="button" onclick="saveLivePrayerAdminSettings('midnight')" style="background:#fff1f2; border:1.5px solid #fca5a5; color:#dc2626; font-size:13.5px; font-weight:950; padding:11px 12px; border-radius:10px; cursor:pointer; white-space:nowrap;">▶ 저장 후 바로 재생</button>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" onclick="closeLivePrayerAdminModal()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; font-size:13.5px; font-weight:900; padding:11px 14px; border-radius:10px; cursor:pointer; white-space:nowrap;">닫기</button>
+                        <button type="button" onclick="saveLivePrayerAdminSettings()" style="background:linear-gradient(135deg, #dc2626, #b91c1c); border:none; color:#ffffff; font-size:14px; font-weight:950; padding:11px 16px; border-radius:10px; cursor:pointer; box-shadow:0 3px 8px rgba(220,38,38,0.3); white-space:nowrap;">💾 저장 및 전체 배포</button>
                     </div>
-
-                    <!-- 시간대별 녹화 영상 추가 -->
-                    <div style="background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px;">
-                        <div style="font-size:14px; font-weight:950; color:#0f172a;">➕ 시간대별 녹화 영상 추가</div>
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                            <select id="selAddRecStartHour" style="border:1px solid #cbd5e1; border-radius:6px; padding:5px 6px; font-size:12.5px; font-weight:800;">
-                                <option value="0">00시</option><option value="1">01시</option><option value="2">02시</option><option value="3">03시</option><option value="4">04시</option><option value="5">05시</option><option value="6">06시</option><option value="7">07시</option><option value="8">08시</option><option value="9">09시</option><option value="10">10시</option><option value="11">11시</option><option value="12">12시</option><option value="13">13시</option><option value="14">14시</option><option value="15">15시</option><option value="16">16시</option><option value="17">17시</option><option value="18">18시</option><option value="19">19시</option><option value="20">20시</option><option value="21">21시</option><option value="22">22시</option><option value="23">23시</option>
-                            </select>
-                            <span>~</span>
-                            <select id="selAddRecEndHour" style="border:1px solid #cbd5e1; border-radius:6px; padding:5px 6px; font-size:12.5px; font-weight:800;">
-                                <option value="1">01시</option><option value="2">02시</option><option value="3">03시</option><option value="4">04시</option><option value="5">05시</option><option value="6">06시</option><option value="7">07시</option><option value="8">08시</option><option value="9">09시</option><option value="10">10시</option><option value="11">11시</option><option value="12">12시</option><option value="13">13시</option><option value="14">14시</option><option value="15">15시</option><option value="16">16시</option><option value="17">17시</option><option value="18">18시</option><option value="19">19시</option><option value="20">20시</option><option value="21">21시</option><option value="22">22시</option><option value="23">23시</option><option value="24">24시</option>
-                            </select>
-                            <button type="button" onclick="addPrayerScheduleSlot('recorded')" style="margin-left:auto; background:#0f172a; color:#ffffff; border:none; border-radius:7px; padding:6px 12px; font-size:12.5px; font-weight:900; cursor:pointer;">➕ 시간대 추가</button>
-                        </div>
-                        <input type="text" id="inpAddRecScheduleUrl" placeholder="추가할 녹화 유튜브 영상 주소 입력" style="width:100%; box-sizing:border-box; border:1.2px solid #cbd5e1; border-radius:8px; padding:9px 10px; font-size:13px; font-weight:700;">
-                        <div id="recordedScheduleListContainer" style="display:flex; flex-direction:column; gap:6px;"></div>
-                    </div>
-                </div>
-
-                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:4px;">
-                    <button type="button" onclick="closeLivePrayerAdminModal()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; font-size:14px; font-weight:900; padding:11px 18px; border-radius:10px; cursor:pointer;">닫기</button>
-                    <button type="button" onclick="saveLivePrayerAdminSettings()" style="background:linear-gradient(135deg, #dc2626, #b91c1c); border:none; color:#ffffff; font-size:14.5px; font-weight:950; padding:11px 20px; border-radius:10px; cursor:pointer; box-shadow:0 3px 8px rgba(220,38,38,0.3);">💾 저장 및 전체 배포</button>
                 </div>
             </div>
         </div>
