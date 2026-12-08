@@ -5690,7 +5690,8 @@
             <!-- 🌟 [사용자 요청] 나의 앱 예톡 우측 햄버거 버튼 좌측에 [정회원] 배치 -->
             <button type="button" id="btnHeaderJoinAction" onclick="openChristianRegisterModal()" style="background:linear-gradient(135deg, #047857, #065f46); border:1.5px solid #34d399; color:#ffffff; font-size:12.5px; font-weight:950; padding:5px 10px; border-radius:16px; cursor:pointer; box-shadow:0 2px 6px rgba(4,120,87,0.25); white-space:nowrap; transition:transform 0.12s ease; flex-shrink:0;" title="회원가입 / 터치 시 내 정보">회원가입</button>
             <!-- 🌟 [사용자 요청] 예수님을 상징하는 청색·자색·홍색·금색 4줄 햄버거 메뉴 -->
-            <button type="button" class="btn-header-hamburger" title="예톡 4색 성막 메뉴 (청색·자색·홍색·금색: 예수 그리스도의 상징)" onclick="openDrawer()" style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:9px; padding:6px 6px; cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2.8px; box-shadow:0 1px 3px rgba(0,0,0,0.05); transition:transform 0.1s ease; flex-shrink:0;">
+            <button type="button" class="btn-header-hamburger" title="예톡 4색 성막 메뉴 (청색·자색·홍색·금색: 예수 그리스도의 상징)" onclick="openDrawer()" style="position:relative; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:9px; padding:6px 6px; cursor:pointer; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:2.8px; box-shadow:0 1px 3px rgba(0,0,0,0.05); transition:transform 0.1s ease; flex-shrink:0;">
+                <span id="badgeHamburgerUnreadInq" style="position:absolute; top:-6px; right:-6px; background:#ef4444; color:#ffffff; font-size:10px; font-weight:950; min-width:17px; height:17px; padding:0 4px; border-radius:999px; display:none; align-items:center; justify-content:center; border:1.5px solid #ffffff; box-shadow:0 2px 5px rgba(239,68,68,0.45); line-height:1; pointer-events:none; box-sizing:border-box;">0</span>
                 <span style="display:block; width:19px; height:2.4px; background:#2563eb; border-radius:2px;"></span>
                 <span style="display:block; width:19px; height:2.4px; background:#9333ea; border-radius:2px;"></span>
                 <span style="display:block; width:19px; height:2.4px; background:#dc2626; border-radius:2px;"></span>
@@ -6303,11 +6304,15 @@
                     </div>
                 </div>
 
-                <!-- 2층: 🌟 [사용자 요청] 교우초청 (카톡 초대장 보내기) 전폭 노란색 버튼 -->
-                <div style="width:100%; margin-top:2px;">
-                    <button type="button" id="btnDrawerInviteMember" onclick="openChristianFriendsModal(); closeDrawer();" style="width:100%; box-sizing:border-box; background:#fee500; color:#191919; border:1.5px solid #facc15; border-radius:10px; padding:10px 12px; font-size:14px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 8px rgba(234,179,8,0.28); transition:transform 0.1s;">
-                        <span style="font-size:16px;">💌</span>
-                        <span>교우초청 (카톡 초대장 보내기)</span>
+                <!-- 2층: 🌟 [사용자 요청] 교우 보기 + 교우 초청 2가지 버튼 나란히 배치 -->
+                <div style="width:100%; margin-top:2px; display:flex; gap:8px;">
+                    <button type="button" id="btnDrawerViewMembers" onclick="openChristianFriendsModal(); closeDrawer();" style="flex:1; box-sizing:border-box; background:linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); color:#1d4ed8; border:1.5px solid #60a5fa; border-radius:10px; padding:10px 8px; font-size:14px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; box-shadow:0 2px 6px rgba(37,99,235,0.16); transition:transform 0.1s; white-space:nowrap;">
+                        <span style="font-size:15px;">👥</span>
+                        <span>교우 보기</span>
+                    </button>
+                    <button type="button" id="btnDrawerInviteMember" onclick="shareChristianInviteKakao(); closeDrawer();" style="flex:1; box-sizing:border-box; background:#fee500; color:#191919; border:1.5px solid #facc15; border-radius:10px; padding:10px 8px; font-size:14px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:5px; box-shadow:0 2px 8px rgba(234,179,8,0.28); transition:transform 0.1s; white-space:nowrap;">
+                        <span style="font-size:15px;">💌</span>
+                        <span>교우 초청</span>
                     </button>
                 </div>
 
@@ -12333,10 +12338,13 @@ const BIBLICAL_TIME_SLOTS = [
         } catch(e) {}
         if (!Array.isArray(list)) list = [];
 
-        // 🌟 [사용자 요청] 가상/가짜 샘플 데이터(김은혜 권사, inq_sample_1 등) 완전 필터링 및 영구 삭제
+        // 🌟 [사용자 요청] 가상/가짜 샘플·시드 데이터(김은혜 권사, inq_sample_1, inq_seed_1~3 등) 완전 필터링 및 영구 삭제
         const realList = list.filter(item => {
             if (!item) return false;
-            if (item.id === "inq_sample_1" || (typeof item.id === 'string' && item.id.startsWith("sample_"))) return false;
+            const idStr = typeof item.id === 'string' ? item.id : '';
+            const authorStr = typeof item.authorKey === 'string' ? item.authorKey : '';
+            if (idStr === "inq_sample_1" || idStr.startsWith("sample_") || idStr.startsWith("inq_seed_")) return false;
+            if (authorStr.startsWith("seed_author_")) return false;
             if (item.name === "김은혜 권사" || (typeof item.content === 'string' && item.content.includes("바자회 홍보 배너"))) return false;
             return true;
         });
@@ -12348,10 +12356,10 @@ const BIBLICAL_TIME_SLOTS = [
         return realList;
     }
 
-    // 🌟 [사용자 요청] 네줄 햄버거 메뉴 미확인 문의 숫자 뱃지 갱신
+    // 🌟 [사용자 요청] 네줄 햄버거 메뉴 & 첫 메인 햄버거 아이콘 위 실제 미확인 문의 숫자 뱃지 갱신
     function updateDrawerUnreadInquiryBadge() {
         const badge = document.getElementById("badgeDrawerUnreadInq");
-        if (!badge) return;
+        const mainBadge = document.getElementById("badgeHamburgerUnreadInq");
         try {
             const list = getAdminInquiriesList();
             const unreadCount = list.filter(item => {
@@ -12359,12 +12367,21 @@ const BIBLICAL_TIME_SLOTS = [
                 return s !== "답변완료" && s !== "완료";
             }).length;
 
-            badge.innerText = unreadCount;
-            badge.style.display = unreadCount > 0 ? "inline-block" : "none";
+            if (badge) {
+                badge.innerText = unreadCount;
+                badge.style.display = unreadCount > 0 ? "inline-block" : "none";
+            }
+            if (mainBadge) {
+                mainBadge.innerText = unreadCount > 99 ? "99+" : String(unreadCount);
+                mainBadge.style.display = unreadCount > 0 ? "inline-flex" : "none";
+            }
         } catch(e) {
-            badge.style.display = "none";
+            if (badge) badge.style.display = "none";
+            if (mainBadge) mainBadge.style.display = "none";
         }
     }
+    document.addEventListener("DOMContentLoaded", updateDrawerUnreadInquiryBadge);
+    setTimeout(updateDrawerUnreadInquiryBadge, 300);
 
     // 🌟 [사용자 요청] 문의 보기 모달 (한줄 축소 리스트: 미확인, 확인, 검토중)
     let currentInquiryFilterTab = "all";

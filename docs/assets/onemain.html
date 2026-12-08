@@ -6837,44 +6837,7 @@
     const STORAGE_KEY_INQUIRIES = "yetalk_customer_inquiries_v2";
     let currentInquiryFilter = "all";
 
-    const DEFAULT_SEED_INQUIRIES = [
-        {
-            id: "inq_seed_1",
-            authorKey: "seed_author_1",
-            name: "김영희 성도",
-            phone: "010-2345-6789",
-            status: "대기중",
-            date: "2026.10.29 15:20",
-            category: "사역/상담",
-            content: "안녕하세요 목사님! 이번 주일 새신자 안내 사역 봉사 신청 및 심방 상담 일정 관련하여 여쭙고자 연락드립니다. 편하신 시간에 연락 주시면 감사하겠습니다 😊",
-            reply: "",
-            replyDate: ""
-        },
-        {
-            id: "inq_seed_2",
-            authorKey: "seed_author_2",
-            name: "박민수 대표",
-            phone: "010-9876-5432",
-            status: "대기중",
-            date: "2026.10.29 11:45",
-            category: "비즈니스 제휴",
-            content: "예톡 스마트 홈 기반 1인 비즈니스 협력 및 제휴 프로젝트 건으로 문의드립니다. 상세 제안서 전달 및 미팅 일정을 조율하고 싶습니다.",
-            reply: "",
-            replyDate: ""
-        },
-        {
-            id: "inq_seed_3",
-            authorKey: "seed_author_3",
-            name: "이수정 회원",
-            phone: "010-5555-8888",
-            status: "답변완료",
-            date: "2026.10.28 17:10",
-            category: "서비스 이용",
-            content: "개인앱 메인 프로필 디자인 교체 및 예톡 간편 결제 계좌 연동 방법 친절히 알려주셔서 잘 적용했습니다. 감사합니다!",
-            reply: "안녕하세요 이수정 회원님! 프로필 교체와 간편 결제 계좌 연동이 원활하게 완료되셨다니 기쁩니다. 편안하게 활용하시기 바랍니다 😊",
-            replyDate: "2026.10.28 17:35"
-        }
-    ];
+    const DEFAULT_SEED_INQUIRIES = [];
 
     function getOrCreateInquiryAuthorKey() {
         let key = localStorage.getItem("yetalk_my_inquiry_key");
@@ -6898,23 +6861,28 @@
 
     function getMyInquiries() {
         const raw = localStorage.getItem(STORAGE_KEY_INQUIRIES);
-        let list = null;
+        let list = [];
         if (raw) {
             try { list = JSON.parse(raw); } catch(e){}
         }
-        if (!list || !Array.isArray(list) || list.length === 0) {
-            list = JSON.parse(JSON.stringify(DEFAULT_SEED_INQUIRIES));
-            localStorage.setItem(STORAGE_KEY_INQUIRIES, JSON.stringify(list));
+        if (!Array.isArray(list)) list = [];
+        const realList = list.filter(item => {
+            if (!item) return false;
+            const idStr = typeof item.id === 'string' ? item.id : '';
+            const authorStr = typeof item.authorKey === 'string' ? item.authorKey : '';
+            if (idStr.startsWith("inq_seed_") || idStr.startsWith("sample_") || idStr === "inq_sample_1") return false;
+            if (authorStr.startsWith("seed_author_")) return false;
+            return true;
+        });
+        if (realList.length !== list.length) {
+            try { localStorage.setItem(STORAGE_KEY_INQUIRIES, JSON.stringify(realList)); } catch(e){}
         }
+        list = realList;
         list.forEach(item => {
             if (!item.name && item.author) item.name = item.author;
             if (!item.author && item.name) item.author = item.name;
             if (typeof item.reply === "undefined") item.reply = "";
             if (typeof item.replyDate === "undefined") item.replyDate = "";
-            if (item.id === "inq_seed_3" && !item.reply) {
-                item.reply = "안녕하세요 이수정 회원님! 프로필 교체와 간편 결제 계좌 연동이 원활하게 완료되셨다니 기쁩니다. 앞으로도 편안하게 이용해 주세요 😊";
-                item.replyDate = "2026.10.28 17:35";
-            }
         });
         return list;
     }
