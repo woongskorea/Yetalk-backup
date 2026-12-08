@@ -251,7 +251,6 @@ class MainActivity : AppCompatActivity() {
                         finish()
                     } else {
                         lastBackTime = now
-                        android.widget.Toast.makeText(this@MainActivity, "'뒤로' 버튼을 한 번 더 누르면 예톡이 종료됩니다.", android.widget.Toast.LENGTH_SHORT).show()
                     }
                 }
             }
