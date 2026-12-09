@@ -28,6 +28,10 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var isLockAudioKept: Boolean = false
+    private var externalWebDialog: android.app.Dialog? = null
+    private var externalWebView: WebView? = null
+    private var externalTitleView: android.widget.TextView? = null
+    private var externalProgressBar: android.widget.ProgressBar? = null
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var cameraImageUri: Uri? = null
@@ -419,7 +423,21 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
 
-                // 외부 사이트만 기본 브라우저 띄우기
+                // 외부 웹페이지는 앱 내 빠른 뷰어(초기 브라우저 구동 지연 제거)로 열기
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    if (url.contains("play.google.com")) {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            return true
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                        }
+                    }
+                    openInAppExternalViewer(url)
+                    return true
+                }
+
+                // 전화/문자 등 기타 스킴은 기본 앱으로 열기
                 try {
                     val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
                     startActivity(browserIntent)
@@ -647,6 +665,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun openUrl(url: String) {
+            if (url.isBlank()) return
+            runOnUiThread {
+                if ((url.startsWith("http://") || url.startsWith("https://")) &&
+                    !url.contains("youtube.com") && !url.contains("youtu.be") && !url.contains("play.google.com")
+                ) {
+                    openInAppExternalViewer(url)
+                } else {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openCamera() {
             runOnUiThread {
                 try {
@@ -823,7 +859,183 @@ class MainActivity : AppCompatActivity() {
         webView.onPause()
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun openInAppExternalViewer(url: String) {
+        runOnUiThread {
+            try {
+                if (externalWebDialog == null || externalWebView == null) {
+                    val dialog = android.app.Dialog(this, android.R.style.Theme_Light_NoTitleBar)
+                    val root = android.widget.LinearLayout(this).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                        setBackgroundColor(Color.WHITE)
+                        layoutParams = android.view.ViewGroup.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    }
+
+                    val topBar = android.widget.LinearLayout(this).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        setBackgroundColor(Color.parseColor("#F8FAFC"))
+                        val padH = (12 * resources.displayMetrics.density).toInt()
+                        val padV = (8 * resources.displayMetrics.density).toInt()
+                        setPadding(padH, padV, padH, padV)
+                    }
+
+                    val backBtn = android.widget.Button(this).apply {
+                        text = "← 예톡"
+                        textSize = 13f
+                        setTextColor(Color.parseColor("#1E293B"))
+                        setBackgroundColor(Color.parseColor("#E2E8F0"))
+                        val pH = (10 * resources.displayMetrics.density).toInt()
+                        val pV = (4 * resources.displayMetrics.density).toInt()
+                        setPadding(pH, pV, pH, pV)
+                        minHeight = 0
+                        minimumHeight = 0
+                        setOnClickListener { externalWebDialog?.dismiss() }
+                    }
+
+                    val titleTv = android.widget.TextView(this).apply {
+                        text = "불러오는 중..."
+                        textSize = 14f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                        setTextColor(Color.parseColor("#0F172A"))
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        gravity = android.view.Gravity.CENTER
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            0,
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                            1f
+                        ).apply {
+                            val m = (8 * resources.displayMetrics.density).toInt()
+                            setMargins(m, 0, m, 0)
+                        }
+                    }
+
+                    val closeBtn = android.widget.Button(this).apply {
+                        text = "✕"
+                        textSize = 15f
+                        setTextColor(Color.parseColor("#475569"))
+                        setBackgroundColor(Color.parseColor("#E2E8F0"))
+                        val pH = (10 * resources.displayMetrics.density).toInt()
+                        val pV = (4 * resources.displayMetrics.density).toInt()
+                        setPadding(pH, pV, pH, pV)
+                        minHeight = 0
+                        minimumHeight = 0
+                        setOnClickListener { externalWebDialog?.dismiss() }
+                    }
+
+                    topBar.addView(backBtn)
+                    topBar.addView(titleTv)
+                    topBar.addView(closeBtn)
+
+                    val progress = android.widget.ProgressBar(
+                        this,
+                        null,
+                        android.R.attr.progressBarStyleHorizontal
+                    ).apply {
+                        max = 100
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            (3 * resources.displayMetrics.density).toInt()
+                        )
+                    }
+
+                    val extWv = WebView(this).apply {
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            0,
+                            1f
+                        )
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
+                        settings.setSupportZoom(true)
+                        settings.builtInZoomControls = true
+                        settings.displayZoomControls = false
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                progress.progress = newProgress
+                                progress.visibility = if (newProgress >= 100) View.GONE else View.VISIBLE
+                            }
+
+                            override fun onReceivedTitle(view: WebView?, title: String?) {
+                                if (!title.isNullOrBlank()) {
+                                    titleTv.text = title
+                                }
+                            }
+                        }
+
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val nextUrl = request?.url?.toString() ?: return false
+                                if (nextUrl.startsWith("http://") || nextUrl.startsWith("https://")) {
+                                    if (nextUrl.contains("youtube.com") || nextUrl.contains("youtu.be")) {
+                                        try {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(nextUrl)))
+                                            return true
+                                        } catch (_: Exception) {}
+                                    }
+                                    return false
+                                }
+                                try {
+                                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(nextUrl)))
+                                } catch (_: Exception) {}
+                                return true
+                            }
+                        }
+                    }
+
+                    root.addView(topBar)
+                    root.addView(progress)
+                    root.addView(extWv)
+                    dialog.setContentView(root)
+                    dialog.setOnKeyListener { _, keyCode, event ->
+                        if (keyCode == android.view.KeyEvent.KEYCODE_BACK && event.action == android.view.KeyEvent.ACTION_UP) {
+                            if (extWv.canGoBack()) {
+                                extWv.goBack()
+                            } else {
+                                dialog.dismiss()
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    }
+
+                    externalWebDialog = dialog
+                    externalWebView = extWv
+                    externalTitleView = titleTv
+                    externalProgressBar = progress
+                }
+
+                externalTitleView?.text = "불러오는 중..."
+                externalProgressBar?.visibility = View.VISIBLE
+                externalProgressBar?.progress = 15
+                externalWebView?.loadUrl(url)
+                externalWebDialog?.show()
+            } catch (e: Exception) {
+                e.printStackTrace()
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (_: Exception) {}
+            }
+        }
+    }
+
     override fun onDestroy() {
+        try {
+            externalWebDialog?.dismiss()
+            externalWebView?.destroy()
+        } catch (_: Exception) {}
         webView.destroy()
         super.onDestroy()
     }
