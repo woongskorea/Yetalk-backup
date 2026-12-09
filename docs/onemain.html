@@ -8603,12 +8603,13 @@
             <h3 style="margin:0; font-size:17px; color:#1e293b; font-weight:900; letter-spacing:-0.3px;">💖 나에게 톡</h3>
             <button onclick="closeMyTalkBoardModal()" style="width:36px; height:36px; border-radius:50%; background:#f1f5f9; border:1px solid #cbd5e1; color:#475569; font-size:18px; font-weight:bold; cursor:pointer; display:flex; align-items:center; justify-content:center;">✕</button>
         </div>
-        <div style="padding:12px 14px; border-bottom:1px solid #e2e8f0; background:#ffffff; flex-shrink:0;">
-            <div style="display:flex; gap:8px; align-items:center; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:8px 10px;">
-                <textarea id="inpMyTalkText" rows="2" placeholder="나에게 칭찬, 위로, 메모를 하세요" style="flex:1; border:none; background:transparent; font-size:14px; color:#1e293b; resize:none; outline:none; font-family:inherit; line-height:1.45;"></textarea>
-                <button onclick="submitMyTalkPost()" style="background:#2563eb; color:#ffffff; border:none; padding:10px 14px; border-radius:10px; font-size:13px; font-weight:800; cursor:pointer; white-space:nowrap; flex-shrink:0;">올리기</button>
+        <div style="padding:10px 14px; border-bottom:1px solid #e2e8f0; background:#ffffff; flex-shrink:0;">
+            <div id="myTalkInputWrap" style="display:flex; gap:8px; align-items:center; background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:6px 8px 6px 12px;">
+                <textarea id="inpMyTalkText" rows="1" placeholder="나에게 칭찬, 위로, 메모를 하세요" onfocus="this.rows=3; document.getElementById('myTalkInputWrap').style.alignItems='flex-end';" onblur="if(!this.value.trim()){this.rows=1; document.getElementById('myTalkInputWrap').style.alignItems='center';}" style="flex:1; border:none; background:transparent; font-size:14px; color:#1e293b; resize:none; outline:none; font-family:inherit; line-height:1.45; padding:4px 0; margin:0;"></textarea>
+                <button onclick="submitMyTalkPost()" style="background:#2563eb; color:#ffffff; border:none; padding:7px 14px; border-radius:8px; font-size:13px; font-weight:800; line-height:1.3; cursor:pointer; white-space:nowrap; flex-shrink:0;">올리기</button>
             </div>
         </div>
+        <div id="myTalkStatusRow" style="background:#f8fafc; border-bottom:1px solid #e2e8f0; padding:10px 14px; flex-shrink:0;"></div>
         <div id="myTalkCardsList" style="flex:1; overflow-y:auto; background:#ffffff; padding:0 14px 90px 14px;"></div>
     </div>
 </div>
@@ -8647,7 +8648,71 @@
 
 <script>
     const MY_TALK_STORAGE_KEY = "yetalk_my_talk_posts_v1";
+    const MY_TALK_STATUS_KEY = "yetalk_my_talk_status_v1";
     let _activeMyTalkId = null;
+    let _isEditingMyTalkStatus = false;
+
+    function getMyTalkStatus() {
+        try {
+            const saved = localStorage.getItem(MY_TALK_STATUS_KEY);
+            if (saved !== null && saved.trim() !== "") return saved.trim();
+            const posts = getMyTalkPosts();
+            if (posts.length > 0 && posts[0] && posts[0].text) {
+                const initVal = String(posts[0].text).trim();
+                localStorage.setItem(MY_TALK_STATUS_KEY, initVal);
+                return initVal;
+            }
+        } catch(e) {}
+        return "너는 정말 멋져 ✨";
+    }
+
+    function toggleEditMyTalkStatus(editing) {
+        _isEditingMyTalkStatus = !!editing;
+        renderMyTalkStatusRow();
+        if (_isEditingMyTalkStatus) {
+            setTimeout(() => { document.getElementById("inpMyTalkStatusEdit")?.focus(); }, 30);
+        }
+    }
+    window.toggleEditMyTalkStatus = toggleEditMyTalkStatus;
+
+    function saveMyTalkStatus() {
+        const inp = document.getElementById("inpMyTalkStatusEdit");
+        const val = (inp ? inp.value : "").trim();
+        if (!val) return;
+        try { localStorage.setItem(MY_TALK_STATUS_KEY, val); } catch(e) {}
+        _isEditingMyTalkStatus = false;
+        renderMyTalkFeed();
+        showToast("✨ 첫 화면 상태 메시지가 저장되었습니다.");
+    }
+    window.saveMyTalkStatus = saveMyTalkStatus;
+
+    function renderMyTalkStatusRow() {
+        const statusText = getMyTalkStatus();
+        const pinnedEl = document.getElementById("gracePinnedPraiseText");
+        if (pinnedEl) pinnedEl.innerText = statusText;
+        const row = document.getElementById("myTalkStatusRow");
+        if (!row) return;
+        if (_isEditingMyTalkStatus) {
+            row.innerHTML = `
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <span style="font-size:12px; font-weight:900; color:#d97706; white-space:nowrap;">✨ 첫화면</span>
+                    <input id="inpMyTalkStatusEdit" type="text" maxlength="80" value="${escapeHtml(statusText)}" style="flex:1; min-width:0; border:1px solid #93c5fd; border-radius:8px; padding:6px 10px; font-size:13.5px; font-weight:750; color:#0f172a; background:#ffffff; outline:none;" onkeydown="if(event.key==='Enter'){saveMyTalkStatus();}">
+                    <button type="button" onclick="saveMyTalkStatus()" style="background:#2563eb; color:#ffffff; border:none; border-radius:7px; padding:6px 10px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap;">저장</button>
+                    <button type="button" onclick="toggleEditMyTalkStatus(false)" style="background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:7px; padding:6px 8px; font-size:12px; font-weight:750; cursor:pointer; white-space:nowrap;">취소</button>
+                </div>
+            `;
+        } else {
+            row.innerHTML = `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                    <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
+                        <span style="font-size:11px; font-weight:900; color:#b45309; background:#fef3c7; border:1px solid #fde68a; border-radius:6px; padding:2px 6px; white-space:nowrap;">✨ 첫화면</span>
+                        <span style="font-size:14.5px; font-weight:850; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(statusText)}</span>
+                    </div>
+                    <button type="button" onclick="toggleEditMyTalkStatus(true)" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:11.5px; font-weight:800; border-radius:6px; padding:3px 8px; cursor:pointer; white-space:nowrap; flex-shrink:0;">수정</button>
+                </div>
+            `;
+        }
+    }
 
     function getMyTalkPosts() {
         try {
@@ -8675,11 +8740,8 @@
     }
 
     function renderMyTalkFeed() {
+        renderMyTalkStatusRow();
         const ownPosts = getMyTalkPosts().map(p => ({ ...p, kind: "talk" }));
-        const pinnedEl = document.getElementById("gracePinnedPraiseText");
-        if (pinnedEl) {
-            pinnedEl.innerText = (ownPosts.length > 0 && ownPosts[0].text) ? ownPosts[0].text : "나에게 축복의 한마디를 남겨보세요 ✨";
-        }
         const box = document.getElementById("myTalkCardsList");
         if (!box) return;
 
@@ -8827,7 +8889,12 @@
             createdAt: Date.now()
         });
         saveMyTalkPosts(list);
-        if (inp) inp.value = "";
+        if (inp) {
+            inp.value = "";
+            inp.rows = 1;
+            const wrap = document.getElementById("myTalkInputWrap");
+            if (wrap) wrap.style.alignItems = "center";
+        }
         renderMyTalkFeed();
         showToast("💖 나에게 톡이 등록되었습니다!");
     }
