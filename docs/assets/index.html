@@ -6036,8 +6036,8 @@
                 </button>
             </div>
 
-            <!-- 🌟 [사용자 요청] 찾은 성경 본문 바로 위 가벼운 개역한글 / 개역개정 / 영어성경 3버튼 -->
-            <div id="bibleVersionBarWrap" style="display:flex; align-items:center; justify-content:space-between; gap:5px; padding:5px 2px 6px 2px; margin-bottom:2px;">
+            <!-- 🌟 [사용자 요청] 찾은 성경 본문 바로 위 가벼운 개역한글 / 개역개정 / 영어성경 3버튼 (스크롤 시에도 상단 고정 유지) -->
+            <div id="bibleVersionBarWrap" style="position:sticky; top:0; z-index:35; background:rgba(255,255,255,0.97); backdrop-filter:blur(4px); border-bottom:1px solid #e2e8f0; display:flex; align-items:center; justify-content:space-between; gap:5px; padding:6px 2px; margin-bottom:4px;">
                 <button type="button" id="btnBibleVerKrv" onclick="setBibleViewLang('krv')" style="flex:1; background:#ecfdf5; border:1.2px solid #34d399; color:#047857; border-radius:999px; padding:5px 6px; font-size:12px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:3px; white-space:nowrap;">
                     <span>✓</span><span>개역한글</span>
                 </button>
@@ -12084,19 +12084,9 @@ const BIBLICAL_TIME_SLOTS = [
             const verseEl = document.querySelector(`[data-verse-num="${verseNum}"]`) || 
                             document.querySelector(`.bbr-verse-row:nth-child(${verseNum})`);
             if (verseEl) {
-                if (typeof placeBibleVersionBarAbove === 'function') {
-                    const bar = placeBibleVersionBarAbove(verseEl);
-                    if (bar) {
-                        bar.style.scrollMarginTop = '8px';
-                        bar.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    } else {
-                        verseEl.style.scrollMarginTop = '8px';
-                        verseEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    }
-                } else {
-                    verseEl.style.scrollMarginTop = '8px';
-                    verseEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }
+                if (typeof placeBibleVersionBarAbove === 'function') placeBibleVersionBarAbove(null);
+                verseEl.style.scrollMarginTop = '50px';
+                verseEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 verseEl.style.transition = 'background 0.3s ease';
                 verseEl.style.background = '#fef08a';
                 setTimeout(() => {
@@ -14002,6 +13992,9 @@ const BIBLICAL_TIME_SLOTS = [
         } else {
             const verBar = document.getElementById("bibleVersionBarWrap");
             if (verBar) verBar.style.display = "flex";
+        }
+        if (typeof prefetchExternalBiblePages === "function") {
+            prefetchExternalBiblePages(currentUserBibleBook, currentUserBibleCh);
         }
         const subTitleEl = document.getElementById("bbrChapterSubtitle");
         const contentEl = document.getElementById("bbrContentBody");
@@ -28032,14 +28025,40 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (!verBar) return null;
         verBar.style.display = "flex";
         if (!targetEl) updateBibleVersionBarButtons("krv");
-        if (targetEl && targetEl.parentNode) {
-            targetEl.parentNode.insertBefore(verBar, targetEl);
-        } else if (body && body.parentNode) {
+        if (body && body.parentNode && verBar.nextSibling !== body) {
             body.parentNode.insertBefore(verBar, body);
         }
         return verBar;
     }
     window.placeBibleVersionBarAbove = placeBibleVersionBarAbove;
+
+    function prefetchExternalBiblePages(book, ch) {
+        try {
+            const meta = EXTERNAL_BIBLE_META[book] || [1, "GEN", "genesis"];
+            const usfm = meta[1] || "GEN";
+            const slug = meta[2] || "genesis";
+            const chNum = ch || 1;
+            const gaeUrl = `https://bible.bskorea.or.kr/bible/NKRV/${encodeURIComponent(usfm)}.${encodeURIComponent(chNum)}`;
+            const nltUrl = `https://biblehub.com/nlt/${slug}/${chNum}.htm`;
+            let linkGae = document.getElementById("prefetchGaeLink");
+            if (!linkGae) {
+                linkGae = document.createElement("link");
+                linkGae.id = "prefetchGaeLink";
+                linkGae.rel = "prefetch";
+                document.head.appendChild(linkGae);
+            }
+            linkGae.href = gaeUrl;
+            let linkNlt = document.getElementById("prefetchNltLink");
+            if (!linkNlt) {
+                linkNlt = document.createElement("link");
+                linkNlt.id = "prefetchNltLink";
+                linkNlt.rel = "prefetch";
+                document.head.appendChild(linkNlt);
+            }
+            linkNlt.href = nltUrl;
+        } catch(e) {}
+    }
+    window.prefetchExternalBiblePages = prefetchExternalBiblePages;
 
     const EXTERNAL_BIBLE_META = {
         "창세기": [1, "GEN", "genesis"], "출애굽기": [2, "EXO", "exodus"], "레위기": [3, "LEV", "leviticus"], "민수기": [4, "NUM", "numbers"], "신명기": [5, "DEU", "deuteronomy"],
@@ -28124,13 +28143,9 @@ window.openLiveWorshipView = openLiveWorshipView;
             if (typeof showBibleToast === "function") showBibleToast(`현재 장에는 ${vNum}절이 없습니다.`);
             return;
         }
-        const bar = placeBibleVersionBarAbove(target);
-        if (bar) {
-            bar.style.scrollMarginTop = "8px";
-            bar.scrollIntoView({ behavior: "smooth", block: "start" });
-        } else {
-            target.scrollIntoView({ behavior: "smooth", block: "center" });
-        }
+        placeBibleVersionBarAbove(null);
+        target.style.scrollMarginTop = "50px";
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
         const prevBg = target.style.backgroundColor;
         const prevTransition = target.style.transition;
         target.style.transition = "background-color 0.25s ease";
@@ -28188,10 +28203,9 @@ window.openLiveWorshipView = openLiveWorshipView;
                     return numSpan && numSpan.textContent.trim().replace(/\./g, "") === String(vNum);
                 });
                 if (target) {
-                    const bar = placeBibleVersionBarAbove(target);
-                    const scrollTarget = bar || target;
-                    scrollTarget.style.scrollMarginTop = "8px";
-                    scrollTarget.scrollIntoView({ behavior: "auto", block: "start" });
+                    placeBibleVersionBarAbove(null);
+                    target.style.scrollMarginTop = "50px";
+                    target.scrollIntoView({ behavior: "auto", block: "start" });
                     const prevBg = target.style.backgroundColor;
                     const prevTransition = target.style.transition;
                     target.style.transition = "background-color 0.25s ease";
@@ -28200,9 +28214,9 @@ window.openLiveWorshipView = openLiveWorshipView;
                         target.style.backgroundColor = prevBg || "";
                         setTimeout(() => { target.style.transition = prevTransition || ""; }, 300);
                     }, 2000);
-                    // 모바일 키보드가 닫히며 화면 높이가 바뀐 뒤에도 버튼과 찾은 절이 맨 위에 오도록 유지
+                    // 모바일 키보드가 닫히며 화면 높이가 바뀐 뒤에도 sticky 버튼 아래로 찾은 절이 유지되도록 처리
                     setTimeout(() => {
-                        scrollTarget.scrollIntoView({ behavior: "auto", block: "start" });
+                        target.scrollIntoView({ behavior: "auto", block: "start" });
                     }, 320);
                     return;
                 } else if (typeof showBibleToast === "function") {
