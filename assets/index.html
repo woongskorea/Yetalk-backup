@@ -18487,13 +18487,46 @@ const BIBLICAL_TIME_SLOTS = [
                 }
             ];
 
-            // 🌟 [사용자 요청] 전체 공지를 내가 내릴 때: 1번에 예톡공지 배치!
+            // 🌟 [사용자 요청] 전체 공지를 내가 내릴 때: 1번에 예톡공지 배치 + 의원 공지 연동!
             const masterNotices = getMasterGlobalNotices();
-            notices = [...masterNotices, ...churchDailyWordList, ...customNotices, ...defaultChurchNotices];
+            let clinicHomeNotices = [];
+            try {
+                const rawCn = JSON.parse(localStorage.getItem("yetalk_clinic_notices_to_yetalk_v1") || "[]");
+                if (Array.isArray(rawCn)) {
+                    clinicHomeNotices = rawCn.map(cn => ({
+                        id: cn.id || ("clinic_" + (cn.createdAt || Date.now())),
+                        tagType: "clinic",
+                        tagText: "의원알림",
+                        sender: cn.sender || cn.clinicName || "사랑받는의원",
+                        title: cn.title || "의원 공지사항",
+                        content: cn.content || "",
+                        dateText: cn.dateText || "오늘",
+                        targetUrl: "doctormain.html"
+                    }));
+                }
+            } catch(e) {}
+            notices = [...masterNotices, ...clinicHomeNotices, ...churchDailyWordList, ...customNotices, ...defaultChurchNotices];
         } else {
             const masterNotices = getMasterGlobalNotices();
+            let clinicHomeNotices = [];
+            try {
+                const rawCn = JSON.parse(localStorage.getItem("yetalk_clinic_notices_to_yetalk_v1") || "[]");
+                if (Array.isArray(rawCn)) {
+                    clinicHomeNotices = rawCn.map(cn => ({
+                        id: cn.id || ("clinic_" + (cn.createdAt || Date.now())),
+                        tagType: "clinic",
+                        tagText: "의원알림",
+                        sender: cn.sender || cn.clinicName || "사랑받는의원",
+                        title: cn.title || "의원 공지사항",
+                        content: cn.content || "",
+                        dateText: cn.dateText || "오늘",
+                        targetUrl: "doctormain.html"
+                    }));
+                }
+            } catch(e) {}
             notices = [
                 ...masterNotices,
+                ...clinicHomeNotices,
                 {
                     id: "notice_register_guide",
                     tagType: "church",

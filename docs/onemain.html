@@ -8752,7 +8752,7 @@
             if (stored) rawNotices = JSON.parse(stored);
         } catch(e) {}
         if (!Array.isArray(rawNotices)) rawNotices = [];
-        const realNotices = rawNotices.filter(n => {
+        const sortedReal = rawNotices.filter(n => {
             if (!n) return false;
             const idStr = String(n.id || "");
             if (idStr.startsWith("sample_") || idStr.startsWith("default_") || idStr.startsWith("seed_")) return false;
@@ -8761,13 +8761,17 @@
             const ta = typeof getNoticeTimestamp === "function" ? getNoticeTimestamp(a) : (Number(a.createdAt) || 0);
             const tb = typeof getNoticeTimestamp === "function" ? getNoticeTimestamp(b) : (Number(b.createdAt) || 0);
             return tb - ta;
-        }).slice(0, 1).map(n => {
+        });
+        const latestChurch = sortedReal.find(n => !(n.isClinicNotice || n.category === "clinic"));
+        const latestClinic = sortedReal.find(n => (n.isClinicNotice || n.category === "clinic"));
+        const realNotices = [latestChurch, latestClinic].filter(Boolean).map(n => {
             const ts = typeof getNoticeTimestamp === "function" ? getNoticeTimestamp(n) : (Number(n.createdAt) || 0);
             const timeLabel = formatMyTalkShortTime(ts, n.date || n.time || "");
+            const isClinic = !!(n.isClinicNotice || n.category === "clinic");
             return {
                 id: "notice_" + (n.id || ts),
                 kind: "notice",
-                title: "📢 교회알림",
+                title: isClinic ? "🏥 의원알림" : "📢 교회알림",
                 timeLabel: timeLabel,
                 fullText: (n.title ? n.title + "\n\n" : "") + (n.content || n.text || ""),
                 createdAt: ts

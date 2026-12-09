@@ -4960,13 +4960,8 @@ function submitDirectClinicNotice() {
     localStorage.setItem("yetalk_doctor_notices_board_v16", JSON.stringify(posts));
     localStorage.setItem("yetalk_doctor_notices_board_v18", JSON.stringify(posts));
 
-    // 🌟 [사용자 요청] 의원의 독립성을 위해 기독교 예톡 메인으로 가지 않고 의원 자체 공간에서만 확인
-    // (차후 다른 의원 홈페이지 연계 시까지 의원 전용 알림으로만 관리)
-    try {
-        const notifs = JSON.parse(localStorage.getItem("yetalk_patient_notifications_v3") || "[]");
-        notifs.unshift({ id: Date.now(), text: `[${savedClinic}] ${t}`, time: "방금 전", read: false });
-        localStorage.setItem("yetalk_patient_notifications_v3", JSON.stringify(notifs.slice(0, 30)));
-    } catch(e){}
+    // 🌟 [사용자 요청] 정회원 의원 공지 등록 시 예톡홈(index.html)과 내앱(onemain.html)으로 함께 전달
+    pushClinicNoticeToYetalk(t, c, savedClinic);
 
     // 폼 리셋
     document.getElementById("inpDirectNoticeTitle").value = "";
@@ -4992,11 +4987,59 @@ function closeNoticeEditorFullscreen() {
     closeDetailView("modalNoticeFullscreenEditor");
 }
 
+function pushClinicNoticeToYetalk(title, content, clinicName) {
+    try {
+        const now = Date.now();
+        const d = new Date(now);
+        const dateStr = `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        const cName = clinicName || localStorage.getItem("yetalk_clinic_name") || "사랑받는의원";
+        const noticeId = "clinic_notice_" + now;
+
+        // 1) 의원 자체 환자 알림
+        const notifs = JSON.parse(localStorage.getItem("yetalk_patient_notifications_v3") || "[]");
+        notifs.unshift({ id: now, text: `[${cName}] ${title}`, time: "방금 전", read: false });
+        localStorage.setItem("yetalk_patient_notifications_v3", JSON.stringify(notifs.slice(0, 30)));
+
+        // 2) 예톡홈 공지 목록 연동 (yetalk_clinic_notices_to_yetalk_v1)
+        const homeNotices = JSON.parse(localStorage.getItem("yetalk_clinic_notices_to_yetalk_v1") || "[]");
+        homeNotices.unshift({
+            id: noticeId,
+            tagType: "clinic",
+            tagText: "의원알림",
+            clinicName: cName,
+            sender: cName,
+            title: `[${cName}] ${title}`,
+            content: content,
+            dateText: dateStr,
+            createdAt: now,
+            isClinicNotice: true
+        });
+        localStorage.setItem("yetalk_clinic_notices_to_yetalk_v1", JSON.stringify(homeNotices.slice(0, 30)));
+
+        // 3) 내앱 나에게 톡 공지 목록 연동 (yetalk_all_notices)
+        const allNotices = JSON.parse(localStorage.getItem("yetalk_all_notices") || "[]");
+        allNotices.unshift({
+            id: noticeId,
+            category: "clinic",
+            isClinicNotice: true,
+            badge: "🏥 의원알림",
+            author: cName,
+            title: `[${cName}] ${title}`,
+            content: content,
+            text: content,
+            date: dateStr,
+            createdAt: now
+        });
+        localStorage.setItem("yetalk_all_notices", JSON.stringify(allNotices.slice(0, 50)));
+    } catch(e) {}
+}
+
 function submitNewClinicNoticeFull() {
     const t = document.getElementById("inpFullNoticeTitle").value.trim();
     const b = document.getElementById("inpFullNoticeBody").value.trim();
     if (!t || !b) return alert("제목과 내용을 모두 입력해주세요.");
 
+    const savedClinic = localStorage.getItem("yetalk_clinic_name") || "사랑받는의원";
     const posts = getNoticePosts();
     posts.unshift({
         id: Date.now(), title: t, content: b,
@@ -5004,9 +5047,10 @@ function submitNewClinicNoticeFull() {
     });
     localStorage.setItem("yetalk_doctor_notices_board_v16", JSON.stringify(posts));
     localStorage.setItem("yetalk_doctor_notices_board_v18", JSON.stringify(posts));
+    pushClinicNoticeToYetalk(t, b, savedClinic);
     closeNoticeEditorFullscreen();
     renderNoticeBoardData();
-    showToast("📢 새 공지사항이 등록되었습니다! (하단 AdMob 100 우표값 스폰서 배너 부착)");
+    showToast("📢 새 공지사항이 예톡홈과 내앱에도 함께 등록되었습니다!");
 }
 
 /* ==========================================
