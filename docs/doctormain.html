@@ -6869,8 +6869,26 @@ function renderClinicInquiryList() {
         return;
     }
 
-    // 🌟 [사용자 요청] 시간 순서대로 정렬 (빠른 시간이 위, 늦은 시간이 아래: 9시 -> 10시 -> 12시 -> 14시 ...)
+    const getInquiryDateKey = (it) => {
+        const raw = String(it?.date || it?.submitDate || "").trim();
+        const m = raw.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+        if (m) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    };
+    const formatInquiryDateHeader = (dateKey) => {
+        const m = dateKey.match(/(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return dateKey;
+        const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        const days = ["일", "월", "화", "수", "목", "금", "토"];
+        return `${m[1]}.${m[2]}.${m[3]} (${days[d.getDay()]})`;
+    };
+
+    // 🌟 [사용자 요청] 예약·접수 날짜별 구분 정렬 (날짜순 -> 시간순)
     const sortedInquiries = [...clinicInquiryList].sort((a, b) => {
+        const dA = getInquiryDateKey(a);
+        const dB = getInquiryDateKey(b);
+        if (dA !== dB) return dA.localeCompare(dB);
         const tA = parseTimeForSort(a.time || a.date);
         const tB = parseTimeForSort(b.time || b.date);
         return tA - tB;
@@ -6909,7 +6927,17 @@ function renderClinicInquiryList() {
             ${showAllClinicInquiries ? '오늘 등록된 예약 및 접수 내역이 없습니다.' : '현재 대기 중인 환자가 없습니다. (모든 진료 완료)'}
         </div>`;
     } else {
+        let lastDateKey = "";
         displayedList.forEach(item => {
+            const dateKey = getInquiryDateKey(item);
+            if (dateKey !== lastDateKey) {
+                lastDateKey = dateKey;
+                html += `
+                    <div style="margin-top:10px; margin-bottom:2px; padding:5px 10px; background:#f1f5f9; border-left:3.5px solid #0284c7; border-radius:4px; font-size:12.5px; font-weight:950; color:#0f172a; display:flex; align-items:center; gap:5px;">
+                        <span>📅</span><span>${escapeHtml(formatInquiryDateHeader(dateKey))}</span>
+                    </div>
+                `;
+            }
             const isArrived = (item.isArrival === true || item.status === "도착" || (item.content && item.content.includes("현장 도착")));
             const isDone = item.isDone || item.status === "완료";
             const cleanPhone = (item.phone || "").replace(/[^0-9]/g, '');
