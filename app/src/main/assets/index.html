@@ -6030,6 +6030,16 @@
                 </button>
             </div>
 
+            <!-- 🌟 [사용자 요청] 찾은 성경 본문 바로 위 가벼운 개역한글 / 개역개정 외부 연동 버튼 -->
+            <div id="bibleVersionBarWrap" style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 2px 6px 2px; margin-bottom:2px;">
+                <button type="button" onclick="onClickKrvCurrentBtn()" style="flex:1; background:#ecfdf5; border:1.2px solid #34d399; color:#047857; border-radius:999px; padding:5px 10px; font-size:12.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
+                    <span>✓</span><span>개역한글로 보기</span>
+                </button>
+                <button type="button" onclick="openExternalRevisedBible()" style="flex:1; background:#eff6ff; border:1.2px solid #93c5fd; color:#1d4ed8; border-radius:999px; padding:5px 10px; font-size:12.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
+                    <span>개역개정으로 보기</span><span style="font-size:11px;">↗</span>
+                </button>
+            </div>
+
             <!-- 🌟 찬송가 전용 광고 없는 예톡 내장 플레이어 박스 -->
                         <!-- 🌟 [사용자 요청] 글자 크기 18px로 키우고 1절부터 끝까지 빠짐없이 무한 세로 스크롤 -->
             <div class="bible-reading-content-body" id="bbrContentBody">
@@ -13275,6 +13285,9 @@ const BIBLICAL_TIME_SLOTS = [
             subTitleEl.innerHTML = '<div style="display:flex; align-items:center; padding:2px 0;"><span style="font-weight:950; color:#7c3aed; font-size:17.5px; letter-spacing:-0.3px;">' + heading + '</span></div>';
         }
 
+        const verBar = document.getElementById("bibleVersionBarWrap");
+        if (verBar) verBar.style.display = "none";
+
         // 본문 가사 렌더링 (1절+후렴, 2절+후렴 결합 & 절간 빈 공간 없는 콤팩트 카드형 표출)
         const contentEl = document.getElementById("bbrContentBody");
         if (contentEl) {
@@ -13956,6 +13969,8 @@ const BIBLICAL_TIME_SLOTS = [
         if (sel) sel.value = String(currentUserBibleCh);
 
         // 본문 및 소제목 노출 (해당 성경의 실제 본문만 100% 무결점 자동 표출)
+        const verBar = document.getElementById("bibleVersionBarWrap");
+        if (verBar) verBar.style.display = "flex";
         const subTitleEl = document.getElementById("bbrChapterSubtitle");
         const contentEl = document.getElementById("bbrContentBody");
 
@@ -27914,6 +27929,46 @@ window.openLiveWorshipView = openLiveWorshipView;
     </div>
 
     <script>
+    const BSKOREA_BOOK_CODES = {
+        "창세기": "gen", "출애굽기": "exo", "레위기": "lev", "민수기": "num", "신명기": "deu",
+        "여호수아": "jos", "사사기": "jdg", "룻기": "rut", "사무엘상": "1sa", "사무엘하": "2sa",
+        "열왕기상": "1ki", "열왕기하": "2ki", "역대상": "1ch", "역대하": "2ch", "에스라": "ezr",
+        "느헤미야": "neh", "에스더": "est", "욥기": "job", "시편": "psa", "잠언": "pro",
+        "전도서": "ecc", "아가": "sng", "이사야": "isa", "예레미야": "jer", "예레미야애가": "lam",
+        "에스겔": "ezk", "다니엘": "dan", "호세아": "hos", "요엘": "jol", "아모스": "amo",
+        "오바댜": "oba", "요나": "jnh", "미가": "mic", "나훔": "nam", "하박국": "hab",
+        "스바냐": "zep", "학개": "hag", "스가랴": "zec", "말라기": "mal",
+        "마태복음": "mat", "마가복음": "mrk", "누가복음": "luk", "요한복음": "jhn", "사도행전": "act",
+        "로마서": "rom", "고린도전서": "1co", "고린도후서": "2co", "갈라디아서": "gal", "에베소서": "eph",
+        "빌립보서": "php", "골로새서": "col", "데살로니가전서": "1th", "데살로니가후서": "2th",
+        "디모데전서": "1ti", "디모데후서": "2ti", "디도서": "tit", "빌레몬서": "phm", "히브리서": "heb",
+        "야고보서": "jas", "베드로전서": "1pe", "베드로후서": "2pe",
+        "요한일서": "1jn", "요한1서": "1jn", "요한이서": "2jn", "요한2서": "2jn", "요한삼서": "3jn", "요한3서": "3jn",
+        "유다서": "jud", "요한계시록": "rev"
+    };
+
+    function onClickKrvCurrentBtn() {
+        const book = (typeof currentUserBibleBook !== "undefined" && currentUserBibleBook) ? currentUserBibleBook : "창세기";
+        const ch = (typeof currentUserBibleCh !== "undefined" && currentUserBibleCh) ? currentUserBibleCh : 1;
+        if (typeof showBibleToast === "function") showBibleToast(`현재 ${book} ${ch}장 개역한글 본문입니다.`);
+    }
+    window.onClickKrvCurrentBtn = onClickKrvCurrentBtn;
+
+    function openExternalRevisedBible() {
+        const book = (typeof currentUserBibleBook !== "undefined" && currentUserBibleBook) ? currentUserBibleBook : "창세기";
+        const ch = (typeof currentUserBibleCh !== "undefined" && currentUserBibleCh) ? currentUserBibleCh : 1;
+        const code = BSKOREA_BOOK_CODES[book] || "gen";
+        const vInp = document.getElementById("inpQuickVerseJump");
+        const sec = (vInp && parseInt(vInp.value, 10) > 0) ? parseInt(vInp.value, 10) : 1;
+        const url = `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${encodeURIComponent(code)}&chap=${encodeURIComponent(ch)}&sec=${encodeURIComponent(sec)}`;
+        if (typeof Android !== "undefined" && Android.openUrl) {
+            Android.openUrl(url);
+        } else {
+            window.open(url, "_blank", "noopener");
+        }
+    }
+    window.openExternalRevisedBible = openExternalRevisedBible;
+
     // 🌟 [사용자 요청] 절 숫자 입력 후 엔터 또는 확인 클릭 시 해당 절로 즉시 스크롤 이동
     function jumpToBibleVerseInput() {
         const inp = document.getElementById("inpQuickVerseJump");
