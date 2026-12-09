@@ -4153,23 +4153,17 @@ let calYear = _initDateObj.getFullYear();
 let calMonth = _initDateObj.getMonth();
 let selectedCalDate = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(_initDateObj.getDate()).padStart(2, '0')}`;
 
-function generateDefaultStaffReservations() {
-    const today = selectedCalDate;
-    const d1 = new Date();
-    d1.setDate(d1.getDate() + 1);
-    const tmrw = `${d1.getFullYear()}-${String(d1.getMonth()+1).padStart(2,'0')}-${String(d1.getDate()).padStart(2,'0')}`;
-    const d2 = new Date();
-    d2.setDate(d2.getDate() + 2);
-    const dayAfter = `${d2.getFullYear()}-${String(d2.getMonth()+1).padStart(2,'0')}-${String(d2.getDate()).padStart(2,'0')}`;
+function isFakeClinicSampleRecord(item) {
+    if (!item) return true;
+    const idStr = String(item.id || "");
+    if (/^(inq_[1-4]|10[1-6])$/.test(idStr)) return true;
+    const fakePhones = ["010-1234-5678", "010-9876-5432", "010-3344-5566", "010-5566-7788", "010-7788-9900", "010-2233-4455"];
+    if (item.phone && fakePhones.includes(String(item.phone).trim())) return true;
+    return false;
+}
 
-    return [
-        { id: 101, time: "오전 09:30", name: "홍길동", phone: "010-1234-5678", subject: "자가진피 팔자주름 상담", doctor: "부산 예톡의원", status: "답변완료", replyMsg: "당일 편안하게 내원하셔서 원장님과 1:1 맞춤 상담을 받으실 수 있습니다.", fullContent: "팔자주름 및 깊은 이마 주름 자가진피재생술 상담받고 싶습니다. 당일 시술 안 해도 되는지요?", date: today },
-        { id: 102, time: "오전 10:30", name: "김영희", phone: "010-9876-5432", subject: "깊은 이마·미간주름 시술 문의", doctor: "부산 예톡의원", status: "답변완료", replyMsg: "예약 접수 확인되었습니다. 편안하게 내원하세요.", fullContent: "오래된 깊은 팔자주름 때문에 상담받고 싶습니다. 회복 기간은 어느 정도 걸리는지 궁금합니다.", date: today },
-        { id: 103, time: "오후 02:00", name: "이수진", phone: "010-3344-5566", subject: "패인 흉터 자가진피재생술 상담", doctor: "부산 예톡의원", status: "미답변", replyMsg: "", fullContent: "여드름 및 상처로 인한 패인 흉터 부위 자가진피 치료 상담을 받고 싶습니다.", date: today },
-        { id: 104, time: "오후 03:30", name: "박민우", phone: "010-5566-7788", subject: "자가진피 시술 후 경과 확인", doctor: "부산 예톡의원", status: "답변완료", replyMsg: "원장님 경과 진료 예약 완료되었습니다.", fullContent: "지난 시술 후 경과 체크 및 추가 관리 상담 희망합니다.", date: today },
-        { id: 105, time: "오전 11:00", name: "정다은", phone: "010-7788-9900", subject: "팔자주름 시술 예약", doctor: "부산 예톡의원", status: "답변완료", replyMsg: "오전 11시 예약되었습니다.", date: tmrw },
-        { id: 106, time: "오후 04:00", name: "강동원", phone: "010-2233-4455", subject: "자가진피 상담", doctor: "부산 예톡의원", status: "미답변", replyMsg: "", date: dayAfter }
-    ];
+function generateDefaultStaffReservations() {
+    return [];
 }
 
 function getStaffReservations() {
@@ -4178,8 +4172,10 @@ function getStaffReservations() {
         const raw = localStorage.getItem("yetalk_staff_res_schedule_v4");
         if (raw) list = JSON.parse(raw);
     } catch(e) {}
-    if (!list || !Array.isArray(list) || list.length === 0) {
-        list = generateDefaultStaffReservations();
+    if (!Array.isArray(list)) list = [];
+    const cleaned = list.filter(item => !isFakeClinicSampleRecord(item));
+    if (cleaned.length !== list.length) {
+        list = cleaned;
         saveStaffReservations(list);
     }
 
@@ -6330,56 +6326,7 @@ function confirmPatientJoinAction() {
    🌟 [사용자 요청] 예약문의 & 예약확인 시스템 (간단 문의 & 간단 답변)
    ========================================================================= */
 const CLINIC_INQUIRY_STORAGE_KEY = "yetalk_clinic_inquiries_v4";
-const DEFAULT_CLINIC_INQUIRIES = [
-    {
-        id: "inq_1",
-        name: "홍길동",
-        phone: "010-1234-5678",
-        date: selectedCalDate,
-        time: "오전 09:30",
-        content: "팔자주름 및 깊은 이마 주름 자가진피재생술 상담받고 싶습니다. 당일 바로 시술 안 해도 되는지요?",
-        submitDate: "2026.11.22",
-        status: "미답변",
-        reply: "",
-        replyDate: ""
-    },
-    {
-        id: "inq_2",
-        name: "김영희",
-        phone: "010-9876-5432",
-        date: selectedCalDate,
-        time: "오전 10:30",
-        content: "오래된 깊은 팔자주름 때문에 상담받고 싶습니다. 당일 상담 후 시술을 나중에 결정해도 되는지, 회복 기간은 어느 정도 걸리는지 궁금합니다.",
-        submitDate: "2026.11.22",
-        status: "답변완료",
-        reply: "안녕하세요 김영희 고객님! 부산 예톡의원입니다. 당일 시술 여부는 상담 후 편안하게 결정하시면 됩니다. 자가진피재생술은 붓기가 적고 일상생활 복귀가 빠릅니다. 예약일에 맞추어 정성을 다해 상담해 드리겠습니다. (문의: 051-633-2478)",
-        replyDate: "2026.11.22"
-    },
-    {
-        id: "inq_3",
-        name: "이수진",
-        phone: "010-3344-5566",
-        date: selectedCalDate,
-        time: "오후 02:00",
-        content: "패인 흉터와 미간 주름 자가진피 시술 문의드립니다. 흉터 부위도 새 살이 올라오는지 자세한 설명 부탁드립니다.",
-        submitDate: "2026.11.22",
-        status: "미답변",
-        reply: "",
-        replyDate: ""
-    },
-    {
-        id: "inq_4",
-        name: "박성호",
-        phone: "010-5566-7788",
-        date: "2026-11-23",
-        time: "오후 03:00",
-        content: "이마 및 미간 깊은 내천자 주름 자가진피 시술 문의드립니다. 이전에 다른 곳에서 보톡스를 맞았는데 가능한가요?",
-        submitDate: "2026.11.21",
-        status: "답변완료",
-        reply: "박성호 고객님 안녕하세요. 이전 보톡스 시술과 관계없이 자가진피로 패인 주름층에 새 살을 채워주는 근본적 시술이 가능합니다. 방문 예정일에 친절히 안내드리겠습니다.",
-        replyDate: "2026.11.21"
-    }
-];
+const DEFAULT_CLINIC_INQUIRIES = [];
 
 let clinicInquiryList = [];
 let knownClinicInquiryMap = {};
@@ -6552,8 +6499,10 @@ function loadClinicInquiryList() {
         const raw = localStorage.getItem(CLINIC_INQUIRY_STORAGE_KEY);
         if (raw) clinicInquiryList = JSON.parse(raw);
     } catch(e) {}
-    if (!clinicInquiryList || !Array.isArray(clinicInquiryList) || clinicInquiryList.length === 0) {
-        clinicInquiryList = [...DEFAULT_CLINIC_INQUIRIES];
+    if (!Array.isArray(clinicInquiryList)) clinicInquiryList = [];
+    const filteredReal = clinicInquiryList.filter(item => !isFakeClinicSampleRecord(item));
+    if (filteredReal.length !== clinicInquiryList.length) {
+        clinicInquiryList = filteredReal;
         try { localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(clinicInquiryList)); } catch(e) {}
     }
     // 🌟 [사용자 요청] 이름 중복 정리 (최베드로 등 동일 환자명이 중복 등록된 경우 최신 1건만 유지)
