@@ -6030,13 +6030,16 @@
                 </button>
             </div>
 
-            <!-- 🌟 [사용자 요청] 찾은 성경 본문 바로 위 가벼운 개역한글 / 개역개정 외부 연동 버튼 -->
-            <div id="bibleVersionBarWrap" style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 2px 6px 2px; margin-bottom:2px;">
-                <button type="button" onclick="onClickKrvCurrentBtn()" style="flex:1; background:#ecfdf5; border:1.2px solid #34d399; color:#047857; border-radius:999px; padding:5px 10px; font-size:12.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
-                    <span>✓</span><span>개역한글로 보기</span>
+            <!-- 🌟 [사용자 요청] 찾은 성경 본문 바로 위 가벼운 개역한글 / 개역개정 / 영어성경 3버튼 -->
+            <div id="bibleVersionBarWrap" style="display:flex; align-items:center; justify-content:space-between; gap:5px; padding:5px 2px 6px 2px; margin-bottom:2px;">
+                <button type="button" id="btnBibleVerKrv" onclick="setBibleViewLang('krv')" style="flex:1; background:#ecfdf5; border:1.2px solid #34d399; color:#047857; border-radius:999px; padding:5px 6px; font-size:12px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:3px; white-space:nowrap;">
+                    <span>✓</span><span>개역한글</span>
                 </button>
-                <button type="button" onclick="openExternalRevisedBible()" style="flex:1; background:#eff6ff; border:1.2px solid #93c5fd; color:#1d4ed8; border-radius:999px; padding:5px 10px; font-size:12.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap;">
-                    <span>개역개정으로 보기</span><span style="font-size:11px;">↗</span>
+                <button type="button" id="btnBibleVerGae" onclick="openExternalRevisedBible()" style="flex:1; background:#eff6ff; border:1.2px solid #93c5fd; color:#1d4ed8; border-radius:999px; padding:5px 6px; font-size:12px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:3px; white-space:nowrap;">
+                    <span>개역개정 보기</span><span style="font-size:10.5px;">↗</span>
+                </button>
+                <button type="button" id="btnBibleVerKjv" onclick="setBibleViewLang('kjv')" style="flex:1; background:#f8fafc; border:1.2px solid #cbd5e1; color:#334155; border-radius:999px; padding:5px 6px; font-size:12px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:3px; white-space:nowrap;">
+                    <span>영어성경 보기</span>
                 </button>
             </div>
 
@@ -27962,18 +27965,73 @@ window.openLiveWorshipView = openLiveWorshipView;
         "유다서": "jud", "요한계시록": "rev"
     };
 
-    function onClickKrvCurrentBtn() {
-        const book = (typeof currentUserBibleBook !== "undefined" && currentUserBibleBook) ? currentUserBibleBook : "창세기";
-        const ch = (typeof currentUserBibleCh !== "undefined" && currentUserBibleCh) ? currentUserBibleCh : 1;
-        if (typeof showBibleToast === "function") showBibleToast(`현재 ${book} ${ch}장 개역한글 본문입니다.`);
+    function updateBibleVersionBarButtons(activeLang) {
+        const btnKrv = document.getElementById("btnBibleVerKrv");
+        const btnKjv = document.getElementById("btnBibleVerKjv");
+        if (btnKrv) {
+            if (activeLang === "krv") {
+                btnKrv.style.background = "#ecfdf5";
+                btnKrv.style.borderColor = "#34d399";
+                btnKrv.style.color = "#047857";
+                btnKrv.innerHTML = "<span>✓</span><span>개역한글</span>";
+            } else {
+                btnKrv.style.background = "#f8fafc";
+                btnKrv.style.borderColor = "#cbd5e1";
+                btnKrv.style.color = "#334155";
+                btnKrv.innerHTML = "<span>개역한글</span>";
+            }
+        }
+        if (btnKjv) {
+            if (activeLang === "kjv") {
+                btnKjv.style.background = "#e0f2fe";
+                btnKjv.style.borderColor = "#0284c7";
+                btnKjv.style.color = "#0369a1";
+                btnKjv.innerHTML = "<span>✓</span><span>영어성경</span>";
+            } else {
+                btnKjv.style.background = "#f8fafc";
+                btnKjv.style.borderColor = "#cbd5e1";
+                btnKjv.style.color = "#334155";
+                btnKjv.innerHTML = "<span>영어성경 보기</span>";
+            }
+        }
     }
-    window.onClickKrvCurrentBtn = onClickKrvCurrentBtn;
+
+    function setBibleViewLang(lang) {
+        const body = document.getElementById("bbrContentBody");
+        if (!body) return;
+        const items = body.querySelectorAll(".bible-verse-item");
+        if (lang === "kjv") {
+            items.forEach(el => {
+                const key = el.getAttribute("data-verse-key");
+                if (key && typeof applyKjvToVerseElement === "function") {
+                    applyKjvToVerseElement(el, key);
+                    el.classList.add("highlight-kjv");
+                }
+            });
+            updateBibleVersionBarButtons("kjv");
+            if (typeof showBibleToast === "function") showBibleToast("📖 KJV 영어성경으로 전환했습니다.");
+        } else {
+            items.forEach(el => {
+                const key = el.getAttribute("data-verse-key");
+                el.classList.remove("highlight-kjv");
+                if (typeof restoreKoreanToVerseElement === "function") {
+                    restoreKoreanToVerseElement(el, key);
+                }
+            });
+            updateBibleVersionBarButtons("krv");
+            const book = (typeof currentUserBibleBook !== "undefined" && currentUserBibleBook) ? currentUserBibleBook : "창세기";
+            const ch = (typeof currentUserBibleCh !== "undefined" && currentUserBibleCh) ? currentUserBibleCh : 1;
+            if (typeof showBibleToast === "function") showBibleToast(`📖 ${book} ${ch}장 개역한글 본문입니다.`);
+        }
+    }
+    window.setBibleViewLang = setBibleViewLang;
 
     function placeBibleVersionBarAbove(targetEl) {
         const verBar = document.getElementById("bibleVersionBarWrap");
         const body = document.getElementById("bbrContentBody");
         if (!verBar) return null;
         verBar.style.display = "flex";
+        if (!targetEl) updateBibleVersionBarButtons("krv");
         if (targetEl && targetEl.parentNode) {
             targetEl.parentNode.insertBefore(verBar, targetEl);
         } else if (body && body.parentNode) {
