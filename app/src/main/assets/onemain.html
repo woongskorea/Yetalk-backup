@@ -8071,11 +8071,7 @@
         let msgs = [];
         try { msgs = JSON.parse(localStorage.getItem(storageKey)) || []; } catch(e){}
         if (msgs.length === 0) {
-            msgs = [
-                { sender: "friend", text: "샬롬! 오늘 하루도 주 안에서 은혜롭고 평안하세요 ^^", time: "11:06" },
-                { sender: "my", text: "감사합니다! 축복 가득한 날 되세요 ✨", time: "11:15" }
-            ];
-            localStorage.setItem(storageKey, JSON.stringify(msgs));
+            // 가짜 기본 대화(11:06 샬롬 등) 자동 생성 제거
         }
 
         msgs.forEach(m => {
@@ -8729,12 +8725,21 @@
             };
         });
 
-        // 3. 진짜 수신 예톡 메시지 (한줄 '누구 예톡 채팅' + NEW + 도착 날짜·시간 + 전화/문자/예톡/카톡 4버튼)
+        // 3. 진짜 수신 예톡 메시지 (내 연락처에 있는 사람이 실제로 나에게 보낸 예톡만 1줄 표시, 누르면 게시글 상세 속 4버튼 열림)
         const incomingChats = [];
+        const FAKE_DEFAULT_CHAT_TEXTS = [
+            "샬롬! 오늘 하루도 주 안에서 은혜롭고 평안하세요 ^^",
+            "감사합니다! 축복 가득한 날 되세요 ✨"
+        ];
         (myFriends || []).forEach(f => {
             try {
                 const msgs = JSON.parse(localStorage.getItem(STORAGE_KEY_TALK + f.id) || "[]");
-                const friendMsgs = msgs.filter(m => m && m.sender === "friend" && !String(m.id || "").startsWith("sample_"));
+                const friendMsgs = msgs.filter(m =>
+                    m &&
+                    m.sender === "friend" &&
+                    !String(m.id || "").startsWith("sample_") &&
+                    !FAKE_DEFAULT_CHAT_TEXTS.includes((m.text || "").trim())
+                );
                 if (friendMsgs.length > 0) {
                     const last = friendMsgs[friendMsgs.length - 1];
                     const ts = Number(last.timestamp) || Number(last.id) || 0;
@@ -8745,6 +8750,7 @@
                         kind: "chat",
                         isUnread: !!last.isUnread,
                         author: f.name || "교우",
+                        text: last.text || "",
                         timeLabel: formatMyTalkShortTime(ts, last.time || ""),
                         createdAt: ts
                     });
@@ -8769,22 +8775,13 @@
                 `;
             }
             if (it.kind === "chat") {
-                const safePhone = escapeHtml(it.phone || "");
                 return `
-                    <div onclick="openFloatingChatWindow('${it.friendId}')" style="background:#ffffff; border-top:1px solid #e2e8f0; padding:11px 2px; cursor:pointer; display:flex; flex-direction:column; gap:7px;">
-                        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                            <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-                                <span style="font-size:14px; font-weight:900; color:#1d4ed8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">💬 ${escapeHtml(it.author)} 예톡 채팅</span>
-                                ${it.isUnread ? `<span style="background:#ef4444; color:#ffffff; font-size:10px; font-weight:950; padding:1px 6px; border-radius:8px;">NEW</span>` : ''}
-                            </div>
-                            <span style="font-size:12px; font-weight:750; color:#64748b; white-space:nowrap; flex-shrink:0;">${escapeHtml(it.timeLabel)}</span>
+                    <div onclick="openMyTalkDetail('${it.id}')" style="background:#ffffff; border-top:1px solid #e2e8f0; padding:11px 2px; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                            <span style="font-size:14px; font-weight:900; color:#1d4ed8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">💬 ${escapeHtml(it.author)} 예톡 채팅</span>
+                            ${it.isUnread ? `<span style="background:#ef4444; color:#ffffff; font-size:10px; font-weight:950; padding:1px 6px; border-radius:8px;">NEW</span>` : ''}
                         </div>
-                        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
-                            <button type="button" onclick="event.stopPropagation(); sendInviteSms('${safePhone}')" style="height:30px; font-size:12px; font-weight:950; background:#f8fafc; color:#334155; border:1px solid #cbd5e1; border-radius:7px; cursor:pointer;">✉️ 문자</button>
-                            <button type="button" onclick="event.stopPropagation(); window.location.href='tel:${safePhone}'" style="height:30px; font-size:12px; font-weight:950; background:#f0fdf4; color:#16a34a; border:1px solid #bbf7d0; border-radius:7px; cursor:pointer;">📞 전화</button>
-                            <button type="button" onclick="event.stopPropagation(); openFloatingChatWindow('${it.friendId}')" style="height:30px; font-size:12px; font-weight:950; background:#f0f9ff; color:#0284c7; border:1px solid #bae6fd; border-radius:7px; cursor:pointer;">💬 예톡</button>
-                            <button type="button" onclick="event.stopPropagation(); shareInviteKakao('${safePhone}')" style="height:30px; font-size:12px; font-weight:950; background:#fee500; color:#191919; border:1px solid #eab308; border-radius:7px; cursor:pointer;">🟡 카톡</button>
-                        </div>
+                        <span style="font-size:12px; font-weight:750; color:#64748b; white-space:nowrap; flex-shrink:0;">${escapeHtml(it.timeLabel)}</span>
                     </div>
                 `;
             }
@@ -8884,6 +8881,7 @@
         const repliesBox = document.getElementById("myTalkDetailReplies");
         let item = getMyTalkPosts().find(p => p && p.id === id);
         let isNotice = false;
+        let chatFriend = null;
         if (!item && id.startsWith("notice_")) {
             const nid = id.replace("notice_", "");
             let rawNotices = [];
@@ -8894,10 +8892,22 @@
                 item = { id, author: "📢 교회알림", text: (n.title ? n.title + "\n\n" : "") + (n.content || n.text || ""), replies: [] };
             }
         }
+        if (!item && id.startsWith("chat_")) {
+            const fid = id.replace("chat_", "");
+            const f = (myFriends || []).find(x => String(x.id) === String(fid));
+            if (f) {
+                chatFriend = f;
+                let msgs = [];
+                try { msgs = JSON.parse(localStorage.getItem(STORAGE_KEY_TALK + f.id) || "[]"); } catch(e) {}
+                const fMsgs = msgs.filter(m => m && m.sender === "friend" && m.text !== "샬롬! 오늘 하루도 주 안에서 은혜롭고 평안하세요 ^^");
+                const lastText = fMsgs.length > 0 ? fMsgs.slice(-5).map(m => m.text).join("\n\n") : "";
+                item = { id, author: `💬 ${f.name}`, text: lastText, replies: [] };
+            }
+        }
         if (!item) return;
 
         if (postBox) {
-            if (!isNotice && _editingMyTalkId === item.id) {
+            if (!isNotice && !chatFriend && _editingMyTalkId === item.id) {
                 postBox.innerHTML = `
                     <div style="display:flex; flex-direction:column; gap:8px;">
                         <textarea id="inpEditMyTalkPost_${item.id}" rows="4" maxlength="500" style="width:100%; box-sizing:border-box; border:1.5px solid #93c5fd; border-radius:8px; padding:10px; font-size:15px; font-weight:750; color:#0f172a; line-height:1.6;">${escapeHtml(item.text || "")}</textarea>
@@ -8908,12 +8918,22 @@
                     </div>
                 `;
             } else {
+                const safeFPhone = chatFriend ? escapeHtml(chatFriend.phone || "") : "";
+                const chatButtonsHtml = chatFriend ? `
+                    <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:14px; padding-top:12px; border-top:1px solid #e2e8f0;">
+                        <button type="button" onclick="sendInviteSms('${safeFPhone}')" style="height:34px; font-size:12.5px; font-weight:950; background:#f8fafc; color:#334155; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer;">✉️ 문자</button>
+                        <button type="button" onclick="window.location.href='tel:${safeFPhone}'" style="height:34px; font-size:12.5px; font-weight:950; background:#f0fdf4; color:#16a34a; border:1px solid #bbf7d0; border-radius:8px; cursor:pointer;">📞 전화</button>
+                        <button type="button" onclick="closeMyTalkDetail(); openFloatingChatWindow('${chatFriend.id}')" style="height:34px; font-size:12.5px; font-weight:950; background:#f0f9ff; color:#0284c7; border:1px solid #bae6fd; border-radius:8px; cursor:pointer;">💬 예톡</button>
+                        <button type="button" onclick="shareInviteKakao('${safeFPhone}')" style="height:34px; font-size:12.5px; font-weight:950; background:#fee500; color:#191919; border:1px solid #eab308; border-radius:8px; cursor:pointer;">🟡 카톡</button>
+                    </div>
+                ` : "";
                 postBox.innerHTML = `
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
                         <strong style="font-size:14px; font-weight:950; color:#1d4ed8;">${escapeHtml(item.author || "나")}</strong>
-                        ${!isNotice ? `<div style="display:flex; gap:6px;"><button type="button" onclick="editMyTalkPost('${item.id}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:11px; font-weight:900; border-radius:6px; padding:2px 8px; cursor:pointer;">수정</button><button type="button" onclick="deleteMyTalkPost('${item.id}')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; font-size:11px; font-weight:900; border-radius:6px; padding:2px 8px; cursor:pointer;">삭제</button></div>` : ''}
+                        ${(!isNotice && !chatFriend) ? `<div style="display:flex; gap:6px;"><button type="button" onclick="editMyTalkPost('${item.id}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:11px; font-weight:900; border-radius:6px; padding:2px 8px; cursor:pointer;">수정</button><button type="button" onclick="deleteMyTalkPost('${item.id}')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; font-size:11px; font-weight:900; border-radius:6px; padding:2px 8px; cursor:pointer;">삭제</button></div>` : ''}
                     </div>
                     <div style="font-size:16px; font-weight:750; color:#0f172a; line-height:1.7; white-space:pre-wrap; word-break:break-word;">${escapeHtml(item.text || "")}</div>
+                    ${chatButtonsHtml}
                 `;
             }
         }
