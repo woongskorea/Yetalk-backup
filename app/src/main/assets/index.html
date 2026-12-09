@@ -11419,8 +11419,10 @@ const BIBLICAL_TIME_SLOTS = [
         }
     }
 
-    // 🌟 [사용자 요청] 성경 통독 지정 및 해제 함수 (팝업창 없이 1클릭 즉시 토글: 분홍 ➔ 빨강 ➔ 분홍)
+    // 🌟 [사용자 요청] 성경 통독 지정 및 해제 함수 (화면 이동 없이 그 자리에서 분홍 ➔ 빨강 ➔ 분홍 즉시 전환)
     function toggleDailyTongdokBook(bookName) {
+        const portal = document.getElementById("portalBody");
+        const savedScrollTop = portal ? portal.scrollTop : window.scrollY;
         const isTongdokActive = (localStorage.getItem("yetalk_tongdok_active") === "true");
         const currentTongdokBook = (localStorage.getItem("yetalk_tongdok_book") || "").trim();
         const targetBook = bookName || currentUserBibleBook || "히브리서";
@@ -11444,7 +11446,13 @@ const BIBLICAL_TIME_SLOTS = [
             showBibleToast(`🔴 [${targetBook}] 통독 고정`);
         }
 
-        refreshBibleSuiteAndHome();
+        if (typeof renderHomeBibleBookChips === "function") renderHomeBibleBookChips();
+        if (typeof refreshBibleSuite === "function") refreshBibleSuite();
+        if (typeof updateAutoTimeSlotButtonUI === "function") updateAutoTimeSlotButtonUI();
+        if (portal) {
+            portal.scrollTop = savedScrollTop;
+            requestAnimationFrame(() => { portal.scrollTop = savedScrollTop; });
+        }
     }
 
     function setAsDailyTongdokBook(bookName) {
