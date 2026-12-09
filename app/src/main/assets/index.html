@@ -6051,10 +6051,14 @@
 
             <!-- 🌟 [사용자 요청] 찬송가일 때 유튜브 찬양 바로듣기 버튼 & 성경/찬송 간략 출처 안내 바 & 위로 버튼 -->
             <div id="bbrBottomMetaRow" style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:0 2px; gap:8px;">
-                <div id="hymnYtDirectLinkWrap" style="display:none;">
-                    <button type="button" id="btnHymnYtDirectLink" onclick="scrollToHymnVideoBox(true)" style="background:#fef2f2; border:1.5px solid #fca5a5; color:#dc2626; border-radius:18px; padding:4px 12px; font-size:11.8px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 1px 3px rgba(220,38,38,0.1); transition:all 0.15s ease;" title="유튜브 찬양 영상 바로듣기">
+                <div id="hymnYtDirectLinkWrap" style="display:none; flex-wrap:wrap; align-items:center; gap:6px;">
+                    <button type="button" id="btnHymnYtDirectLink" onclick="scrollToHymnVideoBox(true)" style="background:#fef2f2; border:1.5px solid #fca5a5; color:#dc2626; border-radius:18px; padding:4px 10px; font-size:11.8px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 3px rgba(220,38,38,0.1); transition:all 0.15s ease;" title="유튜브 찬양 영상 바로듣기">
                         <span style="font-size:13px;">📺</span>
                         <span id="txtHymnYtBtnLabel">찬송가 305장 듣기 ▶</span>
+                    </button>
+                    <button type="button" id="btnHymnScoreLink" onclick="openExternalHymnScore()" style="background:#eff6ff; border:1.5px solid #93c5fd; color:#1d4ed8; border-radius:18px; padding:4px 10px; font-size:11.8px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 1px 3px rgba(29,78,216,0.1); transition:all 0.15s ease;" title="새찬송가 악보 보기">
+                        <span>🎼</span>
+                        <span>악보 보기 ↗</span>
                     </button>
                 </div>
                 <div id="bbrBottomSourceNote" style="flex:1; text-align:left; font-size:11px; color:#059669; opacity:0.9; font-weight:750; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
@@ -28062,9 +28066,10 @@ window.openLiveWorshipView = openLiveWorshipView;
     function openExternalRevisedBible() {
         const book = (typeof currentUserBibleBook !== "undefined" && currentUserBibleBook) ? currentUserBibleBook : "창세기";
         const ch = (typeof currentUserBibleCh !== "undefined" && currentUserBibleCh) ? currentUserBibleCh : 1;
-        const meta = EXTERNAL_BIBLE_META[book] || [1, "GEN"];
-        const bookIdx = meta[0];
-        const url = `https://goodtvbible.goodtv.co.kr/onbibleread/0/${bookIdx}/${ch}`;
+        const code = (typeof BSKOREA_BOOK_CODES !== "undefined" && BSKOREA_BOOK_CODES[book]) ? BSKOREA_BOOK_CODES[book] : "gen";
+        const vInp = document.getElementById("inpQuickVerseJump");
+        const sec = (vInp && parseInt(vInp.value, 10) > 0) ? parseInt(vInp.value, 10) : 1;
+        const url = `https://www.bskorea.or.kr/bible/korbibReadpage.php?version=GAE&book=${encodeURIComponent(code)}&chap=${encodeURIComponent(ch)}&sec=${encodeURIComponent(sec)}`;
         if (typeof Android !== "undefined" && Android.openUrl) {
             Android.openUrl(url);
         } else {
@@ -28072,6 +28077,18 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
     }
     window.openExternalRevisedBible = openExternalRevisedBible;
+
+    function openExternalHymnScore() {
+        const num = (typeof currentHymnNum !== "undefined" && currentHymnNum) ? currentHymnNum : 305;
+        const q = encodeURIComponent(`새찬송가 ${num}장 악보`);
+        const url = `https://m.search.naver.com/search.naver?where=m_image&query=${q}`;
+        if (typeof Android !== "undefined" && Android.openUrl) {
+            Android.openUrl(url);
+        } else {
+            window.open(url, "_blank", "noopener");
+        }
+    }
+    window.openExternalHymnScore = openExternalHymnScore;
 
     // 🌟 [사용자 요청] 절 숫자 입력 후 엔터 또는 확인 클릭 시 해당 절로 즉시 스크롤 이동
     function jumpToBibleVerseInput() {
