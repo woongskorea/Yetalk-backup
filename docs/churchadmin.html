@@ -479,6 +479,35 @@
         showToastMsg("💾 2대 기도음악 설정 완료! (비워둔 항목은 총관리자 기본값으로 자동 재생)");
     }
 
+    function cleanRoleLabel(rawRole) {
+        let r = (rawRole || "").trim();
+        r = r.replace(/\(.*?\)/g, "").trim();
+        if (["준회원", "정회원", "우수회원", "부관리자", "관리자"].includes(r)) return "";
+        return r;
+    }
+
+    function normalizeMemberGrade(rawRole, rawGrade) {
+        const g = (rawGrade || "").trim();
+        if (["준회원", "정회원", "우수회원", "부관리자", "관리자"].includes(g)) return g;
+        const combined = (g + " " + (rawRole || "")).trim();
+        if (combined.includes("담임목사") || combined.includes("관리자")) {
+            return combined.includes("부관리자") ? "부관리자" : "관리자";
+        }
+        if (combined.includes("부목사") || combined.includes("사무간사") || combined.includes("부관리자")) {
+            return "부관리자";
+        }
+        if (g === "준회원") return "준회원";
+        return "정회원";
+    }
+
+    function formatMemberNameWithRole(name, role) {
+        const nm = (name || "").trim();
+        const rl = cleanRoleLabel(role);
+        if (!rl) return nm;
+        if (nm.endsWith(rl) || (rl === "담임목사" && nm.endsWith("목사"))) return nm;
+        return `${nm} ${rl}`;
+    }
+
     function loadMembersData() {
         const raw = localStorage.getItem(MEMBER_STORAGE_KEY) || localStorage.getItem("yetalk_church_members_db_v2");
         let list = [];
@@ -502,35 +531,43 @@
                         const nm = (typeof rm === "string" ? rm : (rm.nameOrId || rm.name || "")).trim();
                         if (!nm) return;
                         const ph = (rm.phone || "").trim();
-                        const roleVal = (rm.role || "").trim();
-                        const gradeVal = (!roleVal || roleVal === "준회원") ? "정회원" : roleVal;
+                        const roleVal = cleanRoleLabel(rm.role || "");
+                        const gradeVal = normalizeMemberGrade(roleVal, rm.grade);
                         const jd = rm.joinedAt ? String(rm.joinedAt).slice(0, 10) : todayStr;
-                        if (!list.some(x => x.name === nm)) {
-                            list.push({ id: "reg_" + nm, name: nm, phone: ph, grade: gradeVal, joinedDate: jd });
+                        const existing = list.find(x => x.name === nm);
+                        if (!existing) {
+                            list.push({ id: "reg_" + nm, name: nm, role: roleVal, phone: ph, grade: gradeVal, joinedDate: jd });
+                        } else if (!existing.role && roleVal) {
+                            existing.role = roleVal;
                         }
                     });
                 }
             });
         } catch(e) {}
 
-        // 본인 계정이 현재 교회 소속이면 명단에 자동 포함 (정회원)
+        // 본인 계정이 현재 교회 소속이면 명단에 자동 포함 (정회원 + 직분)
         const myName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
         const myHome = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "").trim();
         const myPhone = (localStorage.getItem("yetalk_user_phone") || localStorage.getItem("yetalkUserPhone") || "").trim();
-        const myRole = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
+        const myRoleRaw = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
+        const myRole = cleanRoleLabel(myRoleRaw);
         if (myName && myHome && (myHome === curChurch || myHome.includes(curChurch) || curChurch.includes(myHome))) {
-            if (!list.some(x => x.name === myName)) {
-                list.unshift({ id: "me_" + myName, name: myName, phone: myPhone, grade: myRole || "정회원", joinedDate: todayStr });
+            const me = list.find(x => x.name === myName);
+            if (!me) {
+                list.unshift({ id: "me_" + myName, name: myName, role: myRole, phone: myPhone, grade: normalizeMemberGrade(myRole, ""), joinedDate: todayStr });
+            } else if (!me.role && myRole) {
+                me.role = myRole;
             }
         }
 
-        // 가짜/샘플 더미(김예톡, 김성수, 이정애, 최수훈, 박은순, 정다은)는 실제 교우가 있으면 자동 제외
-        const sampleNames = ["김예톡", "김성수", "이정애", "최수훈", "박은순", "정다은"];
+        // 가짜/샘플 더미 자동 제외
+        const sampleNames = ["김예톡", "김성수", "이정애", "최수훈", "박은순", "정다은", "정 권사", "김 성도", "박 사무사역", "정권사", "김성도", "박사무사역"];
         const realOnly = list.filter(x => !sampleNames.includes((x.name || "").trim()));
         members = realOnly.length > 0 ? realOnly : list;
         members.forEach((m, idx) => {
             if (!m.joinedDate) m.joinedDate = (idx >= members.length - 2) ? todayStr : "2026-03-01";
-            if (!m.grade || m.grade === "준회원") m.grade = "정회원";
+            if (!m.role) m.role = cleanRoleLabel(m.grade);
+            m.grade = normalizeMemberGrade(m.role, m.grade);
         });
         saveMembersData();
     }
@@ -600,28 +637,22 @@
             const phoneDisplay = m.phone ? m.phone : "연락처 미등록";
             const safeTel = (m.phone || "").replace(/[^0-9+]/g, "");
             const safeName = (m.name || "").replace(/'/g, "\\'");
+            const displayNameWithRole = formatMemberNameWithRole(m.name, m.role);
+            const curGrade = normalizeMemberGrade(m.role, m.grade);
 
             row.innerHTML = `
                 <div class="m-row-top">
                     <div class="m-identity-line">
-                        <strong class="m-name-text">${m.name}</strong>
+                        <strong class="m-name-text">${displayNameWithRole}</strong>
                         ${dateBadge}
                         <span class="m-phone-text">${phoneDisplay}</span>
                     </div>
                     <select class="m-grade-mini" onchange="changeMemberGrade('${m.id}', this.value)">
-                        <option value="정회원" ${m.grade === '정회원' ? 'selected' : ''}>정회원</option>
-                        <option value="준회원" ${m.grade === '준회원' ? 'selected' : ''}>준회원</option>
-                        <option value="성도" ${m.grade === '성도' ? 'selected' : ''}>성도</option>
-                        <option value="집사" ${m.grade === '집사' ? 'selected' : ''}>집사</option>
-                        <option value="안수집사" ${m.grade === '안수집사' ? 'selected' : ''}>안수집사</option>
-                        <option value="권사" ${m.grade === '권사' ? 'selected' : ''}>권사</option>
-                        <option value="장로" ${(m.grade === '장로' || (m.grade || '').includes('장로')) ? 'selected' : ''}>장로</option>
-                        <option value="사역자" ${m.grade === '사역자' ? 'selected' : ''}>사역자</option>
-                        <option value="선교사" ${m.grade === '선교사' ? 'selected' : ''}>선교사</option>
-                        <option value="부목사" ${m.grade === '부목사' ? 'selected' : ''} style="color:#0284c7; font-weight:900;">🛠️ 부목사 (기본 부관리자)</option>
-                        <option value="부관리자" ${m.grade === '부관리자' ? 'selected' : ''} style="color:#0284c7; font-weight:900;">🛠️ 부관리자</option>
-                        <option value="관리자" ${m.grade === '관리자' ? 'selected' : ''} style="color:#7c3aed; font-weight:900;">⭐ 관리자</option>
-                        <option value="담임목사" ${m.grade === '담임목사' ? 'selected' : ''} style="color:#dc2626; font-weight:900;">👑 담임목사</option>
+                        <option value="준회원" ${curGrade === '준회원' ? 'selected' : ''}>준회원</option>
+                        <option value="정회원" ${curGrade === '정회원' ? 'selected' : ''}>정회원</option>
+                        <option value="우수회원" ${curGrade === '우수회원' ? 'selected' : ''}>우수회원</option>
+                        <option value="부관리자" ${curGrade === '부관리자' ? 'selected' : ''} style="color:#0284c7; font-weight:900;">🛠️ 부관리자 (부목사·사무간사)</option>
+                        <option value="관리자" ${curGrade === '관리자' ? 'selected' : ''} style="color:#dc2626; font-weight:900;">👑 관리자 (담임목사)</option>
                     </select>
                 </div>
                 <div class="m-row-actions">
