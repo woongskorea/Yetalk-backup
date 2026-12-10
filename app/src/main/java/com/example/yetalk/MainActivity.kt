@@ -353,6 +353,14 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
                 val url = request?.url ?: return null
+                val path = (url.path ?: "").lowercase()
+                val host = (url.host ?: "").lowercase()
+                // 🌟 온라인 시 HTML 및 원어 사전 JS는 yetalk.cc 서버 최신본 우선 로드 (오프라인 시 내장 assets 자동 폴백)
+                val isDynamicWebAsset = (host == "yetalk.cc" || host == "yetalk.kr") &&
+                    (path.endsWith(".html") || path.endsWith("bible_original_glossary.js") || path == "/assets/" || path == "/assets")
+                if (isDynamicWebAsset && isNetworkAvailable()) {
+                    return null
+                }
                 val resp = assetLoaderYetalkCc.shouldInterceptRequest(url)
                     ?: assetLoaderYetalk.shouldInterceptRequest(url)
                     ?: assetLoaderDefault.shouldInterceptRequest(url)
@@ -365,6 +373,22 @@ class MainActivity : AppCompatActivity() {
                     return resp
                 }
                 return null
+            }
+
+            override fun onReceivedError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                error: WebResourceError?
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request != null && request.isForMainFrame) {
+                    val failingUrl = request.url?.toString() ?: ""
+                    val host = (request.url?.host ?: "").lowercase()
+                    if ((host == "yetalk.cc" || host == "yetalk.kr") && failingUrl.contains("/assets/")) {
+                        val localPath = failingUrl.substringAfter("/assets/")
+                        view?.loadUrl("https://appassets.androidplatform.net/assets/$localPath")
+                    }
+                }
             }
 
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
@@ -857,6 +881,17 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         // 🌟 [사용자 요청] 화면을 끌 때(전원 버튼/절전)는 음성이 즉시 꺼지도록 항상 webView.onPause() 호출
         webView.onPause()
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
