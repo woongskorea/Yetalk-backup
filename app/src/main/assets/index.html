@@ -28724,51 +28724,74 @@ https://woongskorea.github.io/Yetalk-backup/clinic.html
     }
 
     function printYetalkQrCard(mode) {
+        const nurtureCss = document.getElementById("nurturePrintCss");
+        if (nurtureCss) nurtureCss.disabled = true;
+
         let styleEl = document.getElementById("yetalkQrCardPrintStyle");
-        if (!styleEl) {
-            styleEl = document.createElement("style");
-            styleEl.id = "yetalkQrCardPrintStyle";
-            styleEl.textContent = `
-                #yetalkQrCardPrintSheet { display: none; }
-                @page { size: A4 portrait; margin: 10mm; }
-                @media print {
-                    html, body { height: auto !important; margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
-                    body > *:not(#yetalkQrCardPrintSheet) { display: none !important; }
-                    #yetalkQrCardPrintSheet {
-                        display: flex !important;
-                        flex-direction: column;
-                        align-items: center;
-                        justify-content: center;
-                        width: 100%;
-                        background: #ffffff !important;
-                    }
+        if (styleEl) styleEl.remove();
+        styleEl = document.createElement("style");
+        styleEl.id = "yetalkQrCardPrintStyle";
+        styleEl.textContent = `
+            #yetalkQrCardPrintSheet { display: none; }
+            @page { size: A4 portrait; margin: 8mm; }
+            @media print {
+                html, body {
+                    height: auto !important;
+                    min-height: 0 !important;
+                    max-height: none !important;
+                    overflow: visible !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: #ffffff !important;
+                    display: block !important;
                 }
-            `;
-            document.head.appendChild(styleEl);
-        }
+                html body > *:not(#yetalkQrCardPrintSheet) { display: none !important; }
+                html body > #yetalkQrCardPrintSheet {
+                    display: block !important;
+                    position: static !important;
+                    width: 100% !important;
+                    margin: 0 auto !important;
+                    padding: 0 !important;
+                    background: #ffffff !important;
+                }
+            }
+        `;
+        document.head.appendChild(styleEl);
+
         let sheet = document.getElementById("yetalkQrCardPrintSheet");
-        if (!sheet) {
-            sheet = document.createElement("div");
-            sheet.id = "yetalkQrCardPrintSheet";
-            document.body.appendChild(sheet);
-        }
+        if (sheet) sheet.remove();
+        sheet = document.createElement("div");
+        sheet.id = "yetalkQrCardPrintSheet";
+        document.body.appendChild(sheet);
+
         if (mode === "sheet8") {
             let cards = "";
             for (let i = 0; i < 8; i++) {
-                cards += `<div style="border:1px dashed #cbd5e1; padding:0;">${buildYetalkQrCardMarkup(true)}</div>`;
+                cards += `<div style="border:1px dashed #cbd5e1; padding:0; page-break-inside:avoid; break-inside:avoid;">${buildYetalkQrCardMarkup(true)}</div>`;
             }
-            sheet.innerHTML = `<div style="display:grid; grid-template-columns:repeat(2, 90mm); gap:4mm; justify-content:center; padding-top:8mm;">${cards}</div>`;
+            sheet.innerHTML = `<div style="display:grid; grid-template-columns:repeat(2, 90mm); gap:4mm; justify-content:center; padding-top:4mm;">${cards}</div>`;
         } else {
-            sheet.innerHTML = `<div style="width:150mm; margin:25mm auto 0 auto;">${buildYetalkQrCardMarkup(false)}</div>`;
+            sheet.innerHTML = `<div style="width:150mm; margin:20mm auto 0 auto;">${buildYetalkQrCardMarkup(false)}</div>`;
         }
+
+        const cleanup = () => {
+            if (nurtureCss) nurtureCss.disabled = false;
+            const s = document.getElementById("yetalkQrCardPrintSheet");
+            if (s) s.remove();
+            const st = document.getElementById("yetalkQrCardPrintStyle");
+            if (st) st.remove();
+            window.removeEventListener("afterprint", cleanup);
+        };
+        window.addEventListener("afterprint", cleanup);
+
         const imgs = Array.from(sheet.querySelectorAll("img"));
         let pending = imgs.filter(img => !img.complete).length;
         if (pending === 0) {
-            setTimeout(() => { window.print(); }, 150);
+            setTimeout(() => { window.print(); }, 180);
         } else {
             const done = () => {
                 pending--;
-                if (pending <= 0) setTimeout(() => { window.print(); }, 150);
+                if (pending <= 0) setTimeout(() => { window.print(); }, 180);
             };
             imgs.forEach(img => {
                 if (!img.complete) {
