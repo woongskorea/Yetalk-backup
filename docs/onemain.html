@@ -6666,7 +6666,10 @@
         cycleFriendLevel(friendId);
     }
 
-    /* 🌟 [사용자 요청] 동그라미 1(친구) ➔ 2(사업처) ➔ 3(별: 즐겨찾기, 항시 위에 배치) ➔ 0(해제) 순환 로직 */
+    let _contactSortOrderSnapshot = null;
+    let _contactResortTimer = null;
+
+    /* 🌟 [사용자 요청] 별 0 -> 1 -> 2 -> 3 -> 0 순환: 누를 때는 제자리 유지, 1분 뒤 위로 자동 정렬, 토스트 제거 */
     function cycleFriendLevel(friendId, event) {
         if (event) {
             if (event.stopPropagation) event.stopPropagation();
@@ -6675,8 +6678,16 @@
         const f = myFriends.find(item => item.id === friendId);
         if (!f) return;
 
+        if (!_contactSortOrderSnapshot && friendMainTabMode === 'contacts') {
+            _contactSortOrderSnapshot = [...myFriends].sort((a, b) => {
+                const starA = (a.starLevel === 3 || a.isFav) ? 3 : (Number(a.starLevel) || 0);
+                const starB = (b.starLevel === 3 || b.isFav) ? 3 : (Number(b.starLevel) || 0);
+                if (starA !== starB) return starB - starA;
+                return (a.name || "").localeCompare(b.name || "", 'ko');
+            }).map(item => item.id);
+        }
+
         const cur = Number(f.starLevel) || 0;
-        // 🌟 0(일반) ➔ 1(동그라미 1개: 친구) ➔ 2(동그라미 2개: 사업처) ➔ 3(별: 즐겨찾기) ➔ 0(해제) 100% 일정하게 순환!
         const next = (cur + 1) % 4;
 
         f.starLevel = next;
@@ -6685,15 +6696,11 @@
         renderContactsTab();
         updateDangolBadgeChip();
 
-        if (next === 1) {
-            showToast(`⭐ [${f.name}]님 별 1개로 지정되었습니다.`);
-        } else if (next === 2) {
-            showToast(`⭐⭐ [${f.name}]님 별 2개로 지정되었습니다.`);
-        } else if (next === 3) {
-            showToast(`⭐⭐⭐ [${f.name}]님 별 3개로 지정되었습니다. (최상단 배치)`);
-        } else {
-            showToast(`☆ [${f.name}] 별표가 해제되었습니다.`);
-        }
+        if (_contactResortTimer) clearTimeout(_contactResortTimer);
+        _contactResortTimer = setTimeout(() => {
+            _contactSortOrderSnapshot = null;
+            renderContactsTab();
+        }, 60000);
     }
     window.cycleFriendLevel = cycleFriendLevel;
     window.cycleFriendStar = cycleFriendLevel;
@@ -7507,15 +7514,25 @@
             list = myFriends.filter(f => f.starLevel === 2);
         }
 
-        // 🌟 [사용자 핵심 요청] 별(⭐ 즐겨찾기)은 항시 위에 배치!
-        list.sort((a, b) => {
-            const starA = (a.starLevel === 3 || a.isFav) ? 3 : (Number(a.starLevel) || 0);
-            const starB = (b.starLevel === 3 || b.isFav) ? 3 : (Number(b.starLevel) || 0);
-            if (starA !== starB) {
-                return starB - starA; // 3(별 즐겨찾기) -> 2(사업처) -> 1(친구) -> 0(일반) 순서로 최상단 배치
-            }
-            return (a.name || "").localeCompare(b.name || "", 'ko');
-        });
+        // 🌟 [사용자 핵심 요청] 별 변경 직후 1분간은 제자리 유지, 이후 별 많은 순 위로 배치!
+        if (_contactSortOrderSnapshot && friendMainTabMode === 'contacts') {
+            const idxMap = new Map(_contactSortOrderSnapshot.map((id, i) => [id, i]));
+            list.sort((a, b) => {
+                const iA = idxMap.has(a.id) ? idxMap.get(a.id) : 999999;
+                const iB = idxMap.has(b.id) ? idxMap.get(b.id) : 999999;
+                if (iA !== iB) return iA - iB;
+                return (a.name || "").localeCompare(b.name || "", 'ko');
+            });
+        } else {
+            list.sort((a, b) => {
+                const starA = (a.starLevel === 3 || a.isFav) ? 3 : (Number(a.starLevel) || 0);
+                const starB = (b.starLevel === 3 || b.isFav) ? 3 : (Number(b.starLevel) || 0);
+                if (starA !== starB) {
+                    return starB - starA; // 3(별 즐겨찾기) -> 2(사업처) -> 1(친구) -> 0(일반) 순서로 최상단 배치
+                }
+                return (a.name || "").localeCompare(b.name || "", 'ko');
+            });
+        }
 
         const filtered = currentContactSearchQuery
             ? list.filter(f => (f.name && f.name.toLowerCase().includes(currentContactSearchQuery)) || (f.phone && f.phone.includes(currentContactSearchQuery)))
