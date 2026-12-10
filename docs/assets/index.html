@@ -3324,16 +3324,17 @@
             color: #fda4af !important;
         }
 
-        /* 🌟 [사용자 요청 4단계 순환] 터치 2회: 노랑색 형광펜 */
+        /* 🌟 [사용자 요청] 터치 2회: 찾은 절과 동일한 밝은 노랑색 형광펜 */
         .bible-verse-item.highlight-yellow {
-            background: #fef08a !important;
-            border-radius: 8px !important;
-            box-shadow: 0 1.5px 6px rgba(234, 179, 8, 0.22);
-            color: #713f12 !important;
+            background: #fef9c3 !important;
+            border-left: 4px solid #eab308;
+            border-radius: 6px !important;
+            box-shadow: 0 1px 4px rgba(234, 179, 8, 0.16);
+            color: #0f172a !important;
             padding: 5px 8px !important;
         }
         .bible-verse-item.highlight-yellow .bible-verse-num {
-            color: #ca8a04 !important;
+            color: #047857 !important;
         }
         body.theme-dark .bible-verse-item.highlight-yellow {
             background: rgba(161, 98, 7, 0.45) !important;
@@ -11134,6 +11135,46 @@ const BIBLICAL_TIME_SLOTS = [
         return null;
     }
 
+    const NT_BOOKS_SET_FOR_ORIG = new Set(["마태복음","마가복음","누가복음","요한복음","사도행전","로마서","고린도전서","고린도후서","갈라디아서","에베소서","빌립보서","골로새서","데살로니가전서","데살로니가후서","디모데전서","디모데후서","디도서","빌레몬서","히브리서","야고보서","베드로전서","베드로후서","요한일서","요한이서","요한삼서","유다서","요한계시록"]);
+    const BIBLICAL_ORIGINAL_GLOSSARY = [
+        { k: ["사랑", "사랑하"], ot: "아하바(אַהֲבָה) · 헤세드(חֶסֶד) — 변함없는 언약적 사랑", nt: "아가페(ἀγάπη) — 조건 없이 내어주는 하나님의 사랑" },
+        { k: ["인자", "인애", "긍휼"], ot: "헤세드(חֶסֶד) — 끝까지 신실한 하나님의 언약적 사랑과 긍휼", nt: "엘레오스(ἔλεος) — 불쌍히 여겨 품어주시는 긍휼" },
+        { k: ["평강", "평안", "화평", "평화"], ot: "샬롬(שָׁלוֹם) — 하나님 안에서 누리는 온전한 평안과 조화", nt: "에이레네(εἰρήνη) — 그리스도로 말미암은 참 평화" },
+        { k: ["은혜", "은총"], ot: "헨(חֵן) — 값없이 베푸시는 하나님의 호의와 은총", nt: "카리스(χάρις) — 자격 없는 자에게 거저 주시는 선물 같은 은혜" },
+        { k: ["믿음", "믿으", "신실"], ot: "에무나(אֱמוּנָה) — 흔들림 없이 의지하는 신실함", nt: "피스티스(πίστις) — 예수 그리스도를 전적으로 신뢰하고 맡김" },
+        { k: ["회개", "돌이키"], ot: "슈브(שׁוּב) — 잘못된 길에서 방향을 돌려 하나님께 돌아옴", nt: "메타노이아(μετάνοια) — 마음과 생각의 방향을 완전히 바꿈" },
+        { k: ["복음", "좋은 소식"], ot: "베소라(בְּשׂוֹרָה) — 하나님이 베푸시는 승리와 구원의 기쁜 소식", nt: "유앙겔리온(εὐαγγέλιον) — 예수 그리스도의 구원의 기쁜 소식" },
+        { k: ["영광"], ot: "카보드(כָּבוֹד) — 묵직하게 임재하시는 하나님의 위엄과 영광", nt: "독사(δόξα) — 하나님의 찬란한 영광과 존귀" },
+        { k: ["거룩"], ot: "카도쉬(קָדוֹשׁ) — 세상과 구별되어 하나님께 속한 거룩함", nt: "하기오스(ἅγιος) — 성별되어 하나님을 닮은 거룩함" },
+        { k: ["성령", "하나님의 영", "주의 영"], ot: "루아흐(רוּחַ) — 생명을 불어넣으시는 하나님의 영·숨결", nt: "프뉴마(πνεῦμα) — 우리 안에 내주하시는 보혜사 성령" },
+        { k: ["구원", "구하"], ot: "예슈아(יְשׁוּעָה) — 환난과 죄에서 건져내시는 구원", nt: "소테리아(σωτηρία) — 죄와 사망에서 건져 영생을 주시는 구원" },
+        { k: ["소망", "바라"], ot: "티크바(תִּקְוָה) — 하나님께 굳게 닻을 내린 소망", nt: "엘피스(ἐλπίς) — 약속을 확신하며 기쁨으로 기다리는 소망" },
+        { k: ["기쁨", "기뻐"], ot: "심하(שִׂמְחָה) — 구원의 하나님으로 말미암은 깊은 기쁨", nt: "카라(χαρά) — 은혜 안에서 솟아나는 하늘의 기쁨" },
+        { k: ["진리", "참되"], ot: "에메트(אֱמֶת) — 변하지 않고 흔들리지 않는 참됨", nt: "알레데이아(ἀλήθεια) — 감춤 없이 드러난 하나님의 참 진리" },
+        { k: ["생명", "영생"], ot: "하임(חַיִּים) — 하나님과 함께하는 생동하는 삶", nt: "조에(ζωή) — 영원하고 충만한 하나님의 생명" },
+        { k: ["말씀"], ot: "다바르(דָּבָר) — 반드시 이루어지는 하나님의 살아있는 말씀", nt: "로고스(λόγος) · 레마(ῥῆμα) — 성육신하신 진리요 내게 주시는 말씀" },
+        { k: ["십자가"], ot: "속죄의 나무 — 죄 값을 대신 지고 매달림", nt: "스타우로스(σταυρός) — 죄인을 살리신 대속의 십자가" },
+        { k: ["기도", "부르짖", "간구"], ot: "테필라(תְּפִלָּה) — 하나님 앞에 마음을 쏟아 아뢰는 기도", nt: "프로슈케(προσευχή) — 주님을 향해 올려드리는 친밀한 기도" },
+        { k: ["경배", "예배"], ot: "샤하(שָׁחָה) — 하나님 앞에 엎드려 경외하며 절함", nt: "프로스퀴네오(προσκυνέω) — 왕이신 주님께 입 맞추듯 드리는 예배" },
+        { k: ["복", "축복"], ot: "바라크(בָּרַךְ) — 생명을 풍성케 하시는 하나님의 복", nt: "율로기아(εὐλογία) — 하나님이 내려주시는 은혜의 복" },
+        { k: ["언약", "약속"], ot: "베리트(בְּרִית) — 피로 맺으신 변치 않는 하나님의 언약", nt: "디아데케(διαθήκη) — 그리스도의 피로 세우신 새 언약" },
+        { k: ["여호와"], ot: "야훼(יְהוָה) — 스스로 계시며 백성과 함께하시는 언약의 하나님", nt: "퀴리오스(κύριος) — 만유의 주가 되시는 주님" },
+        { k: ["아멘", "진실로"], ot: "아멘(אָמֵן) — ‘진실로 그러합니다, 그대로 이루어지이다’", nt: "아멘(ἀμήν) — ‘참으로 그러합니다’의 확신과 동의" }
+    ];
+
+    function getVerseOriginalWordNotes(bookName, krText) {
+        if (!krText) return "";
+        const isNt = NT_BOOKS_SET_FOR_ORIG.has(bookName);
+        const notes = [];
+        for (const entry of BIBLICAL_ORIGINAL_GLOSSARY) {
+            if (entry.k.some(kw => krText.includes(kw))) {
+                notes.push(isNt ? entry.nt : entry.ot);
+                if (notes.length >= 2) break;
+            }
+        }
+        return notes.join("<br>");
+    }
+
     function applyKjvToVerseElement(el, verseKey) {
         if (!el || !verseKey) return;
         const p = parseVerseKey(verseKey);
@@ -11142,19 +11183,22 @@ const BIBLICAL_TIME_SLOTS = [
         if (!kjvText) return;
 
         const bodyEl = el.querySelector(".bible-verse-body");
-        const kjvBadge = "";
-        const kjvContent = `${kjvBadge}<span class="kjv-verse-en" style="font-family:'Segoe UI',Roboto,Helvetica,sans-serif; color:#0369a1; font-style:italic; font-weight:600; letter-spacing:-0.1px;">${kjvText}</span>`;
+        if (!el.dataset.koreanOriginal) {
+            el.dataset.koreanOriginal = bodyEl ? bodyEl.innerHTML : el.innerHTML;
+        }
+        const origKrHtml = el.dataset.koreanOriginal || "";
+        const origPlain = origKrHtml.replace(/<[^>]+>/g, " ");
+        const origNotesHtml = getVerseOriginalWordNotes(p.book, origPlain);
+
+        const origStudyBlock = origNotesHtml
+            ? `<div class="bible-orig-study-box" style="margin-top:6px; padding:6px 9px; background:#f0fdf4; border-left:3px solid #10b981; border-radius:6px; font-size:13px; color:#065f46; line-height:1.55; font-weight:700;"><span style="font-weight:900; color:#047857;">💎 원어 풀이:</span><br>${origNotesHtml}</div>`
+            : "";
+        const kjvBlock = `<div class="kjv-verse-en" style="margin-top:6px; padding-top:5px; border-top:1px dashed #bae6fd; font-family:'Segoe UI',Roboto,Helvetica,sans-serif; font-size:14.5px; color:#0369a1; font-style:italic; font-weight:600; line-height:1.55; letter-spacing:-0.1px;">📖 ${kjvText}</div>`;
 
         if (bodyEl) {
-            if (!el.dataset.koreanOriginal) {
-                el.dataset.koreanOriginal = bodyEl.innerHTML;
-            }
-            bodyEl.innerHTML = kjvContent;
+            bodyEl.innerHTML = `${origKrHtml}${origStudyBlock}${kjvBlock}`;
         } else {
-            if (!el.dataset.koreanOriginal) {
-                el.dataset.koreanOriginal = el.innerHTML;
-            }
-            el.innerHTML = `<span class="bible-verse-num" style="font-weight:700; margin-right:5px; color:#0284c7;">${p.verse}.</span>${kjvContent}`;
+            el.innerHTML = `<span class="bible-verse-num" style="font-weight:700; margin-right:5px; color:#0284c7;">${p.verse}.</span><span class="bible-verse-body">${origKrHtml}${origStudyBlock}${kjvBlock}</span>`;
         }
     }
 
@@ -11190,7 +11234,7 @@ const BIBLICAL_TIME_SLOTS = [
         } catch(e) { highlights = {}; }
 
         const currentVal = highlights[verseKey];
-        // 🌟 [사용자 요청] 분홍 -> 노랑 -> 파랑 -> 청록 -> 회색 -> KJV 영어 -> 없음 (단순 강조색 및 영어 전환!)
+        // 🌟 [사용자 요청] 회색 제거: 분홍 -> 밝은 노랑 -> 파랑 -> 청록 -> 원어+영어 -> 원래대로
         el.classList.remove("highlight-pink", "highlight-yellow", "highlight-blue", "highlight-deeppink", "highlight-grey", "highlight-kjv");
 
         if (!currentVal) {
@@ -11205,10 +11249,7 @@ const BIBLICAL_TIME_SLOTS = [
         } else if (currentVal === "blue") {
             highlights[verseKey] = "deeppink";
             el.classList.add("highlight-deeppink");
-        } else if (currentVal === "deeppink") {
-            highlights[verseKey] = "grey";
-            el.classList.add("highlight-grey");
-        } else if (currentVal === "grey") {
+        } else if (currentVal === "deeppink" || currentVal === "grey") {
             highlights[verseKey] = "kjv";
             el.classList.add("highlight-kjv");
             applyKjvToVerseElement(el, verseKey);
