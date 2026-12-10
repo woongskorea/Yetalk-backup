@@ -703,7 +703,7 @@ function renderChurchView() {
                         <div onclick="event.stopPropagation();" style="margin:14px auto 0 auto; display:flex; align-items:center; justify-content:center; gap:14px; background:rgba(255,255,255,0.95); border:2px solid #bae6fd; border-radius:16px; padding:12px 16px; width:fit-content; max-width:94%; box-shadow:0 8px 24px rgba(0,0,0,0.28); pointer-events:auto;">
                             <div style="display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left;">
                                 <span style="font-size:11px; font-weight:900; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:999px;">📱 교회앱 바로 입장</span>
-                                <strong style="font-size:14.5px; font-weight:950; color:#0f172a; line-height:1.3;">${cName}<br>주보 QR 코드</strong>
+                                <strong style="font-size:14.5px; font-weight:950; color:#0f172a; line-height:1.3;">${cName}<br>QR 코드</strong>
                                 <button type="button" onclick="event.stopPropagation(); printChurchJuboQrCard();" style="margin-top:2px; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:none; border-radius:10px; padding:7px 14px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 3px 10px rgba(37,99,235,0.3);">
                                     <span>🖨️</span> <span>QR 인쇄</span>
                                 </button>
