@@ -695,6 +695,22 @@ function renderChurchView() {
                         ` : ''}
                     </div>
                     ${sec.id === 1 ? liveBannerHtml : ''}
+                    ${sec.id === 2 ? (() => {
+                        const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "부산제일감리교회")).trim();
+                        const qrUrl = `https://yetalk.cc/churchmain.html?churchName=${encodeURIComponent(cName)}&from=qr`;
+                        const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrUrl)}`;
+                        return `
+                        <div onclick="event.stopPropagation();" style="margin:14px auto 0 auto; display:flex; align-items:center; justify-content:center; gap:14px; background:rgba(255,255,255,0.95); border:2px solid #bae6fd; border-radius:16px; padding:12px 16px; width:fit-content; max-width:94%; box-shadow:0 8px 24px rgba(0,0,0,0.28); pointer-events:auto;">
+                            <div style="display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left;">
+                                <span style="font-size:11px; font-weight:900; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:999px;">📱 교회앱 바로 입장</span>
+                                <strong style="font-size:14.5px; font-weight:950; color:#0f172a; line-height:1.3;">${cName}<br>주보 QR 코드</strong>
+                                <button type="button" onclick="event.stopPropagation(); printChurchJuboQrCard();" style="margin-top:2px; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:none; border-radius:10px; padding:7px 14px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 3px 10px rgba(37,99,235,0.3);">
+                                    <span>🖨️</span> <span>QR 인쇄</span>
+                                </button>
+                            </div>
+                            <img src="${qrImg}" alt="${cName} 교회앱 QR" style="width:104px; height:104px; border-radius:10px; border:1.5px solid #cbd5e1; background:#ffffff; padding:4px; object-fit:contain; flex-shrink:0;">
+                        </div>`;
+                    })() : ''}
                     ${sec.id === 4 ? `
                         <div id="prayRoomEnterBanner_4" style="display:flex; justify-content:center; margin-top:26px; pointer-events:auto;">
                             <button type="button" onclick="event.stopPropagation(); goToDetailPage(4, 'churchpray.html');" style="background:linear-gradient(135deg, rgba(2,132,199,0.92), rgba(37,99,235,0.95)); border:2.5px solid #bae6fd; border-radius:16px; padding:14px 28px; color:#ffffff; font-size:24px; font-weight:950; letter-spacing:-0.5px; box-shadow:0 8px 24px rgba(2,132,199,0.45); cursor:pointer; display:inline-flex; align-items:center; gap:10px; text-shadow:0 2px 6px rgba(0,0,0,0.35);">
@@ -1581,6 +1597,62 @@ async function syncChurchFromCloud() {
     }
 }
 window.syncChurchFromCloud = syncChurchFromCloud;
+
+function printChurchJuboQrCard() {
+    const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "부산제일감리교회")).trim();
+    const qrUrl = `https://yetalk.cc/churchmain.html?churchName=${encodeURIComponent(cName)}&from=qr`;
+    const qrImg = `https://api.qrserver.com/v1/create-qr-code/?size=420x420&data=${encodeURIComponent(qrUrl)}`;
+
+    let styleEl = document.getElementById("juboQrPrintStyle");
+    if (!styleEl) {
+        styleEl = document.createElement("style");
+        styleEl.id = "juboQrPrintStyle";
+        styleEl.textContent = `
+            #juboQrPrintSheet { display: none; }
+            @media print {
+                body > *:not(#juboQrPrintSheet) { display: none !important; }
+                #juboQrPrintSheet {
+                    display: flex !important;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    min-height: 92vh;
+                    padding: 24px;
+                    background: #ffffff !important;
+                    color: #0f172a !important;
+                    text-align: center;
+                    font-family: "Pretendard", sans-serif;
+                }
+            }
+        `;
+        document.head.appendChild(styleEl);
+    }
+
+    let sheet = document.getElementById("juboQrPrintSheet");
+    if (!sheet) {
+        sheet = document.createElement("div");
+        sheet.id = "juboQrPrintSheet";
+        document.body.appendChild(sheet);
+    }
+    sheet.innerHTML = `
+        <div style="border:3px solid #0284c7; border-radius:24px; padding:36px 40px; max-width:480px; width:100%; background:#ffffff;">
+            <div style="font-size:15px; font-weight:900; color:#0284c7; margin-bottom:8px;">✝ 예톡 우리교회앱 바로가기</div>
+            <h1 style="font-size:30px; font-weight:950; color:#0f172a; margin:0 0 22px 0;">${cName}</h1>
+            <img src="${qrImg}" alt="${cName} QR" style="width:280px; height:280px; border:2px solid #cbd5e1; border-radius:16px; padding:10px; background:#ffffff; margin-bottom:20px;">
+            <p style="font-size:16px; font-weight:800; color:#1e293b; line-height:1.6; margin:0;">스마트폰 카메라로 위 QR 코드를 비추시면<br><strong>${cName}</strong> 교회앱으로 바로 연결됩니다.</p>
+            <p style="font-size:12px; color:#64748b; margin-top:14px; word-break:break-all;">${qrUrl}</p>
+        </div>
+    `;
+    const img = sheet.querySelector("img");
+    const triggerPrint = () => { setTimeout(() => { window.print(); }, 150); };
+    if (img && !img.complete) {
+        img.onload = triggerPrint;
+        img.onerror = triggerPrint;
+    } else {
+        triggerPrint();
+    }
+}
+window.printChurchJuboQrCard = printChurchJuboQrCard;
 
 function applyCloudChurchData(data) {
     if (!data) return;
