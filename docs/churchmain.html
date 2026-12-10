@@ -425,9 +425,11 @@
             <button type="button" class="btn-header-cross" onclick="location.href='index.html'" title="예톡 홈으로 이동">✝</button>
             <strong class="header-church-title" id="churchName">예톡행복한교회</strong>
         </div>
-        <div class="church-header-controls">
+        <div class="church-header-controls" style="display:flex; align-items:center; gap:6px;">
             <!-- 🌟 상단 단색 화이트 기본 고정 (다양한 색상 순환 버튼 숨김) -->
             <button type="button" class="theme-cycle-button" id="themeCycleButton" style="display:none !important;" onclick="cycleChurchTheme()" title="기본 단색 화이트 모드"></button>
+            <!-- 🌟 [사용자 요청] 정회원 좌측 노란색 동그라미 초청 버튼 -->
+            <button type="button" id="btnChurchHeaderInvite" onclick="sendChurchHeaderKakaoInvite()" title="예톡 &amp; 우리교회 초청장 보내기" style="background:#facc15; color:#0f172a; border:1.5px solid #eab308; border-radius:50%; width:34px; height:34px; font-size:11px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0; box-shadow:0 2px 5px rgba(234,179,8,0.3); flex-shrink:0;">초청</button>
             <!-- 🌟 성도가입 전용 단일 버튼 (my 삭제) -->
             <button type="button" class="btn-header-join-only" id="btnChurchHeaderJoin" onclick="handleChurchMemberJoinClick()" title="교회 성도 간편 가입">
                 <span>⛪</span> 성도가입
@@ -469,7 +471,7 @@
             <span class="subbar-hint-dot">✨</span> <strong id="subbarHintTitle">은혜의 교회 플랫폼</strong>
         </div>
         <div class="dual-admin-btn-group">
-            <button type="button" class="btn-admin-room" onclick="location.href='churchadmin.html'" title="관리실 이동">◀ 관리실</button>
+            <button type="button" class="btn-admin-room" onclick="openChurchAdminRoom()" title="관리실 이동">◀ 관리실</button>
             <button type="button" class="btn-admin-edit" onclick="openCurrentSlideEdit()" title="현재 화면 내용 수정">화면수정 ▶</button>
         </div>
     </div>
@@ -2170,6 +2172,50 @@
     console.log("Church Firebase Firestore module loaded.");
     if (typeof window.syncChurchFromCloud === "function") {
         window.syncChurchFromCloud();
+    }
+</script>
+<div id="modalBrightAdminNotice" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(241,245,249,0.72); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); align-items:center; justify-content:center; padding:20px;" onclick="if(event.target===this)this.style.display='none'">
+    <div style="width:100%; max-width:360px; background:linear-gradient(180deg, #ffffff 0%, #f0f9ff 100%); border:2px solid #7dd3fc; border-radius:22px; padding:28px 22px; text-align:center; box-shadow:0 16px 40px rgba(2,132,199,0.18);">
+        <div style="width:56px; height:56px; margin:0 auto 14px auto; border-radius:50%; background:#e0f2fe; border:1.5px solid #bae6fd; display:flex; align-items:center; justify-content:center; font-size:28px;">🏛️</div>
+        <h3 id="brightAdminNoticeTitle" style="margin:0 0 10px 0; font-size:20px; font-weight:950; color:#0f172a; line-height:1.35;">담임목사님이 가입하셔야 열립니다.</h3>
+        <p id="brightAdminNoticeBody" style="margin:0 0 22px 0; font-size:14.5px; font-weight:700; color:#334155; line-height:1.6; word-break:keep-all;"></p>
+        <button type="button" onclick="document.getElementById('modalBrightAdminNotice').style.display='none'" style="width:100%; padding:13px 16px; border:none; border-radius:14px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; font-size:15.5px; font-weight:950; cursor:pointer; box-shadow:0 6px 16px rgba(37,99,235,0.25);">확인</button>
+    </div>
+</div>
+<script>
+    function showPrettyBrightAdminNotice(title, body) {
+        const modal = document.getElementById("modalBrightAdminNotice");
+        if (!modal) { alert(title + (body ? "\n\n" + body : "")); return; }
+        const t = document.getElementById("brightAdminNoticeTitle");
+        const b = document.getElementById("brightAdminNoticeBody");
+        if (t) t.innerText = title || "안내";
+        if (b) {
+            b.innerText = body || "";
+            b.style.display = body ? "block" : "none";
+        }
+        modal.style.display = "flex";
+    }
+
+    function sendChurchHeaderKakaoInvite() {
+        const curChurch = (document.getElementById("churchName")?.innerText || localStorage.getItem("yetalkChurchName") || "우리교회").trim();
+        const inviteText = `예수님과의 톡\n"예톡" · ${curChurch}\n\n1. 세상에서 가장 아름다운 성경앱\n2. 각 교회별 홈페이지 + 앱 무상 영구 제공\n3. 예톡 플레이스토어에서 다운받으세요\n\nhttps://yetalk.cc/?v=3`;
+        try {
+            if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+                window.AndroidBridge.copyToClipboard(inviteText);
+            }
+        } catch(e) {}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(inviteText).catch(() => {});
+        }
+        if (window.AndroidBridge && typeof window.AndroidBridge.shareToKakaoFriends === "function") {
+            window.AndroidBridge.shareToKakaoFriends(inviteText);
+        } else if (navigator.share) {
+            navigator.share({ title: `${curChurch} · 예톡 (Yetalk)`, text: inviteText }).catch(() => {});
+        } else if (typeof showToast === "function") {
+            showToast("📋 초청 문구가 복사되었습니다! 카카오톡에 붙여넣어 전달해 주세요.");
+        } else {
+            alert("📋 초청 문구가 복사되었습니다! 카카오톡에 붙여넣어 전달해 주세요.");
+        }
     }
 </script>
 <script src="churchmain.js"></script>

@@ -25,7 +25,7 @@ const SHARED_WORSHIP_KEY = "yetalk_church_worship_v31";
 const WORSHIP_SLIDE_KEYS = ["sunday", "wednesday", "friday", "dawn", "special", "praise"];
 
 const DEFAULT_SHARED_WORSHIP = {
-    sunday: { tabName: "주일예배", title: "주일 대예배 실황", verse: "“신령과 진정으로 드리는 예배”", body: "주일 오전 11시 본당 생중계 및 설교 말씀", timeBadge: "주일 11:00", meta: "요한복음 3장 16절 ~ 18절 · 담임목사", yt: "https://www.youtube.com/watch?v=92oktJl3-Fo", img: "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1600&q=90" },
+    sunday: { tabName: "주일예배", title: "주일 대예배 실황", verse: "“신령과 진정으로 드리는 예배”", body: "주일 오전 11시 본당 생중계 및 설교 말씀", timeBadge: "주일 11:00", meta: "요한복음 3장 16절 ~ 18절 · 담임목사", mediaType: "video", yt: "https://youtu.be/9TtnEcppkvk", img: "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1600&q=90" },
     wednesday: { tabName: "수요예배", title: "수요 성경강해", verse: "“주의 말씀은 내 발의 등이요”", body: "수요일 저녁 7시 30분 말씀 강해", timeBadge: "수요일 19:30", meta: "창세기 12장 1절 ~ 4절 · 담임목사", yt: "https://www.youtube.com/watch?v=92oktJl3-Fo", img: "https://images.unsplash.com/photo-1507842229452-772d1c9ab458?auto=format&fit=crop&w=1600&q=90" },
     friday: { tabName: "금요기도회", title: "금요 성령기도회", verse: "“너는 내게 부르짖으라”", body: "금요일 밤 9시 뜨거운 찬양과 기도회", timeBadge: "금요일 21:00", meta: "사도행전 1장 8절 · 담임목사", yt: "https://www.youtube.com/watch?v=92oktJl3-Fo", img: "https://images.unsplash.com/photo-1519834785169-98be25ec3f84?auto=format&fit=crop&w=1600&q=90" },
     dawn: { tabName: "새벽기도회", title: "오늘 새벽기도회", verse: "“새벽을 깨우리로다”", body: "매일 새벽 5시 30분 하루를 여는 은혜의 말씀", timeBadge: "새벽 05:30", meta: "시편 23편 1절 ~ 6절 · 교구목사", yt: "https://www.youtube.com/watch?v=92oktJl3-Fo", img: "https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?auto=format&fit=crop&w=1600&q=90" },
@@ -47,7 +47,7 @@ function createDefaultSlides(catName, isWorship = false) {
     }
     if (catName === "예배") {
         return [
-            { title: "예배", verse: "신령과 진정으로 드리는 거룩한 예배", body: "주일과 주중 모든 예배 실황과 은혜의 말씀을 나눕니다.", yt: "", img: "https://images.unsplash.com/photo-1438232992991-995b7058bbb3?auto=format&fit=crop&w=1600&q=90" },
+            { title: "예배", verse: "신령과 진정으로 드리는 거룩한 예배", body: "주일과 주중 모든 예배 실황과 은혜의 말씀을 나눕니다.", mediaType: "video", yt: "https://youtu.be/9TtnEcppkvk", img: "https://images.unsplash.com/photo-1438232992991-995b7058bbb3?auto=format&fit=crop&w=1600&q=90" },
             { title: "예배", verse: "주의 말씀은 내 발의 등이요 내 길의 빛", body: "성령의 임재와 말씀의 능력을 경험하는 은혜의 축제입니다.", yt: "", img: "https://images.unsplash.com/photo-1507692049790-de58290a4334?auto=format&fit=crop&w=1600&q=90" },
             { title: "예배", verse: "살아계신 하나님을 깊이 만나는 축제", body: "뜨거운 찬양과 기도로 살아계신 하나님을 깊이 만납니다.", yt: "", img: "https://images.unsplash.com/photo-1490730141103-6cac27aaab94?auto=format&fit=crop&w=1600&q=90" }
         ];
@@ -90,31 +90,104 @@ function isDoctorDirtySlide(s) {
     return bad.some(w => txt.includes(w.toLowerCase()));
 }
 
-function checkIsSubAdminOrAbove() {
-    // 🌟 [사용자 요청] 담임목사(관리자)와 부관리자만 수정 가능!
-    // 준회원, 성도, 집사, 안수집사, 권사, 장로, 사역자는 일반 열람만 가능 (수정 버튼 감춤)
+function getCurrentViewingChurchNameSafe() {
+    return (sessionStorage.getItem("yetalk_viewing_church") ||
+            localStorage.getItem("yetalkChurchName") ||
+            document.getElementById("churchName")?.innerText ||
+            "").trim();
+}
+
+function isSuperAdminForOurChurch() {
+    const curChurch = getCurrentViewingChurchNameSafe();
+    if (!curChurch.includes("부산제일감리교회")) return false;
     const isMaster = sessionStorage.getItem("yetalk_admin_auth") === "true" ||
                      localStorage.getItem("yetalk_admin_auth") === "true";
+    const name = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+    return isMaster || name === "최베드로" || name === "최웅식" || name === "최예톡";
+}
+
+function hasRegisteredPastorForChurch(churchName) {
+    const cName = (churchName || getCurrentViewingChurchNameSafe()).trim();
+    const role = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
+    const job = (localStorage.getItem("yetalkUserJobType") || "").trim();
+    if (role.includes("담임목사") || job.includes("담임목사")) return true;
+
+    try {
+        const map = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+        for (const k of Object.keys(map)) {
+            const entry = map[k];
+            if (!entry) continue;
+            const eName = (entry.name || k || "").trim();
+            if (eName === cName || eName.includes(cName) || cName.includes(eName)) {
+                if (entry.isVerified || entry.homepageOwner) return true;
+                if (Array.isArray(entry.members) && entry.members.some(m => (m.role || "").includes("담임목사"))) {
+                    return true;
+                }
+            }
+        }
+    } catch(e) {}
+
+    try {
+        const mems = JSON.parse(localStorage.getItem("yetalk_church_members_db_v3") || "[]");
+        if (Array.isArray(mems) && mems.some(m => (m.grade || "").includes("담임목사"))) {
+            return true;
+        }
+    } catch(e) {}
+
+    return false;
+}
+
+function openChurchAdminRoom() {
+    const curChurch = getCurrentViewingChurchNameSafe();
+    if (isSuperAdminForOurChurch()) {
+        location.href = "churchadmin.html";
+        return;
+    }
+    const role = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
+    const job = (localStorage.getItem("yetalkUserJobType") || "").trim();
+    if (role.includes("담임목사") || job.includes("담임목사")) {
+        location.href = "churchadmin.html";
+        return;
+    }
+    if (!hasRegisteredPastorForChurch(curChurch)) {
+        if (typeof showPrettyBrightAdminNotice === "function") {
+            showPrettyBrightAdminNotice("담임목사님이 가입하셔야 열립니다.", `[${curChurch || '우리교회'}] 담임목사님께서 예톡에 담임목사로 가입하시면 교회 관리실이 열립니다.`);
+        } else {
+            alert("담임목사님이 가입하셔야 열립니다.");
+        }
+        return;
+    }
+    if (!checkIsSubAdminOrAbove()) {
+        if (typeof showPrettyBrightAdminNotice === "function") {
+            showPrettyBrightAdminNotice("접근 권한 안내", "교회 관리실은 담임목사, 관리자, 부관리자(부목사)만 입장할 수 있습니다.");
+        } else {
+            alert("교회 관리실은 담임목사, 관리자, 부관리자(부목사)만 입장할 수 있습니다.");
+        }
+        return;
+    }
+    location.href = "churchadmin.html";
+}
+
+function checkIsSubAdminOrAbove() {
+    // 🌟 [사용자 요청] 담임목사, 관리자, 부관리자(기본 부목사)만 입장/수정 가능!
+    // 총관리자(최베드로/최웅식)는 우리교회(부산제일감리교회)에만 특별 자격 부여 (타 교회 불가)
+    if (isSuperAdminForOurChurch()) return true;
+
     const isChurchAuth = sessionStorage.getItem("yetalk_church_admin_auth") === "true" ||
                          localStorage.getItem("yetalk_church_admin_auth") === "true";
-    if (isMaster || isChurchAuth) return true;
+    if (isChurchAuth) return true;
 
     const grade = (localStorage.getItem("yetalkUserGrade") || "").trim();
-    const role = (localStorage.getItem("yetalkUserRole") || "").trim();
+    const role = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
     const job = (localStorage.getItem("yetalkUserJobType") || "").trim();
-    const name = (localStorage.getItem("yetalkUserName") || "").trim();
 
-    // 1. 담임목사(관리자) 및 부관리자(사무간사) 여부 확인
-    const allowedGrades = ["담임목사", "부관리자", "총관리자", "사무간사"];
-    if (allowedGrades.some(g => grade === g || role.includes(g) || job.includes(g) || name.includes(g))) {
+    // 담임목사, 관리자, 부관리자, 부목사(기본 부관리자)만 허용
+    const allowedGrades = ["담임목사", "관리자", "부관리자", "부목사"];
+    if (allowedGrades.some(g => grade === g || role.includes(g) || job.includes(g))) {
         return true;
     }
 
-    if (name === "최웅식" || name === "최예톡" || name === "김예톡") {
-        return true;
-    }
-
-    // 2. 그 외 준회원, 성도, 집사, 안수집사, 권사, 장로, 사역자는 수정 권한 없음
+    // 그 외 준회원, 성도, 집사, 안수집사, 권사, 장로, 전도사, 선교사 등은 관리 권한 없음
     return false;
 }
 
@@ -191,7 +264,13 @@ function initChurchData() {
                 });
             }
         } else if (m.id === 1) {
-            churchSlideData[1] = createDefaultSlides("예배", false);
+            const list1 = churchSlideData[1];
+            if (!list1 || !Array.isArray(list1) || list1.length < 3 || list1.some(isDoctorDirtySlide) || needVerseMigration) {
+                churchSlideData[1] = createDefaultSlides("예배", false);
+            } else if (list1[0] && !list1[0].mediaType && (!list1[0].yt || list1[0].yt.includes("92oktJl3-Fo"))) {
+                list1[0].mediaType = "video";
+                list1[0].yt = "https://youtu.be/9TtnEcppkvk";
+            }
         } else if (m.id === 3) {
             const list3 = churchSlideData[3];
             if (!list3 || !Array.isArray(list3) || list3.length < 3 || !list3[list3.length - 1].isAdmob250 || list3.some(isDoctorDirtySlide) || needVerseMigration) {
@@ -370,6 +449,7 @@ function goToLiveWorship(tabKey) {
 }
 
 function goToDetailPage(secId, targetLink) {
+    if (typeof stopOtherCardVideos === "function") stopOtherCardVideos(-1);
     sessionStorage.setItem("church_last_active_card_idx", secId.toString());
     const curChurch = sessionStorage.getItem("yetalk_viewing_church") || localStorage.getItem("yetalkChurchName") || "부산제일감리교회";
     const mode = localStorage.getItem("yetalk_current_church_mode") || "home";
@@ -589,7 +669,8 @@ function renderChurchView() {
         card.innerHTML = `
             <div class="snap-card-inner-box">
                 <img class="card-bg-img" id="slide_img_${sec.id}" src="${cur.img}" alt="${sec.cat}">
-                <div class="card-gradient-overlay"></div>
+                <div id="slide_video_wrap_${sec.id}" style="display:none; position:absolute; inset:0; width:100%; height:100%; background:#000000; z-index:1;"></div>
+                <div class="card-gradient-overlay" style="pointer-events:none;"></div>
 
                 <!-- 🌟 250 애드몹 (300 × 250) 슬롯 (소모임방/공지알림 마지막 슬라이드 전용) -->
                 <div class="card-embedded-admob-250" id="cardEmbeddedAdmob_${sec.id}" style="display:none; width:300px; height:250px; background:#0b1120; border:1.5px solid #1e3a5f; border-radius:16px; box-shadow:0 4px 18px rgba(0,0,0,0.6); flex-direction:column; align-items:center; justify-content:center; text-align:center; position:absolute; top:42%; left:50%; transform:translate(-50%, -50%); z-index:15;">
@@ -608,12 +689,19 @@ function renderChurchView() {
                         <h2 class="card-title-main" id="slide_title_${sec.id}">${sec.id === 7 ? '소모임방' : (cur.title || sec.cat)}</h2>
                         ${checkIsSubAdminOrAbove() ? `
                             <div class="card-top-admin-group">
-                                <button type="button" class="btn-card-admin-room" onclick="event.stopPropagation(); location.href='churchadmin.html';" title="교회 관리실 이동">🏛️ 관리</button>
+                                <button type="button" class="btn-card-admin-room" onclick="event.stopPropagation(); openChurchAdminRoom();" title="교회 관리실 이동">🏛️ 관리</button>
                                 <button type="button" class="btn-card-admin-edit" onclick="event.stopPropagation(); openCardSlideEdit(${sec.id});" title="현재 카드 슬라이드 수정">✏️ 화면수정</button>
                             </div>
                         ` : ''}
                     </div>
                     ${sec.id === 1 ? liveBannerHtml : ''}
+                    ${sec.id === 4 ? `
+                        <div id="prayRoomEnterBanner_4" style="display:flex; justify-content:center; margin-top:26px; pointer-events:auto;">
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(4, 'churchpray.html');" style="background:linear-gradient(135deg, rgba(2,132,199,0.92), rgba(37,99,235,0.95)); border:2.5px solid #bae6fd; border-radius:16px; padding:14px 28px; color:#ffffff; font-size:24px; font-weight:950; letter-spacing:-0.5px; box-shadow:0 8px 24px rgba(2,132,199,0.45); cursor:pointer; display:inline-flex; align-items:center; gap:10px; text-shadow:0 2px 6px rgba(0,0,0,0.35);">
+                                <span>🙏</span> <span>중보기도실 입장</span>
+                            </button>
+                        </div>
+                    ` : ''}
                 </div>
 
                 <div class="card-bottom-content">
@@ -686,7 +774,7 @@ function renderChurchView() {
     `;
     vp.appendChild(footerCard);
 
-    updateSlideContent(1, 0);
+    updateSlideContent(activeSecId, currentSlideIndices[activeSecId] || 0);
 }
 
 function changeCardSlide(secId, dir) {
@@ -702,28 +790,84 @@ function changeCardSlide(secId, dir) {
     }
 }
 
+function extractChurchCardYtId(url) {
+    if (!url) return "";
+    const u = String(url).trim();
+    if (u.includes("youtube.com/live/")) return u.split("youtube.com/live/")[1].split("?")[0].split("&")[0].trim();
+    if (u.includes("youtu.be/")) return u.split("youtu.be/")[1].split("?")[0].split("&")[0].trim();
+    if (u.includes("shorts/")) return u.split("shorts/")[1].split("?")[0].split("&")[0].trim();
+    if (u.includes("embed/")) return u.split("embed/")[1].split("?")[0].split("&")[0].trim();
+    if (u.includes("v=")) return u.split("v=")[1].split("&")[0].trim();
+    if (u.length === 11 && !u.includes("/") && !u.includes(".")) return u;
+    return "";
+}
+
+function stopOtherCardVideos(keepSecId) {
+    MENU_DEFINITIONS.forEach(m => {
+        if (m.id === keepSecId) return;
+        const wrap = document.getElementById(`slide_video_wrap_${m.id}`);
+        if (wrap && wrap.innerHTML) {
+            const iframe = wrap.querySelector("iframe");
+            if (iframe && iframe.contentWindow) {
+                try {
+                    iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: "pauseVideo", args: [] }), "*");
+                    iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func: "stopVideo", args: [] }), "*");
+                } catch (e) {}
+            }
+            wrap.innerHTML = "";
+            wrap.style.display = "none";
+        }
+        const imgEl = document.getElementById(`slide_img_${m.id}`);
+        const curSlide = churchSlideData[m.id] && churchSlideData[m.id][currentSlideIndices[m.id] || 0];
+        if (imgEl && !(curSlide && curSlide.isAdmob250)) {
+            imgEl.style.display = "block";
+        }
+    });
+}
+window.stopOtherCardVideos = stopOtherCardVideos;
+
 function updateSlideContent(secId, idx) {
     const slides = churchSlideData[secId];
     if (!slides || !slides[idx]) return;
     const cur = slides[idx];
     const imgEl = document.getElementById(`slide_img_${secId}`);
+    const videoWrap = document.getElementById(`slide_video_wrap_${secId}`);
     const admobEl = document.getElementById(`cardEmbeddedAdmob_${secId}`);
     const titleEl = document.getElementById(`slide_title_${secId}`);
     const verseEl = document.getElementById(`slide_verse_${secId}`);
     const bodyEl = document.getElementById(`slide_body_${secId}`);
     const dotsEl = document.getElementById(`dots_${secId}`);
 
+    const prayBannerEl = document.getElementById(`prayRoomEnterBanner_${secId}`);
     if (cur.isAdmob250) {
         if (imgEl) imgEl.style.display = "none";
+        if (videoWrap) { videoWrap.innerHTML = ""; videoWrap.style.display = "none"; }
         if (admobEl) admobEl.style.display = "flex";
+        if (prayBannerEl) prayBannerEl.style.display = "none";
     } else {
-        if (imgEl) {
-            imgEl.style.display = "block";
-            if (cur.img) {
-                imgEl.style.opacity = "0.5";
-                imgEl.src = cur.img;
-                imgEl.onload = () => { imgEl.style.opacity = "1"; };
-                setTimeout(() => { imgEl.style.opacity = "1"; }, 300);
+        const ytId = extractChurchCardYtId(cur.yt);
+        const useVideo = (cur.mediaType === "video" && !!ytId) || (secId === 1 && idx === 0 && cur.mediaType !== "image" && !!ytId);
+        if (prayBannerEl) {
+            prayBannerEl.style.display = (idx === 0 && !useVideo) ? "flex" : "none";
+        }
+        if (useVideo && videoWrap && secId === activeSecId && !document.hidden) {
+            if (imgEl) imgEl.style.display = "none";
+            videoWrap.style.display = "block";
+            const targetSrc = `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=0&loop=1&playlist=${ytId}&controls=1&rel=0&playsinline=1&enablejsapi=1`;
+            const curIframe = videoWrap.querySelector("iframe");
+            if (!curIframe || curIframe.src !== targetSrc) {
+                videoWrap.innerHTML = `<iframe id="slide_yt_iframe_${secId}" src="${targetSrc}" style="width:100%; height:100%; border:0; display:block;" allow="autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe><button type="button" onclick="event.stopPropagation(); var f=document.getElementById('slide_yt_iframe_${secId}'); if(f&&f.contentWindow){f.contentWindow.postMessage(JSON.stringify({event:'command',func:'unMute',args:[]}),'*');f.contentWindow.postMessage(JSON.stringify({event:'command',func:'setVolume',args:[100]}),'*');f.contentWindow.postMessage(JSON.stringify({event:'command',func:'playVideo',args:[]}),'*');} this.style.display='none';" style="position:absolute; top:56px; left:16px; z-index:25; background:rgba(15,23,42,0.78); color:#ffffff; border:1.5px solid #38bdf8; border-radius:20px; padding:5px 12px; font-size:12px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 8px rgba(0,0,0,0.4);">🔊 소리 켜기</button>`;
+            }
+        } else {
+            if (videoWrap) { videoWrap.innerHTML = ""; videoWrap.style.display = "none"; }
+            if (imgEl) {
+                imgEl.style.display = "block";
+                if (cur.img) {
+                    imgEl.style.opacity = "0.5";
+                    imgEl.src = cur.img;
+                    imgEl.onload = () => { imgEl.style.opacity = "1"; };
+                    setTimeout(() => { imgEl.style.opacity = "1"; }, 300);
+                }
             }
         }
         if (admobEl) admobEl.style.display = "none";
@@ -803,6 +947,8 @@ function setupSectionObserver() {
                 }
                 activeSecId = closestIdx;
                 try { sessionStorage.setItem("church_last_active_card_idx", closestIdx.toString()); } catch(e){}
+                stopOtherCardVideos(closestIdx);
+                updateSlideContent(closestIdx, currentSlideIndices[closestIdx] || 0);
                 updateChipsBar(closestIdx);
                 checkAdmobFooterExclusion();
             }
@@ -881,6 +1027,8 @@ function scrollToCard(index) {
 
     activeSecId = index;
     try { sessionStorage.setItem("church_last_active_card_idx", index.toString()); } catch(e){}
+    stopOtherCardVideos(index);
+    updateSlideContent(index, currentSlideIndices[index] || 0);
     updateChipsBar(index);
     const target = document.getElementById(`section_card_${index}`);
     const vp = document.getElementById("churchViewport");
@@ -1095,7 +1243,30 @@ function submitChurchOffering() {
     }, 600);
 }
 
+let _editModalMediaType = "image";
+
+function setEditModalMediaType(mode) {
+    _editModalMediaType = (mode === "video") ? "video" : "image";
+    const btnImg = document.getElementById("btnEditMediaImage");
+    const btnVid = document.getElementById("btnEditMediaVideo");
+    const imgSec = document.getElementById("editImageSection");
+    const vidSec = document.getElementById("editVideoSection");
+    if (btnImg && btnVid) {
+        if (_editModalMediaType === "video") {
+            btnVid.style.cssText = "padding:11px 8px; border-radius:9px; border:2px solid #ef4444; background:#dc2626; color:#ffffff; font-size:13.5px; font-weight:950; cursor:pointer;";
+            btnImg.style.cssText = "padding:11px 8px; border-radius:9px; border:1.5px solid #475569; background:#1e293b; color:#cbd5e1; font-size:13.5px; font-weight:900; cursor:pointer;";
+        } else {
+            btnImg.style.cssText = "padding:11px 8px; border-radius:9px; border:2px solid #38bdf8; background:#0284c7; color:#ffffff; font-size:13.5px; font-weight:950; cursor:pointer;";
+            btnVid.style.cssText = "padding:11px 8px; border-radius:9px; border:1.5px solid #475569; background:#1e293b; color:#cbd5e1; font-size:13.5px; font-weight:900; cursor:pointer;";
+        }
+    }
+    if (imgSec) imgSec.style.display = (_editModalMediaType === "image") ? "flex" : "none";
+    if (vidSec) vidSec.style.display = (_editModalMediaType === "video") ? "flex" : "none";
+}
+window.setEditModalMediaType = setEditModalMediaType;
+
 function openCurrentSlideEdit() {
+    if (!checkIsSubAdminOrAbove()) return;
     if (typeof notifyParentMenuChange === "function") {
         notifyParentMenuChange(activeSecId, "focus_edit");
     }
@@ -1103,24 +1274,29 @@ function openCurrentSlideEdit() {
     const cur = churchSlideData[activeSecId][slideIdx];
     const menu = MENU_DEFINITIONS[activeSecId] || MENU_DEFINITIONS[0];
 
-    document.getElementById("modalCardTitleLabel").innerText = `✏️ [${menu.cat}] #${slideIdx + 1} 수정`;
+    document.getElementById("modalCardTitleLabel").innerText = `✏️ [${menu.cat}] #${slideIdx + 1} 화면 수정`;
     document.getElementById("inpCardTitle").value = cur.title || "";
     document.getElementById("inpCardVerse").value = cur.verse || "";
     document.getElementById("inpCardBody").value = cur.body || "";
     tempEditImgBase64 = cur.img || "";
     document.getElementById("prevFirstCardImg").src = tempEditImgBase64;
 
-    const ytRow = document.getElementById("worshipYtEditRow");
-    if (ytRow) {
-        if (activeSecId === 1) {
-            ytRow.style.display = "flex";
-            const inpYt = document.getElementById("inpCardYt");
-            if (inpYt) inpYt.value = cur.yt || "";
-            const chkBroadcast = document.getElementById("chkBroadcastToYetalkTv");
-            if (chkBroadcast) chkBroadcast.checked = (localStorage.getItem("yetalk_church_live_broadcast") === "true");
-        } else {
-            ytRow.style.display = "none";
-        }
+    const savedYt = (cur.yt || "").trim();
+    const isDefaultVideo = (cur.mediaType === "video") || (activeSecId === 1 && slideIdx === 0 && cur.mediaType !== "image");
+    setEditModalMediaType(isDefaultVideo ? "video" : "image");
+
+    const inpYt = document.getElementById("inpCardYt");
+    if (inpYt) {
+        inpYt.value = "";
+        inpYt.dataset.prevUrl = savedYt || (activeSecId === 1 && slideIdx === 0 ? "https://youtu.be/9TtnEcppkvk" : "");
+        inpYt.placeholder = inpYt.dataset.prevUrl || "https://youtu.be/9TtnEcppkvk 주소를 붙여넣으세요";
+    }
+
+    const broadcastRow = document.getElementById("worshipBroadcastRow");
+    if (broadcastRow) {
+        broadcastRow.style.display = (activeSecId === 1) ? "flex" : "none";
+        const chkBroadcast = document.getElementById("chkBroadcastToYetalkTv");
+        if (chkBroadcast) chkBroadcast.checked = (localStorage.getItem("yetalk_church_live_broadcast") === "true");
     }
 
     openModal("churchMainEditModal");
@@ -1169,18 +1345,24 @@ function handleFirstCardFile(event) {
 }
 
 function saveCurrentCardData() {
+    if (!checkIsSubAdminOrAbove()) return;
     const slideIdx = currentSlideIndices[activeSecId] || 0;
     const target = churchSlideData[activeSecId][slideIdx];
 
     target.title = document.getElementById("inpCardTitle").value.trim();
     target.verse = document.getElementById("inpCardVerse").value.trim();
     target.body = document.getElementById("inpCardBody").value.trim();
+    target.mediaType = _editModalMediaType;
     if (tempEditImgBase64) target.img = tempEditImgBase64;
 
-    if (activeSecId === 1) {
-        const inpYt = document.getElementById("inpCardYt");
-        if (inpYt) target.yt = inpYt.value.trim();
+    const inpYt = document.getElementById("inpCardYt");
+    if (inpYt) {
+        const enteredYt = inpYt.value.trim();
+        const prevYt = (inpYt.dataset.prevUrl || "").trim();
+        target.yt = enteredYt || prevYt || (activeSecId === 1 && slideIdx === 0 ? "https://youtu.be/9TtnEcppkvk" : "");
+    }
 
+    if (activeSecId === 1) {
         const chkBroadcast = document.getElementById("chkBroadcastToYetalkTv");
         if (chkBroadcast) {
             localStorage.setItem("yetalk_church_live_broadcast", chkBroadcast.checked ? "true" : "false");
@@ -1195,6 +1377,7 @@ function saveCurrentCardData() {
         shared[sharedKey].title = target.title;
         shared[sharedKey].verse = target.verse;
         shared[sharedKey].body = target.body;
+        shared[sharedKey].mediaType = target.mediaType;
         if (target.yt !== undefined) shared[sharedKey].yt = target.yt;
         if (tempEditImgBase64) shared[sharedKey].img = tempEditImgBase64;
         localStorage.setItem(SHARED_WORSHIP_KEY, JSON.stringify(shared));
@@ -1206,10 +1389,88 @@ function saveCurrentCardData() {
         localStorage.setItem("yetalk_church_main_other_slides_v31", JSON.stringify(churchSlideData));
     }
 
+    saveChurchConfigToCloud();
     updateSlideContent(activeSecId, slideIdx);
     closeModal("churchMainEditModal");
     showToast("🎉 수정 내용이 반영되었습니다!");
 }
+
+let _tempVideoModalMediaType = "video";
+
+function setCardVideoModalMediaType(mode) {
+    _tempVideoModalMediaType = (mode === "image") ? "image" : "video";
+    const btnV = document.getElementById("btnModeSelectVideo");
+    const btnI = document.getElementById("btnModeSelectImage");
+    if (btnV && btnI) {
+        if (_tempVideoModalMediaType === "video") {
+            btnV.style.cssText = "padding:10px 8px; border-radius:10px; border:2px solid #ef4444; background:#dc2626; color:#ffffff; font-size:13px; font-weight:950; cursor:pointer;";
+            btnI.style.cssText = "padding:10px 8px; border-radius:10px; border:1.5px solid #475569; background:#1e293b; color:#cbd5e1; font-size:13px; font-weight:900; cursor:pointer;";
+        } else {
+            btnV.style.cssText = "padding:10px 8px; border-radius:10px; border:1.5px solid #475569; background:#1e293b; color:#cbd5e1; font-size:13px; font-weight:900; cursor:pointer;";
+            btnI.style.cssText = "padding:10px 8px; border-radius:10px; border:2px solid #38bdf8; background:#0284c7; color:#ffffff; font-size:13px; font-weight:950; cursor:pointer;";
+        }
+    }
+}
+window.setCardVideoModalMediaType = setCardVideoModalMediaType;
+
+function openCardVideoInputModal(secId) {
+    if (!checkIsSubAdminOrAbove()) return;
+    activeSecId = secId;
+    const slideIdx = currentSlideIndices[secId] || 0;
+    const cur = churchSlideData[secId] ? churchSlideData[secId][slideIdx] : null;
+    const menu = MENU_DEFINITIONS[secId] || MENU_DEFINITIONS[0];
+
+    const lbl = document.getElementById("modalVideoTitleLabel");
+    if (lbl) lbl.innerText = `🎬 [${menu.cat}] #${slideIdx + 1} 영상 / 이미지 설정`;
+
+    const savedYt = (cur && cur.yt) ? String(cur.yt).trim() : "";
+    const curMode = (cur && cur.mediaType) ? cur.mediaType : (savedYt ? "video" : "image");
+    setCardVideoModalMediaType(curMode);
+
+    const inp = document.getElementById("inpCardVideoUrlOnly");
+    if (inp) {
+        inp.value = "";
+        inp.dataset.prevUrl = savedYt;
+        inp.placeholder = savedYt || "https://www.youtube.com/watch?v=... 주소를 붙여넣으세요";
+    }
+    const modal = document.getElementById("churchCardVideoModal");
+    if (modal) {
+        modal.style.display = "flex";
+        modal.classList.add("show");
+    }
+}
+window.openCardVideoInputModal = openCardVideoInputModal;
+
+function saveCardVideoInputModal() {
+    const slideIdx = currentSlideIndices[activeSecId] || 0;
+    const target = churchSlideData[activeSecId] && churchSlideData[activeSecId][slideIdx];
+    if (!target) return;
+
+    const inp = document.getElementById("inpCardVideoUrlOnly");
+    const newUrl = ((inp ? inp.value : "").trim()) || (inp ? (inp.dataset.prevUrl || "").trim() : "");
+
+    target.mediaType = _tempVideoModalMediaType;
+    target.yt = newUrl;
+
+    if (activeSecId === 1) {
+        const sharedKey = WORSHIP_SLIDE_KEYS[slideIdx];
+        let shared = getSharedWorshipData();
+        if (shared[sharedKey]) {
+            shared[sharedKey].mediaType = target.mediaType;
+            shared[sharedKey].yt = target.yt;
+            localStorage.setItem(SHARED_WORSHIP_KEY, JSON.stringify(shared));
+        }
+    } else {
+        localStorage.setItem("yetalk_church_main_slides_v41", JSON.stringify(churchSlideData));
+        localStorage.setItem("yetalk_church_main_slides_v40", JSON.stringify(churchSlideData));
+    }
+
+    saveChurchConfigToCloud();
+    updateSlideContent(activeSecId, slideIdx);
+    closeModal("churchCardVideoModal");
+    showToast(_tempVideoModalMediaType === "video" ? "🎬 유튜브 영상으로 저장되었습니다." : "🖼️ 대표 이미지 모드로 저장되었습니다.");
+}
+window.saveCardVideoInputModal = saveCardVideoInputModal;
 
 let fastLaunchTimer = null;
 function runFastCoupangModal() {
@@ -1228,8 +1489,14 @@ function openCoupangDirectSafe() {
     }
 }
 
-function openModal(id) { document.getElementById(id).classList.add("show"); }
-function closeModal(id) { document.getElementById(id).classList.remove("show"); }
+function openModal(id) {
+    const el = document.getElementById(id);
+    if (el) { el.style.display = "flex"; el.classList.add("show"); }
+}
+function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) { el.classList.remove("show"); el.style.display = "none"; }
+}
 
 function showToast(msg) {
     const t = document.getElementById("yetalkToast");
@@ -1249,6 +1516,36 @@ function getCleanChurchName() {
     return name;
 }
 
+function getChurchConfigDocId() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const qId = (urlParams.get("churchId") || "").trim();
+    if (qId && qId !== "yetalk-church") return qId.replace(/[\/\\]/g, "_");
+    const name = getCleanChurchName().trim();
+    if (!name || name === "예톡행복한교회") return "main";
+    return "church_" + name.replace(/[\/\\]/g, "_");
+}
+window.getChurchConfigDocId = getChurchConfigDocId;
+
+function saveChurchConfigToCloud(extraFields) {
+    if (!window.yetalkDb || !window.yetalkFs) return;
+    try {
+        const { doc, setDoc, serverTimestamp } = window.yetalkFs;
+        const docId = getChurchConfigDocId();
+        const payload = Object.assign({
+            churchName: getCleanChurchName(),
+            slideData: churchSlideData,
+            worshipData: getSharedWorshipData(),
+            updatedAt: serverTimestamp(),
+            timestamp: Date.now()
+        }, extraFields || {});
+        setDoc(doc(window.yetalkDb, "yetalk_church_config", docId), payload, { merge: true })
+            .catch(err => console.warn("Firestore save warning:", err));
+    } catch (e) {
+        console.warn("Firestore save error:", e);
+    }
+}
+window.saveChurchConfigToCloud = saveChurchConfigToCloud;
+
 // 🌟 [Firebase Firestore 클라우드 양방향 실시간 동기화: 컴퓨터 ↔ 핸드폰 100% 연계]
 async function syncChurchFromCloud() {
     if (!window.yetalkDb || !window.yetalkFs) {
@@ -1257,15 +1554,23 @@ async function syncChurchFromCloud() {
     }
     try {
         const { doc, getDoc, onSnapshot } = window.yetalkFs;
-        const churchDocRef = doc(window.yetalkDb, "yetalk_church_config", "main");
+        const docId = getChurchConfigDocId();
+        const churchDocRef = doc(window.yetalkDb, "yetalk_church_config", docId);
 
         // 1) 초기 클라우드 데이터 즉시 읽기
         const docSnap = await getDoc(churchDocRef);
         if (docSnap.exists()) {
             applyCloudChurchData(docSnap.data());
+        } else if (docId !== "main") {
+            const mainSnap = await getDoc(doc(window.yetalkDb, "yetalk_church_config", "main"));
+            if (mainSnap.exists()) {
+                const mainData = Object.assign({}, mainSnap.data());
+                delete mainData.churchName;
+                applyCloudChurchData(mainData);
+            }
         }
 
-        // 2) 실시간 리스너 구독 (컴퓨터에서 수정 시 핸드폰 화면에 1초 만에 자동 반영!)
+        // 2) 실시간 리스너 구독 (컴퓨터/관리자에서 수정 시 모든 성도 핸드폰 화면에 즉시 자동 반영!)
         onSnapshot(churchDocRef, (snap) => {
             if (snap.exists()) {
                 applyCloudChurchData(snap.data());
@@ -1280,7 +1585,7 @@ window.syncChurchFromCloud = syncChurchFromCloud;
 function applyCloudChurchData(data) {
     if (!data) return;
     let changed = false;
-    if (data.churchName) {
+    if (data.churchName && getChurchConfigDocId() === "main") {
         localStorage.setItem("yetalkChurchName", data.churchName);
         localStorage.setItem("yetalkUserStoreName", data.churchName);
         const nameEl = document.getElementById("churchName");
@@ -1298,6 +1603,13 @@ function applyCloudChurchData(data) {
     if (data.churchDirections) localStorage.setItem("yetalkChurchDirections", data.churchDirections);
     if (data.churchWelcome) localStorage.setItem("yetalkChurchWelcome", data.churchWelcome);
     if (data.churchBankDetail) localStorage.setItem("yetalkChurchBankDetail", data.churchBankDetail);
+
+    if (data.churchBiz) {
+        try {
+            localStorage.setItem("yetalk_church_biz_ads_v1", JSON.stringify(data.churchBiz));
+            if (typeof window.renderChurchBizSlots === "function") window.renderChurchBizSlots();
+        } catch(e){}
+    }
 
     if (data.worshipData) {
         localStorage.setItem(SHARED_WORSHIP_KEY, JSON.stringify(data.worshipData));
@@ -1331,10 +1643,23 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 });
 
+// 🌟 다른 화면/페이지/예톡홈 이동 시 교회 카드 유튜브 소리 즉시 차단
+window.addEventListener("pagehide", () => stopOtherCardVideos(-1));
+window.addEventListener("beforeunload", () => stopOtherCardVideos(-1));
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+        stopOtherCardVideos(-1);
+    } else {
+        updateSlideContent(activeSecId, currentSlideIndices[activeSecId] || 0);
+    }
+});
+
 // 🌟 [PC 100% 호환 연동] 부모 창(yetalktv.html)으로부터 메뉴 이동 및 데이터 새로고침 수신
 window.addEventListener("message", (event) => {
     if (!event.data) return;
-    if (event.data.type === "YETALK_NAVIGATE_CARD") {
+    if (event.data.type === "YETALK_PAUSE_MEDIA" || event.data.type === "YETALK_STOP_AUDIO") {
+        stopOtherCardVideos(-1);
+    } else if (event.data.type === "YETALK_NAVIGATE_CARD") {
         const idx = typeof event.data.index === "number" ? event.data.index : 0;
         if (typeof scrollToCard === "function") {
             scrollToCard(idx);

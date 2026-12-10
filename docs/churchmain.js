@@ -90,31 +90,104 @@ function isDoctorDirtySlide(s) {
     return bad.some(w => txt.includes(w.toLowerCase()));
 }
 
-function checkIsSubAdminOrAbove() {
-    // 🌟 [사용자 요청] 담임목사(관리자)와 부관리자만 수정 가능!
-    // 준회원, 성도, 집사, 안수집사, 권사, 장로, 사역자는 일반 열람만 가능 (수정 버튼 감춤)
+function getCurrentViewingChurchNameSafe() {
+    return (sessionStorage.getItem("yetalk_viewing_church") ||
+            localStorage.getItem("yetalkChurchName") ||
+            document.getElementById("churchName")?.innerText ||
+            "").trim();
+}
+
+function isSuperAdminForOurChurch() {
+    const curChurch = getCurrentViewingChurchNameSafe();
+    if (!curChurch.includes("부산제일감리교회")) return false;
     const isMaster = sessionStorage.getItem("yetalk_admin_auth") === "true" ||
                      localStorage.getItem("yetalk_admin_auth") === "true";
+    const name = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+    return isMaster || name === "최베드로" || name === "최웅식" || name === "최예톡";
+}
+
+function hasRegisteredPastorForChurch(churchName) {
+    const cName = (churchName || getCurrentViewingChurchNameSafe()).trim();
+    const role = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
+    const job = (localStorage.getItem("yetalkUserJobType") || "").trim();
+    if (role.includes("담임목사") || job.includes("담임목사")) return true;
+
+    try {
+        const map = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+        for (const k of Object.keys(map)) {
+            const entry = map[k];
+            if (!entry) continue;
+            const eName = (entry.name || k || "").trim();
+            if (eName === cName || eName.includes(cName) || cName.includes(eName)) {
+                if (entry.isVerified || entry.homepageOwner) return true;
+                if (Array.isArray(entry.members) && entry.members.some(m => (m.role || "").includes("담임목사"))) {
+                    return true;
+                }
+            }
+        }
+    } catch(e) {}
+
+    try {
+        const mems = JSON.parse(localStorage.getItem("yetalk_church_members_db_v3") || "[]");
+        if (Array.isArray(mems) && mems.some(m => (m.grade || "").includes("담임목사"))) {
+            return true;
+        }
+    } catch(e) {}
+
+    return false;
+}
+
+function openChurchAdminRoom() {
+    const curChurch = getCurrentViewingChurchNameSafe();
+    if (isSuperAdminForOurChurch()) {
+        location.href = "churchadmin.html";
+        return;
+    }
+    const role = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
+    const job = (localStorage.getItem("yetalkUserJobType") || "").trim();
+    if (role.includes("담임목사") || job.includes("담임목사")) {
+        location.href = "churchadmin.html";
+        return;
+    }
+    if (!hasRegisteredPastorForChurch(curChurch)) {
+        if (typeof showPrettyBrightAdminNotice === "function") {
+            showPrettyBrightAdminNotice("담임목사님이 가입하셔야 열립니다.", `[${curChurch || '우리교회'}] 담임목사님께서 예톡에 담임목사로 가입하시면 교회 관리실이 열립니다.`);
+        } else {
+            alert("담임목사님이 가입하셔야 열립니다.");
+        }
+        return;
+    }
+    if (!checkIsSubAdminOrAbove()) {
+        if (typeof showPrettyBrightAdminNotice === "function") {
+            showPrettyBrightAdminNotice("접근 권한 안내", "교회 관리실은 담임목사, 관리자, 부관리자(부목사)만 입장할 수 있습니다.");
+        } else {
+            alert("교회 관리실은 담임목사, 관리자, 부관리자(부목사)만 입장할 수 있습니다.");
+        }
+        return;
+    }
+    location.href = "churchadmin.html";
+}
+
+function checkIsSubAdminOrAbove() {
+    // 🌟 [사용자 요청] 담임목사, 관리자, 부관리자(기본 부목사)만 입장/수정 가능!
+    // 총관리자(최베드로/최웅식)는 우리교회(부산제일감리교회)에만 특별 자격 부여 (타 교회 불가)
+    if (isSuperAdminForOurChurch()) return true;
+
     const isChurchAuth = sessionStorage.getItem("yetalk_church_admin_auth") === "true" ||
                          localStorage.getItem("yetalk_church_admin_auth") === "true";
-    if (isMaster || isChurchAuth) return true;
+    if (isChurchAuth) return true;
 
     const grade = (localStorage.getItem("yetalkUserGrade") || "").trim();
-    const role = (localStorage.getItem("yetalkUserRole") || "").trim();
+    const role = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
     const job = (localStorage.getItem("yetalkUserJobType") || "").trim();
-    const name = (localStorage.getItem("yetalkUserName") || "").trim();
 
-    // 1. 담임목사(관리자) 및 부관리자(사무간사) 여부 확인
-    const allowedGrades = ["담임목사", "부관리자", "총관리자", "사무간사"];
-    if (allowedGrades.some(g => grade === g || role.includes(g) || job.includes(g) || name.includes(g))) {
+    // 담임목사, 관리자, 부관리자, 부목사(기본 부관리자)만 허용
+    const allowedGrades = ["담임목사", "관리자", "부관리자", "부목사"];
+    if (allowedGrades.some(g => grade === g || role.includes(g) || job.includes(g))) {
         return true;
     }
 
-    if (name === "최웅식" || name === "최예톡" || name === "김예톡") {
-        return true;
-    }
-
-    // 2. 그 외 준회원, 성도, 집사, 안수집사, 권사, 장로, 사역자는 수정 권한 없음
+    // 그 외 준회원, 성도, 집사, 안수집사, 권사, 장로, 전도사, 선교사 등은 관리 권한 없음
     return false;
 }
 
@@ -616,7 +689,7 @@ function renderChurchView() {
                         <h2 class="card-title-main" id="slide_title_${sec.id}">${sec.id === 7 ? '소모임방' : (cur.title || sec.cat)}</h2>
                         ${checkIsSubAdminOrAbove() ? `
                             <div class="card-top-admin-group">
-                                <button type="button" class="btn-card-admin-room" onclick="event.stopPropagation(); location.href='churchadmin.html';" title="교회 관리실 이동">🏛️ 관리</button>
+                                <button type="button" class="btn-card-admin-room" onclick="event.stopPropagation(); openChurchAdminRoom();" title="교회 관리실 이동">🏛️ 관리</button>
                                 <button type="button" class="btn-card-admin-edit" onclick="event.stopPropagation(); openCardSlideEdit(${sec.id});" title="현재 카드 슬라이드 수정">✏️ 화면수정</button>
                             </div>
                         ` : ''}

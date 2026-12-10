@@ -7694,13 +7694,19 @@
                     </div>
 
                     <div>
-                        <label class="modal-label" style="font-size:13.5px; font-weight:900; color:#0f172a; margin-bottom:4px; display:block;">2. 본인 교회 이름 <span style="color:#dc2626;">*</span></label>
-                        <input type="text" class="modal-input" id="inpRegChurchName" placeholder="예: 은혜교회 (또는 본인 교회명)" oninput="handleRegInputChanged()" style="height:44px; font-size:14.5px; font-weight:800; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 12px; width:100%; box-sizing:border-box;">
+                        <label class="modal-label" style="font-size:14.5px; font-weight:950; color:#0f172a; margin-bottom:5px; display:flex; align-items:center; gap:6px;">
+                            <span>2. 본인 교회 이름 <span style="color:#dc2626;">*</span></span>
+                            <span style="font-size:11px; font-weight:900; color:#0369a1; background:#e0f2fe; border:1px solid #7dd3fc; padding:1px 7px; border-radius:999px;">교회앱에서는 필수</span>
+                        </label>
+                        <input type="text" class="modal-input" id="inpRegChurchName" placeholder="예: 은혜교회 (또는 본인 교회명)" oninput="handleRegInputChanged()" style="height:46px; font-size:15px; font-weight:900; color:#0f172a; background:#f8fafc; border:2px solid #0284c7; border-radius:10px; padding:0 12px; width:100%; box-sizing:border-box;">
                     </div>
 
                     <div>
-                        <label class="modal-label" style="font-size:13.5px; font-weight:900; color:#0f172a; margin-bottom:4px; display:block;">3. 담임목사님 성함 <span style="color:#dc2626;">*</span></label>
-                        <input type="text" class="modal-input" id="inpRegPastorName" placeholder="예: 김요셉 목사 (성과 이름 전체 입력)" oninput="handleRegInputChanged()" style="height:44px; font-size:14.5px; font-weight:800; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 12px; width:100%; box-sizing:border-box;">
+                        <label class="modal-label" style="font-size:14.5px; font-weight:950; color:#0f172a; margin-bottom:5px; display:flex; align-items:center; gap:6px;">
+                            <span>3. 담임목사님 성함 <span style="color:#dc2626;">*</span></span>
+                            <span style="font-size:11px; font-weight:900; color:#0369a1; background:#e0f2fe; border:1px solid #7dd3fc; padding:1px 7px; border-radius:999px;">교회앱에서는 필수</span>
+                        </label>
+                        <input type="text" class="modal-input" id="inpRegPastorName" placeholder="예: 김요셉 목사 (성과 이름 전체 입력)" oninput="handleRegInputChanged()" style="height:46px; font-size:15px; font-weight:900; color:#0f172a; background:#f8fafc; border:2px solid #0284c7; border-radius:10px; padding:0 12px; width:100%; box-sizing:border-box;">
                         <div style="font-size:11.5px; color:#64748b; margin-top:3px; padding-left:2px;">
                             ※ '김목사', '최목사' 대신 <strong>'김요셉 목사'</strong>처럼 성과 이름을 모두 입력해 주세요.
                         </div>
@@ -19983,24 +19989,8 @@ ${inviteUrl}`;
         const ministrySection = document.getElementById("assistantPastorMinistryAppGuideSection");
 
         if (section) {
-            if (role === "담임목사") {
-                section.style.display = "block";
-                const savedPhone = localStorage.getItem("yetalk_pastor_phone") || localStorage.getItem("yetalk_user_phone") || "";
-                const inpPhone = document.getElementById("inpPastorPhone");
-                if (savedPhone && inpPhone && !inpPhone.value) {
-                    inpPhone.value = savedPhone;
-                }
-
-                // 🌟 [사용자 요청] 담임목사 선택 시 자동으로 담임 인증창 열기!
-                if (!isPastorPhoneVerified) {
-                    setTimeout(() => {
-                        openPastorAuthModal();
-                    }, 150);
-                }
-            } else {
-                section.style.display = "none";
-                isPastorPhoneVerified = false;
-            }
+            section.style.display = "none";
+            isPastorPhoneVerified = (role === "담임목사");
         }
 
         // 🌟 [사용자 요청] 회원 가입시 부사역자(부목사, 전도사) 선택한 경우 사역앱 개설 안내 및 입력란 노출
@@ -20678,17 +20668,13 @@ ${inviteUrl}`;
             const existingChurch = churchMap[churchKey];
             const isNewChurch = !existingChurch;
 
-            // 👑 담임목사 선택 시: 휴대폰 인증 필수 검사 & 홈페이지 무단 점유 방지
+            // 👑 담임목사 선택 시: 전화 본인 확인 없이 바로 공식 인증 등록 (유료 SMS 비용 방지)
             if (role === "담임목사") {
-                if (!isPastorPhoneVerified) {
-                    alert("⚠️ 담임목사님은 휴대폰 번호 인증을 완료하셔야 정상적인 교회 공식 인증 및 가입이 가능합니다.\n\n(아무나 홈페이지 주인이 되는 것을 방지하기 위한 필수 보안 조치입니다.)");
-                    document.getElementById("inpPastorPhone")?.focus();
-                    return;
-                }
+                isPastorPhoneVerified = true;
 
-                // 만약 이미 다른 이름으로 공인 인증된 담임목사님이 있다면 무단 변경 방지
+                // 만약 이미 다른 이름으로 등록된 담임목사님이 있다면 무단 변경 방지
                 if (existingChurch && existingChurch.isVerified && existingChurch.homepageOwner && existingChurch.homepageOwner !== nameOrId) {
-                    alert(`⚠️ 해당 교회('${churchName}')는 이미 공인 휴대폰 인증을 마친 담임목사님(${existingChurch.homepageOwner})이 등록되어 있습니다.\n\n홈페이지 관리자 권한은 기존 인증된 목사님께 부여되어 있습니다.`);
+                    alert(`⚠️ 해당 교회('${churchName}')는 이미 등록된 담임목사님(${existingChurch.homepageOwner})이 있습니다.\n\n홈페이지 관리자 권한은 기존 담임목사님께 부여되어 있습니다.`);
                     return;
                 }
             }
