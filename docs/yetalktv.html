@@ -13529,22 +13529,24 @@ function setupShortsFeedScrollListener() {
     }, { passive: false });
 
     let wheelNavLock = false;
+    let wheelNavTimer = null;
     container.addEventListener('wheel', (e) => {
         if (isTvScreenLocked) {
             e.preventDefault();
             e.stopPropagation();
             return false;
         }
-        if (currentTvMode === 'shorts' && shortsFeedList.length > 1 && Math.abs(e.deltaY) >= 18) {
+        if (currentTvMode === 'shorts' && shortsFeedList.length > 1) {
             e.preventDefault();
-            if (wheelNavLock) return;
+            if (wheelNavLock || Math.abs(e.deltaY) < 12) return;
             wheelNavLock = true;
             const dir = e.deltaY > 0 ? 1 : -1;
             const next = Math.max(0, Math.min(shortsFeedList.length - 1, currentShortsIndex + dir));
             if (next !== currentShortsIndex) {
                 jumpToShortsSlide(next);
             }
-            setTimeout(() => { wheelNavLock = false; }, 280);
+            if (wheelNavTimer) clearTimeout(wheelNavTimer);
+            wheelNavTimer = setTimeout(() => { wheelNavLock = false; }, 650);
         }
     }, { passive: false });
 
