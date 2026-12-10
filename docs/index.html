@@ -24462,11 +24462,26 @@ window.openLiveWorshipView = openLiveWorshipView;
     ];
 
     let _currentDoDontMode = "do";
+    let _lastDoDontKstDay = -1;
     function getKstDayIndex40() {
-        const now = new Date();
-        const kstMs = now.getTime() + (now.getTimezoneOffset() * 60000) + (9 * 3600000);
-        return Math.floor(kstMs / 86400000) % 40;
+        // Date.now()는 이미 UTC 기준이므로 +9시간만 더해야 한국 자정(밤 12시) 기준으로 정확히 바뀜
+        const kstMs = Date.now() + (9 * 3600000);
+        const dayCount = Math.floor(kstMs / 86400000);
+        _lastDoDontKstDay = dayCount;
+        return dayCount % 40;
     }
+
+    function checkDailyDoDontMidnightRefresh() {
+        const dayCount = Math.floor((Date.now() + (9 * 3600000)) / 86400000);
+        if (_lastDoDontKstDay !== -1 && dayCount !== _lastDoDontKstDay) {
+            if (typeof switchDailyDoDont === "function") switchDailyDoDont(_currentDoDontMode);
+        }
+    }
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) checkDailyDoDontMidnightRefresh();
+    });
+    window.addEventListener("focus", checkDailyDoDontMidnightRefresh);
+    setInterval(checkDailyDoDontMidnightRefresh, 60000);
 
     function switchDailyDoDont(mode) {
         _currentDoDontMode = (mode === "dont") ? "dont" : "do";
