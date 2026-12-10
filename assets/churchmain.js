@@ -1609,19 +1609,21 @@ function printChurchJuboQrCard() {
         styleEl.id = "juboQrPrintStyle";
         styleEl.textContent = `
             #juboQrPrintSheet { display: none; }
+            @page { size: A4 portrait; margin: 12mm; }
             @media print {
+                html, body { height: auto !important; margin: 0 !important; padding: 0 !important; background: #ffffff !important; }
                 body > *:not(#juboQrPrintSheet) { display: none !important; }
                 #juboQrPrintSheet {
                     display: flex !important;
                     flex-direction: column;
                     align-items: center;
                     justify-content: center;
-                    min-height: 92vh;
-                    padding: 24px;
+                    padding: 16px 8px;
                     background: #ffffff !important;
                     color: #0f172a !important;
                     text-align: center;
                     font-family: "Pretendard", sans-serif;
+                    page-break-inside: avoid;
                 }
             }
         `;
@@ -1638,7 +1640,7 @@ function printChurchJuboQrCard() {
         <div style="border:3px solid #0284c7; border-radius:24px; padding:36px 40px; max-width:480px; width:100%; background:#ffffff;">
             <div style="font-size:15px; font-weight:900; color:#0284c7; margin-bottom:8px;">✝ 예톡 우리교회앱 바로가기</div>
             <h1 style="font-size:30px; font-weight:950; color:#0f172a; margin:0 0 22px 0;">${cName}</h1>
-            <img src="${qrImg}" alt="${cName} QR" style="width:280px; height:280px; border:2px solid #cbd5e1; border-radius:16px; padding:10px; background:#ffffff; margin-bottom:20px;">
+            <img src="${qrImg}" alt="${cName} QR" style="width:240px; height:240px; border:2px solid #cbd5e1; border-radius:16px; padding:10px; background:#ffffff; margin-bottom:18px;">
             <p style="font-size:16px; font-weight:800; color:#1e293b; line-height:1.6; margin:0;">스마트폰 카메라로 위 QR 코드를 비추시면<br><strong>${cName}</strong> 교회앱으로 바로 연결됩니다.</p>
             <p style="font-size:12px; color:#64748b; margin-top:14px; word-break:break-all;">${qrUrl}</p>
         </div>
