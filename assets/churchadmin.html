@@ -723,7 +723,16 @@
     (async function syncRealChurchMembersOnce() {
         try {
             const churchKey = localStorage.getItem("yetalk_church_key");
-            if (!db || !doc || !getDoc || !churchKey) return;
+            if (!churchKey) return;
+            // 🌟 [서버비 완전 제로] 예톡 메인(index.html)에서 이미 로컬에 저장한 명단이 있으면 Firestore 추가 읽기(0회) 없이 재사용!
+            const regMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+            const cachedEntry = regMap[churchKey];
+            if (cachedEntry && Array.isArray(cachedEntry.members) && cachedEntry.members.length > 0) {
+                return;
+            }
+            if (sessionStorage.getItem("yetalk_admin_fs_synced_" + churchKey) === "1") return;
+            sessionStorage.setItem("yetalk_admin_fs_synced_" + churchKey, "1");
+            if (!db || !doc || !getDoc) return;
             const snap = await getDoc(doc(db, "yetalk_church_members", churchKey));
             if (snap.exists() && snap.data() && Array.isArray(snap.data().members)) {
                 const cloudMembers = snap.data().members;
