@@ -136,56 +136,60 @@
             font-size: 14px; font-weight: 950; color: #0f172a;
         }
         .member-list-wrap {
-            padding: 4px 14px 20px 14px; display: flex; flex-direction: column; gap: 5px;
+            padding: 4px 10px 24px 10px; display: flex; flex-direction: column; gap: 0;
         }
         .member-card-compact {
-            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px;
-            padding: 7px 10px; display: flex; align-items: center; gap: 8px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.03); transition: background 0.15s;
+            background: transparent; border: none; border-bottom: 1px solid #e2e8f0; border-radius: 0;
+            padding: 10px 4px; display: flex; flex-direction: column; gap: 6px;
         }
         .member-card-compact.is-today-joined {
-            border-color: #fde047; background: #fefce8;
+            background: #fefce8; padding: 10px 8px; border-radius: 8px; border-bottom: 1px solid #fde047;
         }
-        .m-avatar-mini {
-            width: 30px; height: 30px; border-radius: 50%; background: #e0f2fe;
-            color: #0284c7; font-size: 13.5px; font-weight: 950; display: flex;
-            align-items: center; justify-content: center; flex-shrink: 0;
-            border: 1px solid #bae6fd;
+        .m-row-top {
+            display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
         }
-        .member-card-compact.is-today-joined .m-avatar-mini {
-            background: #fef08a; color: #854d0e; border-color: #fde047;
-        }
-        .m-name-col {
-            display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0;
-            overflow: hidden;
-        }
-        .m-name-top-row {
-            display: flex; align-items: center; gap: 5px; overflow: hidden;
+        .m-identity-line {
+            display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1; min-width: 0;
         }
         .m-name-text {
-            font-size: 13.5px; font-weight: 950; color: #0f172a; white-space: nowrap;
+            font-size: 15px; font-weight: 950; color: #0f172a; white-space: nowrap;
         }
         .badge-today-joined {
-            background: #facc15; color: #78350f; font-size: 9.5px; font-weight: 950;
-            padding: 1px 5px; border-radius: 4px; white-space: nowrap; line-height: 1.2;
+            background: #facc15; color: #78350f; font-size: 10px; font-weight: 950;
+            padding: 2px 6px; border-radius: 4px; white-space: nowrap; line-height: 1.2;
         }
         .m-phone-text {
-            font-size: 11px; font-weight: 650; color: #64748b; white-space: nowrap;
-            overflow: hidden; text-overflow: ellipsis;
+            font-size: 13.5px; font-weight: 700; color: #334155; white-space: nowrap;
+        }
+        .m-row-actions {
+            display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+        }
+        .m-action-btns {
+            display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+        }
+        .m-btn-kakao {
+            background: #fee500; border: 1px solid #eab308; border-radius: 6px;
+            padding: 4px 9px; font-size: 12px; font-weight: 900; color: #181600;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+        }
+        .m-btn-sms {
+            background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px;
+            padding: 4px 9px; font-size: 12px; font-weight: 900; color: #1d4ed8;
+            text-decoration: none; display: inline-flex; align-items: center; gap: 3px;
         }
         .m-grade-mini {
             background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px;
-            padding: 4px 5px; font-size: 11.5px; font-weight: 900; color: #0369a1;
+            padding: 4px 6px; font-size: 12px; font-weight: 900; color: #0369a1;
             outline: none; cursor: pointer; flex-shrink: 0;
         }
         .m-call-mini {
             background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px;
-            padding: 4px 7px; font-size: 12px; font-weight: 900; color: #059669;
-            text-decoration: none; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+            padding: 4px 9px; font-size: 12px; font-weight: 900; color: #059669;
+            text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 3px; flex-shrink: 0;
         }
         .m-del-mini {
             background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px;
-            padding: 4px 7px; font-size: 12px; font-weight: 900; color: #dc2626;
+            padding: 4px 8px; font-size: 12px; font-weight: 900; color: #dc2626;
             cursor: pointer; flex-shrink: 0;
         }
 
@@ -477,22 +481,58 @@
 
     function loadMembersData() {
         const raw = localStorage.getItem(MEMBER_STORAGE_KEY) || localStorage.getItem("yetalk_church_members_db_v2");
+        let list = [];
         if (raw) {
             try {
-                members = JSON.parse(raw);
-                // joinedDate 보정
-                members.forEach((m, idx) => {
-                    if (!m.joinedDate) {
-                        m.joinedDate = (idx >= members.length - 2) ? todayStr : "2026-03-01";
-                    }
-                });
+                list = JSON.parse(raw);
             } catch(e) {
-                members = DEFAULT_MEMBERS;
+                list = [];
             }
-        } else {
-            members = DEFAULT_MEMBERS;
-            localStorage.setItem(MEMBER_STORAGE_KEY, JSON.stringify(members));
         }
+        const curChurch = (localStorage.getItem("yetalkChurchName") || "부산제일감리교회").trim();
+        // 1. 예톡 홈(yetalk_registered_churches)에 등록된 실제 교우 병합 (서버비 0원)
+        try {
+            const regMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+            Object.keys(regMap).forEach(k => {
+                const entry = regMap[k];
+                if (!entry) return;
+                const eName = (entry.name || k || "").trim();
+                if (eName === curChurch || eName.includes(curChurch) || curChurch.includes(eName)) {
+                    (entry.members || []).forEach(rm => {
+                        const nm = (typeof rm === "string" ? rm : (rm.nameOrId || rm.name || "")).trim();
+                        if (!nm) return;
+                        const ph = (rm.phone || "").trim();
+                        const roleVal = (rm.role || "").trim();
+                        const gradeVal = (!roleVal || roleVal === "준회원") ? "정회원" : roleVal;
+                        const jd = rm.joinedAt ? String(rm.joinedAt).slice(0, 10) : todayStr;
+                        if (!list.some(x => x.name === nm)) {
+                            list.push({ id: "reg_" + nm, name: nm, phone: ph, grade: gradeVal, joinedDate: jd });
+                        }
+                    });
+                }
+            });
+        } catch(e) {}
+
+        // 본인 계정이 현재 교회 소속이면 명단에 자동 포함 (정회원)
+        const myName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+        const myHome = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "").trim();
+        const myPhone = (localStorage.getItem("yetalk_user_phone") || localStorage.getItem("yetalkUserPhone") || "").trim();
+        const myRole = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
+        if (myName && myHome && (myHome === curChurch || myHome.includes(curChurch) || curChurch.includes(myHome))) {
+            if (!list.some(x => x.name === myName)) {
+                list.unshift({ id: "me_" + myName, name: myName, phone: myPhone, grade: myRole || "정회원", joinedDate: todayStr });
+            }
+        }
+
+        // 가짜/샘플 더미(김예톡, 김성수, 이정애, 최수훈, 박은순, 정다은)는 실제 교우가 있으면 자동 제외
+        const sampleNames = ["김예톡", "김성수", "이정애", "최수훈", "박은순", "정다은"];
+        const realOnly = list.filter(x => !sampleNames.includes((x.name || "").trim()));
+        members = realOnly.length > 0 ? realOnly : list;
+        members.forEach((m, idx) => {
+            if (!m.joinedDate) m.joinedDate = (idx >= members.length - 2) ? todayStr : "2026-03-01";
+            if (!m.grade || m.grade === "준회원") m.grade = "정회원";
+        });
+        saveMembersData();
     }
 
     function saveMembersData() {
@@ -556,34 +596,42 @@
             const isToday = (m.joinedDate === curToday);
             row.className = `member-card-compact ${isToday ? 'is-today-joined' : ''}`;
 
-            const firstChar = m.name ? m.name.charAt(0) : "성";
             const dateBadge = isToday ? `<span class="badge-today-joined">✨ 오늘가입</span>` : ``;
+            const phoneDisplay = m.phone ? m.phone : "연락처 미등록";
+            const safeTel = (m.phone || "").replace(/[^0-9+]/g, "");
+            const safeName = (m.name || "").replace(/'/g, "\\'");
 
             row.innerHTML = `
-                <div class="m-avatar-mini">${firstChar}</div>
-                <div class="m-name-col">
-                    <div class="m-name-top-row">
+                <div class="m-row-top">
+                    <div class="m-identity-line">
                         <strong class="m-name-text">${m.name}</strong>
                         ${dateBadge}
+                        <span class="m-phone-text">${phoneDisplay}</span>
                     </div>
-                    <span class="m-phone-text">${m.phone} • ${m.joinedDate || ''}</span>
+                    <select class="m-grade-mini" onchange="changeMemberGrade('${m.id}', this.value)">
+                        <option value="정회원" ${m.grade === '정회원' ? 'selected' : ''}>정회원</option>
+                        <option value="준회원" ${m.grade === '준회원' ? 'selected' : ''}>준회원</option>
+                        <option value="성도" ${m.grade === '성도' ? 'selected' : ''}>성도</option>
+                        <option value="집사" ${m.grade === '집사' ? 'selected' : ''}>집사</option>
+                        <option value="안수집사" ${m.grade === '안수집사' ? 'selected' : ''}>안수집사</option>
+                        <option value="권사" ${m.grade === '권사' ? 'selected' : ''}>권사</option>
+                        <option value="장로" ${(m.grade === '장로' || (m.grade || '').includes('장로')) ? 'selected' : ''}>장로</option>
+                        <option value="사역자" ${m.grade === '사역자' ? 'selected' : ''}>사역자</option>
+                        <option value="선교사" ${m.grade === '선교사' ? 'selected' : ''}>선교사</option>
+                        <option value="부목사" ${m.grade === '부목사' ? 'selected' : ''} style="color:#0284c7; font-weight:900;">🛠️ 부목사 (기본 부관리자)</option>
+                        <option value="부관리자" ${m.grade === '부관리자' ? 'selected' : ''} style="color:#0284c7; font-weight:900;">🛠️ 부관리자</option>
+                        <option value="관리자" ${m.grade === '관리자' ? 'selected' : ''} style="color:#7c3aed; font-weight:900;">⭐ 관리자</option>
+                        <option value="담임목사" ${m.grade === '담임목사' ? 'selected' : ''} style="color:#dc2626; font-weight:900;">👑 담임목사</option>
+                    </select>
                 </div>
-                <select class="m-grade-mini" onchange="changeMemberGrade('${m.id}', this.value)" style="padding:4px 6px; font-size:11.5px; font-weight:900; border-radius:6px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a;">
-                    <option value="준회원" ${m.grade === '준회원' ? 'selected' : ''}>준회원</option>
-                    <option value="성도" ${m.grade === '성도' ? 'selected' : ''}>성도</option>
-                    <option value="집사" ${m.grade === '집사' ? 'selected' : ''}>집사</option>
-                    <option value="안수집사" ${m.grade === '안수집사' ? 'selected' : ''}>안수집사</option>
-                    <option value="권사" ${m.grade === '권사' ? 'selected' : ''}>권사</option>
-                    <option value="장로" ${m.grade === '장로' ? 'selected' : ''}>장로</option>
-                    <option value="사역자" ${m.grade === '사역자' ? 'selected' : ''}>사역자</option>
-                    <option value="선교사" ${m.grade === '선교사' ? 'selected' : ''}>선교사</option>
-                    <option value="부목사" ${m.grade === '부목사' ? 'selected' : ''} style="color:#0284c7; font-weight:900;">🛠️ 부목사 (기본 부관리자)</option>
-                    <option value="부관리자" ${m.grade === '부관리자' ? 'selected' : ''} style="color:#0284c7; font-weight:900;">🛠️ 부관리자</option>
-                    <option value="관리자" ${m.grade === '관리자' ? 'selected' : ''} style="color:#7c3aed; font-weight:900;">⭐ 관리자</option>
-                    <option value="담임목사" ${m.grade === '담임목사' ? 'selected' : ''} style="color:#dc2626; font-weight:900;">👑 담임목사</option>
-                </select>
-                <a href="tel:${m.phone}" class="m-call-mini" title="전화걸기">📞</a>
-                <button type="button" class="m-del-mini" onclick="deleteMember('${m.id}')" title="삭제">✕</button>
+                <div class="m-row-actions">
+                    <div class="m-action-btns">
+                        <button type="button" class="m-btn-kakao" onclick="sendKakaoToMember('${safeName}')">💬 카톡</button>
+                        ${safeTel ? `<a href="sms:${safeTel}" class="m-btn-sms">✉️ 문자</a>` : `<button type="button" class="m-btn-sms" onclick="alert('등록된 휴대폰 번호가 없습니다.')">✉️ 문자</button>`}
+                        ${safeTel ? `<a href="tel:${safeTel}" class="m-call-mini">📞 전화</a>` : `<button type="button" class="m-call-mini" onclick="alert('등록된 휴대폰 번호가 없습니다.')">📞 전화</button>`}
+                    </div>
+                    <button type="button" class="m-del-mini" onclick="deleteMember('${m.id}')" title="삭제">✕ 삭제</button>
+                </div>
             `;
             container.appendChild(row);
         });
@@ -643,12 +691,74 @@
         showToastMsg(`🎉 [${name}] 성도님이 오늘 가입 명단에 성공적으로 등록되었습니다 ✔`);
     }
 
+    function sendKakaoToMember(memberName) {
+        const curChurch = (localStorage.getItem("yetalkChurchName") || "우리교회").trim();
+        const msg = `[${curChurch}] ${memberName} 성도님, 주님의 이름으로 문안드립니다.\n\nhttps://yetalk.cc/?v=3`;
+        try {
+            if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+                window.AndroidBridge.copyToClipboard(msg);
+            }
+        } catch(e) {}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(msg).catch(() => {});
+        }
+        if (window.AndroidBridge && typeof window.AndroidBridge.shareToKakaoFriends === "function") {
+            window.AndroidBridge.shareToKakaoFriends(msg);
+        } else if (navigator.share) {
+            navigator.share({ title: `${curChurch} 카톡 안내`, text: msg }).catch(() => {});
+        } else {
+            showToastMsg(`💬 [${memberName}]님 카톡 안내 문구가 복사되었습니다.`);
+        }
+    }
+
     function showToastMsg(msg) {
         const t = document.getElementById("adminToastBox");
         t.innerText = msg;
         t.classList.add("show");
         setTimeout(() => { t.classList.remove("show"); }, 2200);
     }
+</script>
+<script type="module">
+    import { db, doc, getDoc } from "./firebase.js";
+    (async function syncRealChurchMembersOnce() {
+        try {
+            const churchKey = localStorage.getItem("yetalk_church_key");
+            if (!db || !doc || !getDoc || !churchKey) return;
+            const snap = await getDoc(doc(db, "yetalk_church_members", churchKey));
+            if (snap.exists() && snap.data() && Array.isArray(snap.data().members)) {
+                const cloudMembers = snap.data().members;
+                const sampleNames = ["김예톡", "김성수", "이정애", "최수훈", "박은순", "정다은"];
+                let added = false;
+                cloudMembers.forEach(cm => {
+                    const nm = (typeof cm === "string" ? cm : (cm.nameOrId || cm.name || "")).trim();
+                    if (!nm) return;
+                    const ph = (cm.phone || "").trim();
+                    const roleVal = (cm.role || "").trim();
+                    const gradeVal = (!roleVal || roleVal === "준회원") ? "정회원" : roleVal;
+                    const jd = cm.joinedAt ? String(cm.joinedAt).slice(0, 10) : getTodayDateStr();
+                    const existing = members.find(x => x.name === nm);
+                    if (!existing) {
+                        members.push({ id: "fs_" + nm, name: nm, phone: ph, grade: gradeVal, joinedDate: jd });
+                        added = true;
+                    } else if (!existing.phone && ph) {
+                        existing.phone = ph;
+                        added = true;
+                    }
+                });
+                const realOnly = members.filter(x => !sampleNames.includes((x.name || "").trim()));
+                if (realOnly.length > 0 && realOnly.length !== members.length) {
+                    members = realOnly;
+                    added = true;
+                }
+                if (added) {
+                    saveMembersData();
+                    renderMemberList();
+                }
+            }
+        } catch(e) {
+            console.warn("Firestore 1-read member sync notice:", e);
+        }
+    })();
 </script>
 </body>
 </html>
