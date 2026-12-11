@@ -2002,6 +2002,12 @@ window.saveInlineWorshipTimes = saveInlineWorshipTimes;
 function initChurchBackGuard() {
     try {
         history.pushState({ yetalkChurchGuard: true }, "", location.href);
+        // 안드로이드 WebView는 사용자 터치 이후 pushState가 있어야 하드웨어 뒤로가기를 가로챌 수 있음
+        const armGuard = () => {
+            try { history.pushState({ yetalkChurchGuard: true }, "", location.href); } catch(e) {}
+        };
+        document.addEventListener("pointerdown", armGuard, { once: true, passive: true });
+        document.addEventListener("touchstart", armGuard, { once: true, passive: true });
         window.addEventListener("popstate", () => {
             // 열려있는 모달이 있으면 먼저 닫기
             const modals = document.querySelectorAll(".modal-overlay");
@@ -2017,7 +2023,7 @@ function initChurchBackGuard() {
                 if (typeof activeSecId !== "undefined" && activeSecId !== 0 && typeof handleChurchNavTab === "function") {
                     handleChurchNavTab(0);
                 } else if (typeof showToast === "function") {
-                    showToast("⛪ 우리교회 앱 화면입니다. 예톡으로 가시려면 하단 [예톡홈]을 눌러주세요.");
+                    showToast("⛪ 우리교회 첫 페이지입니다. 예톡으로 가시려면 하단 [예톡홈]을 눌러주세요.");
                 }
             }
         });
