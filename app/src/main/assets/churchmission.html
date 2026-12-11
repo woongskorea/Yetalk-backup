@@ -239,9 +239,14 @@
                     <span style="font-size:20px;" id="iconMissionaryHeader">🌍</span>
                     <strong style="color:#0284c7; font-size:16px; font-weight:950;" id="txtMissionaryHeader">선교사 소식 및 기도제목</strong>
                 </div>
-                <button type="button" onclick="openMissionaryEditModal(true)" style="background:linear-gradient(135deg, #0284c7, #2563eb); border:none; color:#ffffff; font-size:12px; font-weight:950; padding:6px 14px; border-radius:20px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 6px rgba(2,132,199,0.25);">
-                    <span>➕</span> <span id="btnEditMissionaryLabel">추가</span>
-                </button>
+                <div id="missionaryAdminTopBtns" style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" onclick="openMissionaryEditModal(false)" style="background:linear-gradient(135deg, #f59e0b, #d97706); border:none; color:#ffffff; font-size:12px; font-weight:950; padding:6px 12px; border-radius:20px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 6px rgba(217,119,6,0.28);">
+                        <span>✏️</span> <span>화면수정</span>
+                    </button>
+                    <button type="button" onclick="openMissionaryEditModal(true)" style="background:linear-gradient(135deg, #0284c7, #2563eb); border:none; color:#ffffff; font-size:12px; font-weight:950; padding:6px 12px; border-radius:20px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; box-shadow:0 2px 6px rgba(2,132,199,0.25);">
+                        <span>➕</span> <span id="btnEditMissionaryLabel">추가</span>
+                    </button>
+                </div>
             </div>
 
             <!-- 🌟 [사용자 요청] 선교사 탭 메뉴: [선교사 1] [선교사 2] [선교사 3] (1줄에 3개 배치, 추가 탭은 아래 줄로) -->
@@ -361,10 +366,10 @@
         </div>
 
         <!-- 🌟 [사용자 요청] 윗 부분은 글적기 방해되므로 기본은 접어두어서 공간 절약 -->
-        <details id="detailsMetaSettings" style="background:#f8fafc; border:1.2px solid #cbd5e1; border-radius:10px; padding:8px 12px;">
-            <summary style="font-size:12.5px; font-weight:900; color:#0284c7; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;">
-                <span>⚙️ 탭 메뉴 이름 · 게시자 · 제목 설정</span>
-                <span style="font-size:11px; color:#64748b; font-weight:750;">(기본 접힘 ▼)</span>
+        <details open id="detailsMetaSettings" style="background:#f8fafc; border:1.2px solid #cbd5e1; border-radius:10px; padding:10px 12px;">
+            <summary style="font-size:13px; font-weight:950; color:#0284c7; cursor:pointer; list-style:none; display:flex; justify-content:space-between; align-items:center;">
+                <span>⚙️ 선교사 이름 · 게시자 · 제목 설정</span>
+                <span style="font-size:11px; color:#64748b; font-weight:750;">(접기/펼치기 ▼)</span>
             </summary>
             <div style="display:flex; flex-direction:column; gap:10px; margin-top:10px; padding-top:8px; border-top:1px dashed #cbd5e1;">
                 <!-- 1. 탭 메뉴 이름 (사용자 요청: "메뉴 이름은 안에서 바꿀수 있음") -->
@@ -828,13 +833,17 @@
             tabRow.appendChild(btn);
         });
 
-        // [+ 추가] 버튼
-        const addBtn = document.createElement("button");
-        addBtn.type = "button";
-        addBtn.className = "btn-missionary-tab btn-add-tab";
-        addBtn.innerHTML = `<span>➕</span> <span>추가</span>`;
-        addBtn.onclick = () => openMissionaryEditModal(true);
-        tabRow.appendChild(addBtn);
+        // [+ 추가] 버튼 (관리자·부관리자만)
+        const topAdminBtns = document.getElementById("missionaryAdminTopBtns");
+        if (topAdminBtns) topAdminBtns.style.display = isUserAdminOrSubAdmin() ? "flex" : "none";
+        if (isUserAdminOrSubAdmin()) {
+            const addBtn = document.createElement("button");
+            addBtn.type = "button";
+            addBtn.className = "btn-missionary-tab btn-add-tab";
+            addBtn.innerHTML = `<span>➕</span> <span>추가</span>`;
+            addBtn.onclick = () => openMissionaryEditModal(true);
+            tabRow.appendChild(addBtn);
+        }
 
         // 본문 및 사진 표시
         const currentItem = list[activeIdx] || {};
@@ -1093,6 +1102,10 @@
     // 🌟 [사용자 요청] 선교사 소식 편집/추가 모달 열기
     function openMissionaryEditModal(isNew = false) {
         if (!checkMemberAccessAndInit()) return;
+        if (!isUserAdminOrSubAdmin()) {
+            showToast("🔒 관리자 또는 부관리자만 수정할 수 있습니다.");
+            return;
+        }
 
         const isM = (currentCategory === "mission");
         let list = isM ? missionaryList : evangelList;
