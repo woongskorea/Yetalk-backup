@@ -13383,8 +13383,24 @@ function dismissShortsPosterAt(idx) {
 
 // 🌟 [사용자 요청] 영상 재생 시 상위 2줄 메뉴 자동 숨김, 일시정지 시 복원 (오직 삼각형 ▶ 만 중앙 표출)
 let isShortsPlaying = true;
+let shortsIntroStarted = false;
+let shortsInitialIntroActive = true;
+let shortsIntroTimer = null;
+
 function setShortsPlayState(isPlaying) {
     isShortsPlaying = !!isPlaying;
+    if (!shortsIntroStarted) {
+        shortsIntroStarted = true;
+        shortsInitialIntroActive = true;
+        if (shortsIntroTimer) clearTimeout(shortsIntroTimer);
+        shortsIntroTimer = setTimeout(() => {
+            shortsInitialIntroActive = false;
+            if (isShortsPlaying) {
+                setShortsPlayState(true);
+            }
+        }, 3000);
+    }
+
     if (isPlaying) {
         document.body.classList.add("is-video-playing");
         document.body.classList.remove("is-video-paused");
@@ -13392,21 +13408,22 @@ function setShortsPlayState(isPlaying) {
         document.body.classList.remove("is-video-playing");
         document.body.classList.add("is-video-paused");
     }
+    const shouldShowMenus = !isPlaying || shortsInitialIntroActive;
     const tier0 = document.getElementById('shortsMenuTier0');
     const tier1 = document.getElementById('shortsMenuTier1');
     const tier2 = document.getElementById('shortsMenuTier2');
     const extraRows = document.getElementById('shortsMenuExtraRows');
     if (tier0) {
-        tier0.style.setProperty('display', isPlaying ? 'none' : 'grid', 'important');
+        tier0.style.setProperty('display', shouldShowMenus ? 'grid' : 'none', 'important');
     }
     if (tier1) {
-        tier1.style.setProperty('display', isPlaying ? 'none' : 'grid', 'important');
+        tier1.style.setProperty('display', shouldShowMenus ? 'grid' : 'none', 'important');
     }
     if (tier2) {
-        tier2.style.setProperty('display', isPlaying ? 'none' : 'grid', 'important');
+        tier2.style.setProperty('display', shouldShowMenus ? 'grid' : 'none', 'important');
     }
     if (extraRows) {
-        extraRows.style.setProperty('display', isPlaying ? 'none' : 'flex', 'important');
+        extraRows.style.setProperty('display', shouldShowMenus ? 'flex' : 'none', 'important');
     }
 // tvShortsPauseBadge 제거됨 (중복 삼각형 방지)
 }
