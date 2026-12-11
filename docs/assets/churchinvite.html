@@ -6,9 +6,9 @@
     <meta property="og:site_name" content="예톡 교회 초청장">
     <meta property="og:title" content="우리교회 모바일 초청장 - 예톡">
     <meta property="og:description" content="지치고 분주한 삶 속에서 참된 평안과 쉼이 있는 곳, 우리 교회로 당신을 초대합니다.">
-    <meta property="og:image" content="https://yetalk.cc/logo/yetalkchurch.png">
+    <meta property="og:image" content="https://yetalk.cc/logo/yetalklogo1.jpg">
     <meta property="og:url" content="https://yetalk.cc/churchinvite.html">
-    <link rel="icon" type="image/png" href="https://yetalk.cc/logo/yetalkchurch.png">
+    <link rel="icon" type="image/jpeg" href="https://yetalk.cc/logo/yetalklogo1.jpg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>교회 초청 | 예톡행복한교회</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -676,30 +676,24 @@
         return { churchUrl, yetalkUrl, churchName };
     }
 
-    // 🌟 글 복사하기 (클립보드 복사)
-    function copyInviteTextByTab(tabKey) {
-        const data = inviteTemplates[tabKey];
-        if (!data) return;
-        let churchName = localStorage.getItem("yetalkChurchName") || "예톡행복한교회";
+    function buildSimpleInviteMessage(tabKey) {
+        let churchName = localStorage.getItem("yetalkChurchName") || localStorage.getItem("yetalk_church_name") || "우리교회";
         if (!churchName || churchName.includes("움직이는") || churchName.includes("김예톡") || churchName.includes("최예톡")) {
-            churchName = "예톡행복한교회";
+            churchName = "우리교회";
         }
-        const links = getInviteLinks(tabKey);
+        const data = inviteTemplates[tabKey] || inviteTemplates.target || {};
+        const subLine = (tabKey === 'festival')
+            ? "특별 전도축제에 소중한 당신을 초대합니다."
+            : (data.title ? data.title.replace(/[“”"]/g, "") : "소중한 당신을 우리 교회와 예톡으로 초대합니다.");
+        return `예수님과의 톡\n"예톡" · ${churchName}\n\n${subLine}\n\n1. 세상에서 가장 아름다운 성경앱\n2. 교회별 홈페이지 + 앱 무상 영구 제공\n3. 예톡 플레이스토어에서 다운받으세요\n\nhttps://yetalk.cc/?v=4&store=1`;
+    }
 
-        let fullCopy = "";
-        if (tabKey === 'yetalk') {
-            fullCopy = `[${churchName}] 예톡 초청\n\n${data.title}\n\n${data.desc}\n\n👉 구글 플레이스토어 & 예톡 홈:\n${links.yetalkUrl}\n\n👉 우리교회 바로가기:\n${links.churchUrl}`;
-        } else if (tabKey === 'festival') {
-            const inviteUrl = getValidInviteUrl(tabKey);
-            fullCopy = `[${churchName}] 전도축제 초청장\n\n${data.title}\n\n${data.desc}\n\n👉 전도축제 & 교회 둘러보기:\n${inviteUrl}\n\n👉 예톡 홈:\n${links.yetalkUrl}`;
-        } else {
-            const inviteUrl = getValidInviteUrl(tabKey);
-            fullCopy = `[${churchName} 초청장]\n\n${data.title}\n\n${data.desc}\n\n👉 우리교회 둘러보기:\n${inviteUrl}\n\n👉 예톡 홈:\n${links.yetalkUrl}`;
-        }
-
+    // 🌟 글 복사하기 (클립보드 복사 - 심플 예톡+플레이스토어 직통)
+    function copyInviteTextByTab(tabKey) {
+        const fullCopy = buildSimpleInviteMessage(tabKey);
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(fullCopy).then(() => {
-                showToast("📋 초청글 전문과 링크가 복사되었습니다!");
+                showToast("📋 초청글과 예톡 플레이스토어 링크가 복사되었습니다!");
             }).catch(() => {
                 fallbackCopy(fullCopy);
             });
@@ -725,23 +719,9 @@
         document.body.removeChild(ta);
     }
 
-    // 🌟 문자로 보내기 (시스템 SMS 창 직통 호출 & 문구 자동 프리필)
+    // 🌟 문자로 보내기 (시스템 SMS 창 직통 호출 & 심플 예톡+플레이스토어 문구)
     function sendSmsInviteByTab(tabKey) {
-        const data = inviteTemplates[tabKey];
-        if (!data) return;
-        let churchName = localStorage.getItem("yetalkChurchName") || "예톡행복한교회";
-        if (!churchName || churchName.includes("움직이는") || churchName.includes("김예톡") || churchName.includes("최예톡")) {
-            churchName = "예톡행복한교회";
-        }
-        const links = getInviteLinks(tabKey);
-
-        let smsMsg = "";
-        if (tabKey === 'yetalk') {
-            smsMsg = `[${churchName}]\n교회와 성도의 연결망, 예톡!\n무료로 교회 홈페이지와 모든 성도들에게 개인앱을 제공합니다.\n예톡으로 초대합니다.\n플레이스토어에서 예톡에 가입하세요.\n\n👉 예톡 홈 & 앱 설치:\n${links.yetalkUrl}\n\n👉 우리교회 바로가기:\n${links.churchUrl}`;
-        } else {
-            const inviteUrl = getValidInviteUrl(tabKey);
-            smsMsg = `[${churchName}] 초청장\n\n${data.kakaoShort || data.title}\n\n👉 우리교회 둘러보기:\n${inviteUrl}\n\n👉 예톡 홈:\n${links.yetalkUrl}`;
-        }
+        const smsMsg = buildSimpleInviteMessage(tabKey);
 
         // 1. AndroidBridge 시스템 SMS 창 직통 호출
         if (window.AndroidBridge && window.AndroidBridge.sendSms) {
@@ -761,26 +741,10 @@
         }
     }
 
-    // 🌟 카카오톡 친구 선택창 바로 호출 (친구 피커 연동 & 문구 자동 전달)
+    // 🌟 카카오톡 친구 선택창 바로 호출 (심플 예톡+플레이스토어 직통 문구)
     function sendKakaoInviteByTab(tabKey) {
-        const data = inviteTemplates[tabKey];
-        if (!data) return;
-        let churchName = localStorage.getItem("yetalkChurchName") || "예톡행복한교회";
-        if (!churchName || churchName.includes("움직이는") || churchName.includes("김예톡") || churchName.includes("최예톡")) {
-            churchName = "예톡행복한교회";
-        }
-        const links = getInviteLinks(tabKey);
-
-        let fullMessage = "";
-        if (tabKey === 'yetalk') {
-            fullMessage = `[${churchName}] 예톡 초청\n\n교회와 성도의 모바일 연결망, 예톡!\n무료로 교회 홈페이지와 모든 성도들에게 모바일 앱을 제공합니다.\n\n구글 플레이스토어에서 [예톡]을 검색하여 설치하세요!\n\n👉 구글 플레이스토어 & 예톡 홈:\n${links.yetalkUrl}\n\n👉 우리교회 바로가기:\n${links.churchUrl}`;
-        } else if (tabKey === 'festival') {
-            const inviteUrl = getValidInviteUrl(tabKey);
-            fullMessage = `[${churchName}] 전도축제 초청장\n\n${data.title}\n\n${data.kakaoShort || data.desc}\n\n👇 아래 링크를 눌러 둘러보세요\n${inviteUrl}\n\n👉 예톡 홈:\n${links.yetalkUrl}`;
-        } else {
-            const inviteUrl = getValidInviteUrl(tabKey);
-            fullMessage = `[${churchName}] 초청장\n\n${data.title}\n\n${data.kakaoShort || data.desc}\n\n👇 아래 링크를 눌러 둘러보세요\n${inviteUrl}\n\n👉 예톡 홈:\n${links.yetalkUrl}`;
-        }
+        const churchName = (localStorage.getItem("yetalkChurchName") || "우리교회").trim();
+        const fullMessage = buildSimpleInviteMessage(tabKey);
 
         // 1. 안드로이드 브릿지 (MainActivity.shareToKakaoFriends: 카카오톡 친구 피커 직접 호출)
         if (window.AndroidBridge && window.AndroidBridge.shareToKakaoFriends) {
