@@ -13753,33 +13753,36 @@ function setupShortsFeedScrollListener() {
     let wheelNavTimer = null;
     let wheelInertiaTailTimer = null;
     let wheelMinUnlockAt = 0;
-    container.addEventListener('wheel', (e) => {
+    window.addEventListener('wheel', (e) => {
+        if (currentTvMode !== 'shorts') return;
+        // 모달 내부 스크롤은 정상 허용
+        if (e.target && e.target.closest && e.target.closest('.modal-overlay.open, .modal-card, #studioModal.open')) return;
         if (isTvScreenLocked) {
             e.preventDefault();
             e.stopPropagation();
             return false;
         }
-        if (currentTvMode === 'shorts' && shortsFeedList.length > 1) {
+        if (shortsFeedList.length > 1) {
             e.preventDefault();
             e.stopPropagation();
             const absY = Math.abs(e.deltaY);
-            if (absY < 4) return;
+            if (absY < 1) return;
             const now = Date.now();
             if (wheelNavLock) {
-                // 관성(트랙패드/부드러운 마우스 휠) 잔여 이벤트가 들어오는 동안 잠금을 연장해 1회 스크롤당 1개만 이동
+                // 마우스 휠·트랙패드 관성 잔여 틱이 멈춘 뒤 420ms 후에야 잠금 해제 (무조건 1회 스크롤당 1개만 이동)
                 if (wheelInertiaTailTimer) clearTimeout(wheelInertiaTailTimer);
-                const waitMs = Math.max(240, wheelMinUnlockAt - now);
+                const waitMs = Math.max(420, wheelMinUnlockAt - now);
                 wheelInertiaTailTimer = setTimeout(() => { wheelNavLock = false; }, waitMs);
                 return;
             }
-            if (absY < 10) return;
+            if (absY < 6) return;
             wheelNavLock = true;
-            wheelMinUnlockAt = now + 520;
+            wheelMinUnlockAt = now + 800;
             window._isWheelJumping = true;
             if (wheelNavTimer) clearTimeout(wheelNavTimer);
-            wheelNavTimer = setTimeout(() => { window._isWheelJumping = false; }, 560);
+            wheelNavTimer = setTimeout(() => { window._isWheelJumping = false; }, 850);
             if (wheelInertiaTailTimer) clearTimeout(wheelInertiaTailTimer);
-            wheelInertiaTailTimer = setTimeout(() => { wheelNavLock = false; }, 560);
+            wheelInertiaTailTimer = setTimeout(() => { wheelNavLock = false; }, 820);
 
             const dir = e.deltaY > 0 ? 1 : -1;
             const next = Math.max(0, Math.min(shortsFeedList.length - 1, currentShortsIndex + dir));
@@ -13787,7 +13790,7 @@ function setupShortsFeedScrollListener() {
                 jumpToShortsSlide(next);
             }
         }
-    }, { passive: false });
+    }, { passive: false, capture: true });
 
     container.addEventListener('scroll', () => {
         clearTimeout(scrollTimer);
