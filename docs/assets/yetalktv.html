@@ -9592,15 +9592,20 @@
             const slotInp = document.getElementById(`inpStudioSlotUrl${i}`);
             const sRaw = slotInp ? (slotInp.value || '').trim() : ((ch.slots[i - 1] && (ch.slots[i - 1].rawUrl || (ch.slots[i - 1].videoId ? `https://youtu.be/${ch.slots[i - 1].videoId}` : ''))) || '');
             const sVid = sRaw ? extractYouTubeVideoId(sRaw) : '';
-            currentSlots.push(sVid ? { id: i, label: `${cat} ${i}`, title: `${cat} ${i}번 영상`, videoId: sVid, rawUrl: sRaw } : { id: i, label: `${cat} ${i}`, title: '', videoId: '', rawUrl: '' });
+            const sTitle = sVid ? `${cat} ${i}번 영상` : '';
+            currentSlots.push(sVid ? { id: i, label: `${cat} ${i}`, title: sTitle, videoId: sVid, rawUrl: sRaw, videos: [{ videoId: sVid, title: sTitle }] } : { id: i, label: `${cat} ${i}`, title: '', videoId: '', rawUrl: '', videos: [] });
         }
-        currentSlots.unshift({ id: 1, label: `${cat} 1`, title: `${cat} 1번 영상`, videoId: vid, rawUrl: raw });
-        ch.slots = currentSlots.slice(0, 30).map((s, idx) => ({
-            ...s,
-            id: idx + 1,
-            label: `${cat} ${idx + 1}`,
-            title: s.videoId ? `${cat} ${idx + 1}번 영상` : ''
-        }));
+        currentSlots.unshift({ id: 1, label: `${cat} 1`, title: `${cat} 1번 영상`, videoId: vid, rawUrl: raw, videos: [{ videoId: vid, title: `${cat} 1번 영상` }] });
+        ch.slots = currentSlots.slice(0, 30).map((s, idx) => {
+            const t = s.videoId ? `${cat} ${idx + 1}번 영상` : '';
+            return {
+                ...s,
+                id: idx + 1,
+                label: `${cat} ${idx + 1}`,
+                title: t,
+                videos: s.videoId ? [{ videoId: s.videoId, title: t }] : []
+            };
+        });
 
         try {
             let delIds = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_video_ids') || '[]');
@@ -9613,8 +9618,12 @@
         saveFixedChannelsToStorageAndCloud();
         inp.value = '';
         renderStudioTenSlots(cat);
-        if (typeof currentActiveCategory !== 'undefined' && currentActiveCategory === cat && typeof selectAndPlayCategoryDirectly === 'function') {
+        if (typeof selectAndPlayCategoryDirectly === 'function') {
             selectAndPlayCategoryDirectly(cat);
+            const fIdx = Array.isArray(shortsFeedList) ? shortsFeedList.findIndex(x => x.videoId === vid) : -1;
+            if (fIdx > 0 && typeof jumpToShortsSlide === 'function') {
+                jumpToShortsSlide(fIdx);
+            }
         }
         showToast('✅ 1번에 추가되고 기존 영상들이 한 칸씩 내려갔습니다!');
     }
@@ -9668,6 +9677,10 @@
         closeModal('studioModal');
         showToast(`💾 [${cat}] 1~30번 영상 ${filledCount}개가 저장되었습니다.`);
         selectAndPlayCategoryDirectly(cat);
+        const fIdx = Array.isArray(shortsFeedList) ? shortsFeedList.findIndex(x => x.isFixedSlot && x.slotIdx === 0) : -1;
+        if (fIdx > 0 && typeof jumpToShortsSlide === 'function') {
+            jumpToShortsSlide(fIdx);
+        }
     }
     window.saveStudioTenSlots = saveStudioTenSlots;
 
