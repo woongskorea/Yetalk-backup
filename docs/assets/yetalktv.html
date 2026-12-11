@@ -12848,7 +12848,34 @@ function buildShortsFeedList(targetChannelKey = null) {
         deletedTitles = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_titles') || '[]');
     } catch(e){}
 
-    // 🌟 0. 오늘 날짜 기준 당일 새 영상 2개만 번호 관계없이 최상단 우선 배치!
+    // 🌟 1. 1번부터 30번까지 번호 순서대로 최우선 재생! (1번에 넣은 영상이 무조건 1번째로 나옴)
+    const hasCustomTen = !!(fixedChannelsData && fixedChannelsData[chKey] && fixedChannelsData[chKey].hasCustomTenSlots);
+    if (fixedChannelsData && fixedChannelsData[chKey] && fixedChannelsData[chKey].slots) {
+        const ch = fixedChannelsData[chKey];
+        const topLimit = Math.min(30, ch.slots.length);
+        for (let sIdx = 0; sIdx < topLimit; sIdx++) {
+            const s = ch.slots[sIdx];
+            const vid = s.videoId || (s.videos && s.videos[0] ? s.videos[0].videoId : '') || '';
+            const title = (s.videos && s.videos[0] ? s.videos[0].title : '') || s.title || s.label || `${chKey} 영상`;
+            const isUserPinned = Array.isArray(s.videos) && s.videos.length > 0;
+            if (vid && !addedVids.has(vid) && !deletedVids.includes(vid) && (isUserPinned || !deletedTitles.some(dt => title.includes(dt)))) {
+                shortsFeedList.push({
+                    chKey: chKey,
+                    slotIdx: sIdx,
+                    videoSubIdx: 0,
+                    icon: '👑',
+                    chTitle: ch.title || `${chKey}TV`,
+                    slotLabel: `${sIdx + 1}번`,
+                    slotTitle: title,
+                    videoId: vid,
+                    isFixedSlot: true
+                });
+                addedVids.add(vid);
+            }
+        }
+    }
+
+    // 🌟 2. 오늘 날짜 기준 당일 새 영상 2개 & 30번 이후 추가 영상은 1~30번 뒤에 이어서 재생
     let customFeeds = [];
     try {
         const raw = localStorage.getItem('yetalkSavedCustomFeeds');
@@ -12894,33 +12921,6 @@ function buildShortsFeedList(targetChannelKey = null) {
         });
         addedVids.add(f.videoId);
     });
-
-    // 1. 🌟 [사용자 요청] 순환 취소 · 1번부터 30번까지 번호 순서대로 연속 재생!
-    const hasCustomTen = !!(fixedChannelsData && fixedChannelsData[chKey] && fixedChannelsData[chKey].hasCustomTenSlots);
-    if (fixedChannelsData && fixedChannelsData[chKey] && fixedChannelsData[chKey].slots) {
-        const ch = fixedChannelsData[chKey];
-        const topLimit = Math.min(30, ch.slots.length);
-        for (let sIdx = 0; sIdx < topLimit; sIdx++) {
-            const s = ch.slots[sIdx];
-            const vid = s.videoId || (s.videos && s.videos[0] ? s.videos[0].videoId : '') || '';
-            const title = (s.videos && s.videos[0] ? s.videos[0].title : '') || s.title || s.label || `${chKey} 영상`;
-            const isUserPinned = Array.isArray(s.videos) && s.videos.length > 0;
-            if (vid && !addedVids.has(vid) && !deletedVids.includes(vid) && (isUserPinned || !deletedTitles.some(dt => title.includes(dt)))) {
-                shortsFeedList.push({
-                    chKey: chKey,
-                    slotIdx: sIdx,
-                    videoSubIdx: 0,
-                    icon: '👑',
-                    chTitle: ch.title || `${chKey}TV`,
-                    slotLabel: `${sIdx + 1}번`,
-                    slotTitle: title,
-                    videoId: vid,
-                    isFixedSlot: true
-                });
-                addedVids.add(vid);
-            }
-        }
-    }
 
     // 2. 🌟 1~30번 다 찬 이후 추가된 영상은 30번 뒤에 자동 이어서 재생
     matchingCustom.forEach((f, idx) => {
