@@ -1304,6 +1304,24 @@ function openCurrentSlideEdit() {
     const isDefaultVideo = !isWorshipFirst && (cur.mediaType === "video");
     setEditModalMediaType(isDefaultVideo ? "video" : "image");
 
+    const wtSec = document.getElementById("editWorshipTimesSection");
+    if (wtSec) {
+        wtSec.style.display = isWorshipFirst ? "flex" : "none";
+        if (isWorshipFirst && typeof getChurchWorshipTimesData === "function") {
+            const wt = getChurchWorshipTimesData();
+            const s1 = document.getElementById("inpModalWtSunday");
+            const s2 = document.getElementById("inpModalWtSundayPm");
+            const s3 = document.getElementById("inpModalWtWed");
+            const s4 = document.getElementById("inpModalWtFri");
+            const s5 = document.getElementById("inpModalWtDawn");
+            if (s1) s1.value = wt.sunday;
+            if (s2) s2.value = wt.sundayPm;
+            if (s3) s3.value = wt.wed;
+            if (s4) s4.value = wt.fri;
+            if (s5) s5.value = wt.dawn;
+        }
+    }
+
     const inpYt = document.getElementById("inpCardYt");
     if (inpYt) {
         inpYt.value = "";
@@ -1382,6 +1400,17 @@ function saveCurrentCardData() {
     }
 
     if (activeSecId === 1) {
+        if (slideIdx === 0 && typeof getChurchWorshipTimesKey === "function") {
+            const wtData = {
+                sunday: (document.getElementById("inpModalWtSunday")?.value || "").trim() || "1부 09:00 · 2부 11:00",
+                sundayPm: (document.getElementById("inpModalWtSundayPm")?.value || "").trim() || "주일 오후 2:00",
+                wed: (document.getElementById("inpModalWtWed")?.value || "").trim() || "수요일 저녁 7:30",
+                fri: (document.getElementById("inpModalWtFri")?.value || "").trim() || "금요일 밤 8:30",
+                dawn: (document.getElementById("inpModalWtDawn")?.value || "").trim() || "매일 새벽 5:30"
+            };
+            localStorage.setItem(getChurchWorshipTimesKey(), JSON.stringify(wtData));
+            if (typeof refreshWorshipTimesDisplay === "function") refreshWorshipTimesDisplay(wtData);
+        }
         const chkBroadcast = document.getElementById("chkBroadcastToYetalkTv");
         if (chkBroadcast) {
             localStorage.setItem("yetalk_church_live_broadcast", chkBroadcast.checked ? "true" : "false");
@@ -1729,7 +1758,8 @@ function getChurchWorshipTimesKey() {
 }
 function getChurchWorshipTimesData() {
     const def = {
-        sunday: "주일 오전 11:00",
+        sunday: "1부 09:00 · 2부 11:00",
+        sundayPm: "주일 오후 2:00",
         wed: "수요일 저녁 7:30",
         fri: "금요일 밤 8:30",
         dawn: "매일 새벽 5:30"
@@ -1739,6 +1769,25 @@ function getChurchWorshipTimesData() {
         if (raw) return Object.assign({}, def, JSON.parse(raw));
     } catch(e) {}
     return def;
+}
+function buildWorshipTimesHtml(data) {
+    const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return `
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">주일예배</span><strong style="color:#ffffff; font-weight:950;">${esc(data.sunday)}</strong></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">주일오후예배</span><strong style="color:#ffffff; font-weight:950;">${esc(data.sundayPm)}</strong></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">수요예배</span><strong style="color:#ffffff; font-weight:950;">${esc(data.wed)}</strong></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">금요기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(data.fri)}</strong></div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">새벽기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(data.dawn)}</strong></div>
+    `;
+}
+function refreshWorshipTimesDisplay(data) {
+    const disp = document.getElementById("worshipTimesDisplayRows");
+    if (disp) disp.innerHTML = buildWorshipTimesHtml(data);
+    const i1 = document.getElementById("inpWtSunday"); if (i1) i1.value = data.sunday;
+    const i2 = document.getElementById("inpWtSundayPm"); if (i2) i2.value = data.sundayPm;
+    const i3 = document.getElementById("inpWtWed"); if (i3) i3.value = data.wed;
+    const i4 = document.getElementById("inpWtFri"); if (i4) i4.value = data.fri;
+    const i5 = document.getElementById("inpWtDawn"); if (i5) i5.value = data.dawn;
 }
 function renderWorshipTimesScheduleBlock() {
     const t = getChurchWorshipTimesData();
@@ -1751,16 +1800,14 @@ function renderWorshipTimesScheduleBlock() {
                 ${canEdit ? `<button type="button" id="btnToggleWorshipTimeEdit" onclick="event.stopPropagation(); toggleInlineWorshipTimeEdit();" style="background:rgba(2,132,199,0.9); color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11.5px; font-weight:900; cursor:pointer;">✏️ 시간수정</button>` : ''}
             </div>
             <div id="worshipTimesDisplayRows" onclick="event.stopPropagation(); goToDetailPage(1, 'churchworship.html');" style="display:flex; flex-direction:column; gap:5px; cursor:pointer;">
-                <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">주일예배</span><strong style="color:#ffffff; font-weight:950;">${esc(t.sunday)}</strong></div>
-                <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">수요예배</span><strong style="color:#ffffff; font-weight:950;">${esc(t.wed)}</strong></div>
-                <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">금요기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(t.fri)}</strong></div>
-                <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">새벽기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(t.dawn)}</strong></div>
+                ${buildWorshipTimesHtml(t)}
             </div>
             <div id="worshipTimesEditRows" style="display:none; flex-direction:column; gap:6px;">
-                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:72px; font-size:12.5px; color:#bae6fd; font-weight:850;">주일예배</span><input type="text" id="inpWtSunday" value="${esc(t.sunday)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
-                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:72px; font-size:12.5px; color:#bae6fd; font-weight:850;">수요예배</span><input type="text" id="inpWtWed" value="${esc(t.wed)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
-                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:72px; font-size:12.5px; color:#bae6fd; font-weight:850;">금요기도회</span><input type="text" id="inpWtFri" value="${esc(t.fri)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
-                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:72px; font-size:12.5px; color:#bae6fd; font-weight:850;">새벽기도회</span><input type="text" id="inpWtDawn" value="${esc(t.dawn)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:82px; font-size:12.5px; color:#bae6fd; font-weight:850;">주일예배</span><input type="text" id="inpWtSunday" value="${esc(t.sunday)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:82px; font-size:12.5px; color:#bae6fd; font-weight:850;">주일오후예배</span><input type="text" id="inpWtSundayPm" value="${esc(t.sundayPm)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:82px; font-size:12.5px; color:#bae6fd; font-weight:850;">수요예배</span><input type="text" id="inpWtWed" value="${esc(t.wed)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:82px; font-size:12.5px; color:#bae6fd; font-weight:850;">금요기도회</span><input type="text" id="inpWtFri" value="${esc(t.fri)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:82px; font-size:12.5px; color:#bae6fd; font-weight:850;">새벽기도회</span><input type="text" id="inpWtDawn" value="${esc(t.dawn)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
                 <button type="button" onclick="event.stopPropagation(); saveInlineWorshipTimes();" style="margin-top:2px; width:100%; padding:7px; border-radius:8px; border:none; background:#10b981; color:#fff; font-size:13px; font-weight:950; cursor:pointer;">💾 예배 시간 저장</button>
             </div>
         </div>
@@ -1784,25 +1831,18 @@ window.toggleInlineWorshipTimeEdit = toggleInlineWorshipTimeEdit;
 function saveInlineWorshipTimes() {
     if (typeof checkIsSubAdminOrAbove === "function" && !checkIsSubAdminOrAbove()) return;
     const data = {
-        sunday: (document.getElementById("inpWtSunday")?.value || "").trim() || "주일 오전 11:00",
+        sunday: (document.getElementById("inpWtSunday")?.value || "").trim() || "1부 09:00 · 2부 11:00",
+        sundayPm: (document.getElementById("inpWtSundayPm")?.value || "").trim() || "주일 오후 2:00",
         wed: (document.getElementById("inpWtWed")?.value || "").trim() || "수요일 저녁 7:30",
         fri: (document.getElementById("inpWtFri")?.value || "").trim() || "금요일 밤 8:30",
         dawn: (document.getElementById("inpWtDawn")?.value || "").trim() || "매일 새벽 5:30"
     };
     localStorage.setItem(getChurchWorshipTimesKey(), JSON.stringify(data));
+    refreshWorshipTimesDisplay(data);
     const disp = document.getElementById("worshipTimesDisplayRows");
     const edit = document.getElementById("worshipTimesEditRows");
     const btn = document.getElementById("btnToggleWorshipTimeEdit");
-    if (disp) {
-        const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-        disp.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">주일예배</span><strong style="color:#ffffff; font-weight:950;">${esc(data.sunday)}</strong></div>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">수요예배</span><strong style="color:#ffffff; font-weight:950;">${esc(data.wed)}</strong></div>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">금요기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(data.fri)}</strong></div>
-            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">새벽기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(data.dawn)}</strong></div>
-        `;
-        disp.style.display = "flex";
-    }
+    if (disp) disp.style.display = "flex";
     if (edit) edit.style.display = "none";
     if (btn) btn.innerText = "✏️ 시간수정";
     if (typeof showToast === "function") showToast("✅ 예배 시간이 저장되었습니다!");
