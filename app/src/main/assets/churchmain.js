@@ -933,7 +933,19 @@ function checkAdmobFooterExclusion() {
 
     const slides = churchSlideData[activeSecId];
     const curSlide = slides ? slides[currentSlideIndices[activeSecId] || 0] : null;
-    const is250Active = (activeSecId === 11) || (curSlide && curSlide.isAdmob250);
+    let isFooterCardVisible = false;
+    try {
+        const fc = document.getElementById("section_card_11");
+        const vp = document.getElementById("churchViewport");
+        if (fc && vp) {
+            const fcRect = fc.getBoundingClientRect();
+            const vpRect = vp.getBoundingClientRect();
+            if (fcRect.top < vpRect.bottom - 30) {
+                isFooterCardVisible = true;
+            }
+        }
+    } catch(e) {}
+    const is250Active = (activeSecId === 11) || isFooterCardVisible || (curSlide && curSlide.isAdmob250);
     if (is250Active) {
         footer100.style.setProperty("display", "none", "important");
     } else {
@@ -982,8 +994,8 @@ function setupSectionObserver() {
                 stopOtherCardVideos(closestIdx);
                 updateSlideContent(closestIdx, currentSlideIndices[closestIdx] || 0);
                 updateChipsBar(closestIdx);
-                checkAdmobFooterExclusion();
             }
+            checkAdmobFooterExclusion();
         });
     }, { passive: true });
 
