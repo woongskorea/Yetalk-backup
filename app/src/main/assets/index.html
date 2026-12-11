@@ -6236,13 +6236,16 @@
                     <button type="button" onclick="printYetalkQrCard('single')" style="flex:1; height:38px; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:none; border-radius:10px; font-size:12.5px; font-weight:950; cursor:pointer; box-shadow:0 2px 8px rgba(37,99,235,0.22);">🖨️ QR 명함 1장 인쇄</button>
                     <button type="button" onclick="printYetalkQrCard('sheet8')" style="flex:1; height:38px; background:linear-gradient(135deg,#b45309,#d97706); color:#ffffff; border:none; border-radius:10px; font-size:12.5px; font-weight:950; cursor:pointer; box-shadow:0 2px 8px rgba(217,119,6,0.22);">🪪 A4 명함 8장 인쇄</button>
                 </div>
-                <!-- 🌟 [사용자 요청] 명함 아래 플레이스토어 홍보 카드 (큰 예톡 아이콘 + 다운 안내 + 클릭 시 바로 플레이스토어 열기) -->
-                <div onclick="goToPlayStoreUpdate()" style="width:100%; max-width:440px; margin-top:4px; background:linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border:2px solid #38bdf8; border-radius:16px; padding:14px 16px; display:flex; align-items:center; gap:14px; cursor:pointer; box-shadow:0 6px 18px rgba(2,132,199,0.25); box-sizing:border-box;" title="클릭 시 Google Play 스토어 예톡 다운로드 열기">
-                    <img src="logo/playstore_icon_512.png" alt="예톡" style="width:72px; height:72px; border-radius:16px; object-fit:cover; flex-shrink:0; box-shadow:0 4px 12px rgba(56,189,248,0.35);">
-                    <div style="flex:1; min-width:0; text-align:left; display:flex; flex-direction:column; gap:4px;">
-                        <div style="font-size:16px; font-weight:950; color:#ffffff; line-height:1.25;">플레이스토어에서 다운받으세요</div>
-                        <div style="font-size:13px; font-weight:800; color:#bae6fd; line-height:1.35;">살아있는 성경앱, 교회 홈페이지 포함</div>
-                        <div style="margin-top:2px; font-size:11.5px; font-weight:900; color:#fde047;">▶ 터치하면 플레이스토어 바로 열기</div>
+                <!-- 🌟 [사용자 요청] 명함 아래 플레이스토어 홍보 카드 (터치 시 홍보글+링크 복사 → 다른 카톡방에 붙여넣기 가능) -->
+                <div onclick="copyYetalkPlayStorePromo()" style="width:100%; max-width:440px; margin-top:4px; background:linear-gradient(135deg, #0f172a 0%, #1e293b 100%); border:2px solid #38bdf8; border-radius:16px; padding:12px 14px; display:flex; align-items:center; gap:12px; cursor:pointer; box-shadow:0 6px 18px rgba(2,132,199,0.25); box-sizing:border-box;" title="터치 시 카톡방 붙여넣기용 홍보 링크 복사">
+                    <img src="logo/playstore_icon_512.png" alt="예톡" style="width:68px; height:68px; aspect-ratio:1/1; border-radius:15px; object-fit:cover; flex-shrink:0; box-shadow:0 4px 12px rgba(56,189,248,0.35);">
+                    <div style="flex:1; min-width:0; text-align:left; display:flex; flex-direction:column; gap:3px;">
+                        <div style="font-size:15.5px; font-weight:950; color:#ffffff; line-height:1.25;">플레이스토어에서 다운받으세요</div>
+                        <div style="font-size:12.5px; font-weight:800; color:#bae6fd; line-height:1.35;">살아있는 성경앱, 교회 홈페이지 포함</div>
+                        <div style="display:flex; gap:6px; margin-top:4px;">
+                            <span style="background:#38bdf8; color:#0f172a; font-size:11.5px; font-weight:950; padding:3px 9px; border-radius:999px;">📋 복사하기 (카톡 붙여넣기)</span>
+                            <button type="button" onclick="event.stopPropagation(); shareYetalkPlayStorePromo();" style="background:#fee500; color:#181600; border:none; font-size:11.5px; font-weight:950; padding:3px 9px; border-radius:999px; cursor:pointer;">💬 카톡 보내기</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -28735,6 +28738,44 @@ https://woongskorea.github.io/Yetalk-backup/clinic.html
             alert("복사에 실패했습니다. 아래 문구를 복사해주세요:\n\n" + text);
         }
         document.body.removeChild(ta);
+    }
+
+    function copyYetalkPlayStorePromo() {
+        const promoText = `플레이스토어에서 다운받으세요\n(살아있는 성경앱, 교회 홈페이지 포함)\n\nhttps://yetalk.cc/?v=4&store=1`;
+        try {
+            if (window.AndroidBridge && typeof window.AndroidBridge.copyToClipboard === "function") {
+                window.AndroidBridge.copyToClipboard(promoText);
+            }
+        } catch(e) {}
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(promoText).catch(() => {});
+        } else {
+            try {
+                const ta = document.createElement("textarea");
+                ta.value = promoText;
+                ta.style.position = "fixed";
+                ta.style.left = "-9999px";
+                document.body.appendChild(ta);
+                ta.focus(); ta.select();
+                document.execCommand("copy");
+                document.body.removeChild(ta);
+            } catch(e) {}
+        }
+        if (typeof showBibleToast === "function") {
+            showBibleToast("📋 복사되었습니다! 원하시는 카톡방에 붙여넣기 하세요.");
+        } else {
+            alert("📋 복사되었습니다! 원하시는 카톡방에 붙여넣기 하세요.");
+        }
+    }
+
+    function shareYetalkPlayStorePromo() {
+        const promoText = `플레이스토어에서 다운받으세요\n(살아있는 성경앱, 교회 홈페이지 포함)\n\nhttps://yetalk.cc/?v=4&store=1`;
+        copyYetalkPlayStorePromo();
+        if (window.AndroidBridge && typeof window.AndroidBridge.shareToKakaoFriends === "function") {
+            window.AndroidBridge.shareToKakaoFriends(promoText);
+        } else if (navigator.share) {
+            navigator.share({ title: "플레이스토어에서 다운받으세요", text: promoText }).catch(() => {});
+        }
     }
 
     // 🌟 [사용자 요청] 초청 버튼: 플레이스토어 이동 없이 자동 복사 + 카카오톡 친구 리스트 바로 열기 (예톡 로고 OG 링크 포함)
