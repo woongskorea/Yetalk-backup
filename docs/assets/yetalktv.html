@@ -5942,6 +5942,11 @@
                     <strong style="font-size:14px; color:#0f172a; font-weight:950;">📺 <span id="lblStudioTenSlotsTitle">말씀1</span> 1~30번 영상 (번호순 연속 재생)</strong>
                     <span style="font-size:11px; background:#e0f2fe; color:#0369a1; font-weight:900; padding:3px 8px; border-radius:999px;">1번→30번 순서</span>
                 </div>
+                <!-- 🌟 1번 맨 위 삽입 + 기존 1~29번 자동 한 칸씩 밀어내기 -->
+                <div style="display:flex; gap:6px; align-items:center; padding:6px 2px 10px 2px; margin-bottom:6px; border-bottom:1.5px dashed #bae6fd;">
+                    <input type="text" id="inpInsertTopSlot1" placeholder="새 유튜브 주소를 넣으면 1번이 되고 기존은 한 칸씩 내려갑니다" style="flex:1; min-width:0; height:38px; box-sizing:border-box; border:1.5px solid #0284c7; border-radius:8px; padding:0 10px; font-size:12.5px; font-weight:800; color:#0f172a; background:#f0f9ff; outline:none;">
+                    <button type="button" onclick="insertUrlIntoSlot1()" style="background:linear-gradient(135deg,#0284c7,#2563eb); border:none; color:#ffffff; font-size:12px; font-weight:950; padding:0 12px; height:38px; border-radius:8px; cursor:pointer; white-space:nowrap; flex-shrink:0;">⬆️ 1번으로</button>
+                </div>
                 <div id="studioTenSlotsContainer" style="display:flex; flex-direction:column; gap:0; max-height:320px; overflow-y:auto;">
                     <!-- JS로 1~30번 입력 칸 동적 렌더링 -->
                 </div>
@@ -5961,14 +5966,10 @@
                 </div>
             </div>
 
-            <!-- 3. 은혜 나눔 (선택 사항) -->
-            <div id="studioTitleSection" style="margin-bottom:12px;">
-                <label style="color:#facc15; font-size:12.5px; font-weight:900; display:block; margin-bottom:4px;">한마디 은혜 나눔 (선택 사항)</label>
-                <input type="text" id="ytInpTitle" class="modal-input" placeholder="함께 나눌 은혜의 한마디를 적어주세요 (선택)" style="width:100%; padding:9px 12px; font-size:13px; font-weight:800; background:#0b1120; color:#e2e8f0; border:1.2px solid #334155; border-radius:8px; box-sizing:border-box;">
-            </div>
+            <input type="hidden" id="ytInpTitle" value="">
 
             <!-- 🌟 영상 등록 하기 버튼 (시간순 추가) -->
-            <button type="button" onclick="submitNewYoutubeVideo()" class="btn-submit-action" style="width:100%; height:46px; font-size:15.5px; font-weight:950; border-radius:12px; background:linear-gradient(135deg, #059669 0%, #10b981 100%); border:1.5px solid #6ee7b7; box-shadow:0 4px 18px rgba(16,185,129,0.55); color:#ffffff; cursor:pointer;">
+            <button type="button" onclick="submitNewYoutubeVideo()" class="btn-submit-action" style="width:100%; height:56px; font-size:17px; font-weight:950; border-radius:14px; background:linear-gradient(135deg, #059669 0%, #10b981 100%); border:1.5px solid #6ee7b7; box-shadow:0 4px 18px rgba(16,185,129,0.55); color:#ffffff; cursor:pointer; margin-top:4px;">
                 ✨ 시간순 영상 올리기
             </button>
         </div>
@@ -9553,6 +9554,71 @@
         box.innerHTML = html;
     }
     window.renderStudioTenSlots = renderStudioTenSlots;
+
+    function insertUrlIntoSlot1() {
+        const inp = document.getElementById('inpInsertTopSlot1');
+        if (!inp) return;
+        const raw = (inp.value || '').trim();
+        if (!raw) {
+            showToast('⚠️ 1번에 넣을 유튜브 주소를 입력해 주세요.');
+            inp.focus();
+            return;
+        }
+        const vid = extractYouTubeVideoId(raw);
+        if (!vid) {
+            showToast('⚠️ 올바른 유튜브 링크가 아닙니다.');
+            inp.focus();
+            return;
+        }
+        const cat = currentStudioUploadCategory || '말씀1';
+        if (!fixedChannelsData || typeof fixedChannelsData !== 'object') fixedChannelsData = {};
+        if (!fixedChannelsData[cat]) {
+            fixedChannelsData[cat] = (DEFAULT_FIXED_CHANNELS[cat])
+                ? JSON.parse(JSON.stringify(DEFAULT_FIXED_CHANNELS[cat]))
+                : {
+                    key: cat,
+                    title: `${cat} 예톡유튜브`,
+                    icon: '📺',
+                    slots: Array.from({length: 30}, (_, i) => ({ id: i + 1, label: `${cat} ${i + 1}`, title: '', videoId: '' }))
+                };
+        }
+        const ch = fixedChannelsData[cat];
+        if (!Array.isArray(ch.slots)) ch.slots = [];
+        ch.hasCustomTenSlots = true;
+
+        // 현재 입력창에 있는 1~30번 값을 읽어온 뒤, 새 주소를 1번(맨 앞)에 삽입하고 기존 1~29번을 한 칸씩 밀어냄
+        const currentSlots = [];
+        for (let i = 1; i <= 30; i++) {
+            const slotInp = document.getElementById(`inpStudioSlotUrl${i}`);
+            const sRaw = slotInp ? (slotInp.value || '').trim() : ((ch.slots[i - 1] && (ch.slots[i - 1].rawUrl || (ch.slots[i - 1].videoId ? `https://youtu.be/${ch.slots[i - 1].videoId}` : ''))) || '');
+            const sVid = sRaw ? extractYouTubeVideoId(sRaw) : '';
+            currentSlots.push(sVid ? { id: i, label: `${cat} ${i}`, title: `${cat} ${i}번 영상`, videoId: sVid, rawUrl: sRaw } : { id: i, label: `${cat} ${i}`, title: '', videoId: '', rawUrl: '' });
+        }
+        currentSlots.unshift({ id: 1, label: `${cat} 1`, title: `${cat} 1번 영상`, videoId: vid, rawUrl: raw });
+        ch.slots = currentSlots.slice(0, 30).map((s, idx) => ({
+            ...s,
+            id: idx + 1,
+            label: `${cat} ${idx + 1}`,
+            title: s.videoId ? `${cat} ${idx + 1}번 영상` : ''
+        }));
+
+        try {
+            let delIds = JSON.parse(localStorage.getItem('yetalk_permanently_deleted_video_ids') || '[]');
+            if (delIds.includes(vid)) {
+                delIds = delIds.filter(id => id !== vid);
+                localStorage.setItem('yetalk_permanently_deleted_video_ids', JSON.stringify(delIds));
+            }
+        } catch(e){}
+
+        saveFixedChannelsToStorageAndCloud();
+        inp.value = '';
+        renderStudioTenSlots(cat);
+        if (typeof currentActiveCategory !== 'undefined' && currentActiveCategory === cat && typeof selectAndPlayCategoryDirectly === 'function') {
+            selectAndPlayCategoryDirectly(cat);
+        }
+        showToast('✅ 1번에 추가되고 기존 영상들이 한 칸씩 내려갔습니다!');
+    }
+    window.insertUrlIntoSlot1 = insertUrlIntoSlot1;
 
     function saveStudioTenSlots() {
         const cat = currentStudioUploadCategory || '말씀1';
@@ -13672,6 +13738,8 @@ function setupShortsFeedScrollListener() {
 
     let wheelNavLock = false;
     let wheelNavTimer = null;
+    let wheelInertiaTailTimer = null;
+    let wheelMinUnlockAt = 0;
     container.addEventListener('wheel', (e) => {
         if (isTvScreenLocked) {
             e.preventDefault();
@@ -13680,21 +13748,39 @@ function setupShortsFeedScrollListener() {
         }
         if (currentTvMode === 'shorts' && shortsFeedList.length > 1) {
             e.preventDefault();
-            if (wheelNavLock || Math.abs(e.deltaY) < 12) return;
+            e.stopPropagation();
+            const absY = Math.abs(e.deltaY);
+            if (absY < 4) return;
+            const now = Date.now();
+            if (wheelNavLock) {
+                // 관성(트랙패드/부드러운 마우스 휠) 잔여 이벤트가 들어오는 동안 잠금을 연장해 1회 스크롤당 1개만 이동
+                if (wheelInertiaTailTimer) clearTimeout(wheelInertiaTailTimer);
+                const waitMs = Math.max(240, wheelMinUnlockAt - now);
+                wheelInertiaTailTimer = setTimeout(() => { wheelNavLock = false; }, waitMs);
+                return;
+            }
+            if (absY < 10) return;
             wheelNavLock = true;
+            wheelMinUnlockAt = now + 520;
+            window._isWheelJumping = true;
+            if (wheelNavTimer) clearTimeout(wheelNavTimer);
+            wheelNavTimer = setTimeout(() => { window._isWheelJumping = false; }, 560);
+            if (wheelInertiaTailTimer) clearTimeout(wheelInertiaTailTimer);
+            wheelInertiaTailTimer = setTimeout(() => { wheelNavLock = false; }, 560);
+
             const dir = e.deltaY > 0 ? 1 : -1;
             const next = Math.max(0, Math.min(shortsFeedList.length - 1, currentShortsIndex + dir));
             if (next !== currentShortsIndex) {
                 jumpToShortsSlide(next);
             }
-            if (wheelNavTimer) clearTimeout(wheelNavTimer);
-            wheelNavTimer = setTimeout(() => { wheelNavLock = false; }, 650);
         }
     }, { passive: false });
 
     container.addEventListener('scroll', () => {
         clearTimeout(scrollTimer);
+        if (window._isWheelJumping) return;
         scrollTimer = setTimeout(() => {
+            if (window._isWheelJumping) return;
             if (currentTvMode !== 'shorts') return;
             const h = container.clientHeight || window.innerHeight;
             if (h <= 0) return;
