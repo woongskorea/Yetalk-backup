@@ -695,6 +695,14 @@ function renderChurchView() {
                         ` : ''}
                     </div>
                     ${sec.id === 1 ? liveBannerHtml + (typeof renderWorshipTimesScheduleBlock === 'function' ? renderWorshipTimesScheduleBlock() : '') : ''}
+                    ${sec.id === 3 ? `
+                        <div onclick="event.stopPropagation(); goToDetailPage(3, 'churchnotice.html');" style="margin-top:14px; width:100%; max-width:320px; background:rgba(15,23,42,0.72); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.25); border-radius:14px; padding:14px 16px; pointer-events:auto; box-sizing:border-box; color:#ffffff; cursor:pointer; text-align:center;">
+                            <div style="font-size:13px; font-weight:950; color:#fde047; margin-bottom:6px;">📢 우리교회 공지알림</div>
+                            <div style="font-size:14.5px; font-weight:850; color:#ffffff; line-height:1.55; word-break:keep-all;">
+                                교회와 성도가 함께하는 우리교회앱·예톡앱에서 모두 우리교회 공지확인 할수있어요.
+                            </div>
+                        </div>
+                    ` : ''}
                     ${sec.id === 2 ? (() => {
                         const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "부산제일감리교회")).trim();
                         const qrUrl = `https://yetalk.cc/churchmain.html?churchName=${encodeURIComponent(cName)}&from=qr`;
