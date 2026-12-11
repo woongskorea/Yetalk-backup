@@ -47,7 +47,7 @@ function createDefaultSlides(catName, isWorship = false) {
     }
     if (catName === "예배") {
         return [
-            { title: "예배", verse: "신령과 진정으로 드리는 거룩한 예배", body: "주일과 주중 모든 예배 실황과 은혜의 말씀을 나눕니다.", mediaType: "video", yt: "https://youtu.be/9TtnEcppkvk", img: "https://images.unsplash.com/photo-1438232992991-995b7058bbb3?auto=format&fit=crop&w=1600&q=90" },
+            { title: "예배", verse: "신령과 진정으로 드리는 거룩한 예배", body: "주일과 주중 모든 예배 실황과 은혜의 말씀을 나눕니다.", mediaType: "image", yt: "", img: "https://images.unsplash.com/photo-1438232992991-995b7058bbb3?auto=format&fit=crop&w=1600&q=90" },
             { title: "예배", verse: "주의 말씀은 내 발의 등이요 내 길의 빛", body: "성령의 임재와 말씀의 능력을 경험하는 은혜의 축제입니다.", yt: "", img: "https://images.unsplash.com/photo-1507692049790-de58290a4334?auto=format&fit=crop&w=1600&q=90" },
             { title: "예배", verse: "살아계신 하나님을 깊이 만나는 축제", body: "뜨거운 찬양과 기도로 살아계신 하나님을 깊이 만납니다.", yt: "", img: "https://images.unsplash.com/photo-1490730141103-6cac27aaab94?auto=format&fit=crop&w=1600&q=90" }
         ];
@@ -267,9 +267,9 @@ function initChurchData() {
             const list1 = churchSlideData[1];
             if (!list1 || !Array.isArray(list1) || list1.length < 3 || list1.some(isDoctorDirtySlide) || needVerseMigration) {
                 churchSlideData[1] = createDefaultSlides("예배", false);
-            } else if (list1[0] && !list1[0].mediaType && (!list1[0].yt || list1[0].yt.includes("92oktJl3-Fo"))) {
-                list1[0].mediaType = "video";
-                list1[0].yt = "https://youtu.be/9TtnEcppkvk";
+            } else if (list1[0] && (!list1[0].yt || list1[0].yt.includes("9TtnEcppkvk") || list1[0].yt.includes("92oktJl3-Fo"))) {
+                list1[0].mediaType = "image";
+                list1[0].yt = "";
             }
         } else if (m.id === 3) {
             const list3 = churchSlideData[3];
@@ -694,7 +694,7 @@ function renderChurchView() {
                             </div>
                         ` : ''}
                     </div>
-                    ${sec.id === 1 ? liveBannerHtml : ''}
+                    ${sec.id === 1 ? liveBannerHtml + (typeof renderWorshipTimesScheduleBlock === 'function' ? renderWorshipTimesScheduleBlock() : '') : ''}
                     ${sec.id === 2 ? (() => {
                         const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "부산제일감리교회")).trim();
                         const qrUrl = `https://yetalk.cc/churchmain.html?churchName=${encodeURIComponent(cName)}&from=qr`;
@@ -731,11 +731,11 @@ function renderChurchView() {
                         </div>
                     ` : ''}
 
-                    <!-- 🌟 [사용자 요청] 이미지 바탕 맨 아래에 포함된 한줄 5대 메뉴 (예톡TV, 복음, 구원, 오시는길, 헌금) -->
+                    <!-- 🌟 [사용자 요청] 이미지 바탕 맨 아래에 포함된 한줄 5대 메뉴 (예톡홈, 복음, 구원, 오시는길, 헌금) -->
                     <div class="card-embedded-quick-nav">
-                        <button type="button" class="c-quick-nav-btn" onclick="event.stopPropagation(); handleBottomNav('tv');" title="예톡TV 숏폼 보기">
-                            <span class="c-quick-icon">📺</span>
-                            <span class="c-quick-label">예톡TV</span>
+                        <button type="button" class="c-quick-nav-btn" onclick="event.stopPropagation(); handleBottomNav('tv');" title="예톡 홈으로 이동">
+                            <span class="c-quick-icon">🏠</span>
+                            <span class="c-quick-label">예톡홈</span>
                         </button>
                         <button type="button" class="c-quick-nav-btn" onclick="event.stopPropagation(); handleBottomNav('gospel');" title="복음 말씀">
                             <span class="c-quick-icon">📖</span>
@@ -862,7 +862,7 @@ function updateSlideContent(secId, idx) {
         if (prayBannerEl) prayBannerEl.style.display = "none";
     } else {
         const ytId = extractChurchCardYtId(cur.yt);
-        const useVideo = (cur.mediaType === "video" && !!ytId) || (secId === 1 && idx === 0 && cur.mediaType !== "image" && !!ytId);
+        const useVideo = (cur.mediaType === "video" && !!ytId);
         if (prayBannerEl) {
             prayBannerEl.style.display = (idx === 0 && !useVideo) ? "flex" : "none";
         }
@@ -1298,7 +1298,10 @@ function openCurrentSlideEdit() {
     document.getElementById("prevFirstCardImg").src = tempEditImgBase64;
 
     const savedYt = (cur.yt || "").trim();
-    const isDefaultVideo = (cur.mediaType === "video") || (activeSecId === 1 && slideIdx === 0 && cur.mediaType !== "image");
+    const isWorshipFirst = (activeSecId === 1 && slideIdx === 0);
+    const mediaTypeSec = document.getElementById("editMediaTypeSection");
+    if (mediaTypeSec) mediaTypeSec.style.display = isWorshipFirst ? "none" : "block";
+    const isDefaultVideo = !isWorshipFirst && (cur.mediaType === "video");
     setEditModalMediaType(isDefaultVideo ? "video" : "image");
 
     const inpYt = document.getElementById("inpCardYt");
@@ -1715,7 +1718,160 @@ document.addEventListener("DOMContentLoaded", () => {
     if (typeof syncChurchFromCloud === "function") {
         syncChurchFromCloud();
     }
+    if (typeof initChurchBackGuard === "function") initChurchBackGuard();
+    if (typeof checkAndShowChurchCustomPopup === "function") setTimeout(checkAndShowChurchCustomPopup, 450);
 });
+
+// 🌟 [사용자 요청] 예배 첫 화면 세로 4줄 예배 시간표 (주일예배 / 수요예배 / 금요기도회 / 새벽기도회) + 관리자/부관리자 바로 수정
+function getChurchWorshipTimesKey() {
+    const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "예톡교회")).trim();
+    return "yetalk_church_worship_times_" + cName.replace(/[^a-zA-Z0-9가-힣]/g, "_");
+}
+function getChurchWorshipTimesData() {
+    const def = {
+        sunday: "주일 오전 11:00",
+        wed: "수요일 저녁 7:30",
+        fri: "금요일 밤 8:30",
+        dawn: "매일 새벽 5:30"
+    };
+    try {
+        const raw = localStorage.getItem(getChurchWorshipTimesKey());
+        if (raw) return Object.assign({}, def, JSON.parse(raw));
+    } catch(e) {}
+    return def;
+}
+function renderWorshipTimesScheduleBlock() {
+    const t = getChurchWorshipTimesData();
+    const canEdit = (typeof checkIsSubAdminOrAbove === "function" && checkIsSubAdminOrAbove());
+    const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    return `
+        <div id="worshipScheduleBlock_1" onclick="event.stopPropagation();" style="margin-top:12px; width:100%; max-width:320px; background:rgba(15,23,42,0.72); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.25); border-radius:14px; padding:11px 14px; pointer-events:auto; box-sizing:border-box; color:#ffffff;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; border-bottom:1px solid rgba(255,255,255,0.18); padding-bottom:5px;">
+                <span style="font-size:13px; font-weight:950; color:#fde047;">⛪ 예배 안내 (클릭 시 예배실 입장)</span>
+                ${canEdit ? `<button type="button" id="btnToggleWorshipTimeEdit" onclick="event.stopPropagation(); toggleInlineWorshipTimeEdit();" style="background:rgba(2,132,199,0.9); color:#fff; border:none; border-radius:6px; padding:3px 8px; font-size:11.5px; font-weight:900; cursor:pointer;">✏️ 시간수정</button>` : ''}
+            </div>
+            <div id="worshipTimesDisplayRows" onclick="event.stopPropagation(); goToDetailPage(1, 'churchworship.html');" style="display:flex; flex-direction:column; gap:5px; cursor:pointer;">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">주일예배</span><strong style="color:#ffffff; font-weight:950;">${esc(t.sunday)}</strong></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">수요예배</span><strong style="color:#ffffff; font-weight:950;">${esc(t.wed)}</strong></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">금요기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(t.fri)}</strong></div>
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">새벽기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(t.dawn)}</strong></div>
+            </div>
+            <div id="worshipTimesEditRows" style="display:none; flex-direction:column; gap:6px;">
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:72px; font-size:12.5px; color:#bae6fd; font-weight:850;">주일예배</span><input type="text" id="inpWtSunday" value="${esc(t.sunday)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:72px; font-size:12.5px; color:#bae6fd; font-weight:850;">수요예배</span><input type="text" id="inpWtWed" value="${esc(t.wed)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:72px; font-size:12.5px; color:#bae6fd; font-weight:850;">금요기도회</span><input type="text" id="inpWtFri" value="${esc(t.fri)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <div style="display:flex; align-items:center; gap:6px;"><span style="min-width:72px; font-size:12.5px; color:#bae6fd; font-weight:850;">새벽기도회</span><input type="text" id="inpWtDawn" value="${esc(t.dawn)}" style="flex:1; min-width:0; padding:5px 8px; border-radius:6px; border:1px solid #38bdf8; background:#fff; color:#0f172a; font-size:12.5px; font-weight:800;"></div>
+                <button type="button" onclick="event.stopPropagation(); saveInlineWorshipTimes();" style="margin-top:2px; width:100%; padding:7px; border-radius:8px; border:none; background:#10b981; color:#fff; font-size:13px; font-weight:950; cursor:pointer;">💾 예배 시간 저장</button>
+            </div>
+        </div>
+    `;
+}
+window.renderWorshipTimesScheduleBlock = renderWorshipTimesScheduleBlock;
+
+function toggleInlineWorshipTimeEdit() {
+    if (typeof checkIsSubAdminOrAbove === "function" && !checkIsSubAdminOrAbove()) return;
+    const disp = document.getElementById("worshipTimesDisplayRows");
+    const edit = document.getElementById("worshipTimesEditRows");
+    const btn = document.getElementById("btnToggleWorshipTimeEdit");
+    if (!disp || !edit) return;
+    const isEditing = (edit.style.display === "flex");
+    disp.style.display = isEditing ? "flex" : "none";
+    edit.style.display = isEditing ? "none" : "flex";
+    if (btn) btn.innerText = isEditing ? "✏️ 시간수정" : "취소";
+}
+window.toggleInlineWorshipTimeEdit = toggleInlineWorshipTimeEdit;
+
+function saveInlineWorshipTimes() {
+    if (typeof checkIsSubAdminOrAbove === "function" && !checkIsSubAdminOrAbove()) return;
+    const data = {
+        sunday: (document.getElementById("inpWtSunday")?.value || "").trim() || "주일 오전 11:00",
+        wed: (document.getElementById("inpWtWed")?.value || "").trim() || "수요일 저녁 7:30",
+        fri: (document.getElementById("inpWtFri")?.value || "").trim() || "금요일 밤 8:30",
+        dawn: (document.getElementById("inpWtDawn")?.value || "").trim() || "매일 새벽 5:30"
+    };
+    localStorage.setItem(getChurchWorshipTimesKey(), JSON.stringify(data));
+    const disp = document.getElementById("worshipTimesDisplayRows");
+    const edit = document.getElementById("worshipTimesEditRows");
+    const btn = document.getElementById("btnToggleWorshipTimeEdit");
+    if (disp) {
+        const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        disp.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">주일예배</span><strong style="color:#ffffff; font-weight:950;">${esc(data.sunday)}</strong></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">수요예배</span><strong style="color:#ffffff; font-weight:950;">${esc(data.wed)}</strong></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">금요기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(data.fri)}</strong></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; font-size:13.5px;"><span style="color:#bae6fd; font-weight:850;">새벽기도회</span><strong style="color:#ffffff; font-weight:950;">${esc(data.dawn)}</strong></div>
+        `;
+        disp.style.display = "flex";
+    }
+    if (edit) edit.style.display = "none";
+    if (btn) btn.innerText = "✏️ 시간수정";
+    if (typeof showToast === "function") showToast("✅ 예배 시간이 저장되었습니다!");
+}
+window.saveInlineWorshipTimes = saveInlineWorshipTimes;
+
+// 🌟 [사용자 요청] 교회앱에서 하단 뒤로가기해도 예톡 메인홈(index.html)으로 바로 빠져나가지 않도록 보호
+function initChurchBackGuard() {
+    try {
+        history.pushState({ yetalkChurchGuard: true }, "", location.href);
+        window.addEventListener("popstate", () => {
+            // 열려있는 모달이 있으면 먼저 닫기
+            const modals = document.querySelectorAll(".modal-overlay");
+            let closedModal = false;
+            modals.forEach(m => {
+                if (m.style.display === "flex" || m.style.display === "block") {
+                    m.style.display = "none";
+                    closedModal = true;
+                }
+            });
+            history.pushState({ yetalkChurchGuard: true }, "", location.href);
+            if (!closedModal) {
+                if (typeof activeSecId !== "undefined" && activeSecId !== 0 && typeof handleChurchNavTab === "function") {
+                    handleChurchNavTab(0);
+                } else if (typeof showToast === "function") {
+                    showToast("⛪ 우리교회 앱 화면입니다. 예톡으로 가시려면 하단 [예톡홈]을 눌러주세요.");
+                }
+            }
+        });
+    } catch(e) {}
+}
+
+// 🌟 [사용자 요청] 관리실에서 올린 교회 팝업 공지 (이미지 + 글) 표시
+function checkAndShowChurchCustomPopup() {
+    try {
+        const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "")).trim();
+        if (!cName) return;
+        const cKey = cName.replace(/[^a-zA-Z0-9가-힣]/g, "_");
+        const raw = localStorage.getItem("yetalk_church_popup_" + cKey);
+        if (!raw) return;
+        const pop = JSON.parse(raw);
+        if (!pop || !pop.active || (!pop.title && !pop.content && !pop.img)) return;
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (localStorage.getItem("yetalk_church_popup_dismiss_" + cKey) === todayStr) return;
+
+        let overlay = document.getElementById("churchCustomPopupOverlay");
+        if (!overlay) {
+            overlay = document.createElement("div");
+            overlay.id = "churchCustomPopupOverlay";
+            overlay.style.cssText = "position:fixed; inset:0; background:rgba(15,23,42,0.68); z-index:25000; display:flex; align-items:center; justify-content:center; padding:16px;";
+            document.body.appendChild(overlay);
+        }
+        const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
+        overlay.innerHTML = `
+            <div style="width:100%; max-width:380px; background:#ffffff; border-radius:20px; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,0.35); display:flex; flex-direction:column;">
+                ${pop.img ? `<img src="${pop.img}" alt="교회 팝업" style="width:100%; max-height:260px; object-fit:cover; display:block;">` : ''}
+                <div style="padding:18px 16px 14px 16px;">
+                    ${pop.title ? `<h3 style="margin:0 0 8px 0; font-size:17px; font-weight:950; color:#0f172a; line-height:1.35;">${esc(pop.title)}</h3>` : ''}
+                    ${pop.content ? `<div style="font-size:14px; color:#334155; font-weight:650; line-height:1.55; max-height:200px; overflow-y:auto;">${esc(pop.content)}</div>` : ''}
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; border-top:1px solid #e2e8f0;">
+                    <button type="button" onclick="localStorage.setItem('yetalk_church_popup_dismiss_${cKey}','${todayStr}'); document.getElementById('churchCustomPopupOverlay').style.display='none';" style="padding:13px; border:none; border-right:1px solid #e2e8f0; background:#f8fafc; color:#475569; font-size:13.5px; font-weight:850; cursor:pointer;">오늘 하루 안 보기</button>
+                    <button type="button" onclick="document.getElementById('churchCustomPopupOverlay').style.display='none';" style="padding:13px; border:none; background:#ffffff; color:#0284c7; font-size:14px; font-weight:950; cursor:pointer;">닫기</button>
+                </div>
+            </div>
+        `;
+        overlay.style.display = "flex";
+    } catch(e) {}
+}
 
 // 🌟 다른 화면/페이지/예톡홈 이동 시 교회 카드 유튜브 소리 즉시 차단
 window.addEventListener("pagehide", () => stopOtherCardVideos(-1));
