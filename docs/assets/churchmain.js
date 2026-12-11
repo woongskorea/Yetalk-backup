@@ -1111,15 +1111,93 @@ function handleBottomNav(type) {
     }
 }
 
+function getChurchReceiverStorageKey() {
+    const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "예톡교회")).trim();
+    return "yetalk_church_receiver_account_" + cName.replace(/[^a-zA-Z0-9가-힣]/g, "_");
+}
+function getChurchOfferingLogsKey() {
+    const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "예톡교회")).trim();
+    return "yetalk_church_offering_logs_" + cName.replace(/[^a-zA-Z0-9가-힣]/g, "_");
+}
+function getSavedChurchReceiverAccount() {
+    const cName = getCleanChurchName();
+    try {
+        const raw = localStorage.getItem(getChurchReceiverStorageKey());
+        if (raw) {
+            const p = JSON.parse(raw);
+            return {
+                name: p.name || cName,
+                bank: p.bank || "",
+                acc: p.acc || "",
+                holder: p.holder || cName
+            };
+        }
+    } catch(e) {}
+    return {
+        name: cName,
+        bank: localStorage.getItem("yetalkChurchBank") || "",
+        acc: localStorage.getItem("yetalkChurchAcc") || "",
+        holder: localStorage.getItem("yetalkChurchHolder") || cName
+    };
+}
+function setOfferingTypeChip(val) {
+    const inp = document.getElementById("churchOfferingType");
+    if (inp) inp.value = val;
+}
+window.setOfferingTypeChip = setOfferingTypeChip;
+
+function recordChurchOfferingLog(giverName, offeringType, amount) {
+    try {
+        const cName = getCleanChurchName();
+        const key = getChurchOfferingLogsKey();
+        let logs = [];
+        try { logs = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) { logs = []; }
+        if (!Array.isArray(logs)) logs = [];
+        const now = new Date();
+        const dateText = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        logs.unshift({
+            id: "off_" + Date.now(),
+            churchName: cName,
+            name: (giverName || "성도").trim(),
+            offeringType: (offeringType || "주일헌금").trim(),
+            amount: String(amount || "").trim(),
+            dateText,
+            createdAt: Date.now()
+        });
+        localStorage.setItem(key, JSON.stringify(logs.slice(0, 200)));
+    } catch(e) {}
+}
+
 function openChurchOfferingModal() {
     document.getElementById("churchGiverName").value = localStorage.getItem("yetalkUserId") || localStorage.getItem("yetalkUserName") || "최예톡";
-    document.getElementById("churchGiverBank").value = localStorage.getItem("yetalkGiverBank") || "국민은행";
+    const savedBank = localStorage.getItem("yetalkGiverBank") || "국민은행";
+    document.getElementById("churchGiverBank").value = savedBank;
     document.getElementById("churchGiverAcc").value = localStorage.getItem("yetalkGiverAcc") || "";
+    const typeEl = document.getElementById("churchOfferingType");
+    if (typeEl && !typeEl.value) typeEl.value = "주일헌금";
 
-    document.getElementById("churchReceiverName").value = getCleanChurchName();
-    document.getElementById("churchReceiverBank").value = localStorage.getItem("yetalkChurchBank") || "농협";
-    document.getElementById("churchReceiverAcc").value = localStorage.getItem("yetalkChurchAcc") || "302-1234-5678-91";
-    document.getElementById("churchReceiverHolder").value = localStorage.getItem("yetalkChurchHolder") || "예톡행복한교회";
+    const rec = getSavedChurchReceiverAccount();
+    document.getElementById("churchReceiverName").value = rec.name;
+    document.getElementById("churchReceiverBank").value = rec.bank || "농협";
+    document.getElementById("churchReceiverAcc").value = rec.acc || "";
+    document.getElementById("churchReceiverHolder").value = rec.holder || rec.name;
+
+    const isAdmin = (typeof checkIsSubAdminOrAbove === "function" && checkIsSubAdminOrAbove());
+    const btnSaveRec = document.getElementById("btnSaveChurchReceiverAcc");
+    const editFields = document.getElementById("churchReceiverEditFields");
+    const readonlyView = document.getElementById("churchReceiverReadonlyView");
+    if (btnSaveRec) btnSaveRec.style.display = isAdmin ? "inline-block" : "none";
+    if (editFields) editFields.style.display = isAdmin ? "block" : "none";
+    if (readonlyView) {
+        readonlyView.style.display = isAdmin ? "none" : "block";
+        if (rec.acc) {
+            readonlyView.innerHTML = `<span style="color:#0284c7;">${rec.name}</span> · <strong>${rec.bank}</strong> <span style="color:#0f172a;">${rec.acc}</span> <span style="color:#64748b; font-size:12px;">(예금주: ${rec.holder})</span>`;
+        } else {
+            readonlyView.innerHTML = `<span style="color:#dc2626;">아직 교회 계좌가 등록되지 않았습니다. (관리자·부관리자가 미리 등록하면 자동으로 표시됩니다)</span>`;
+        }
+    }
+
+    renderChurchBankTabs(savedBank);
 
     const savedPin = localStorage.getItem("yetalk_church_offering_pin") || localStorage.getItem("yetalkOfferingPin") || "";
     const pinEl = document.getElementById("churchOfferingPw");
@@ -1136,41 +1214,91 @@ function saveGiverInfo() {
 }
 
 function saveChurchReceiverInfo() {
-    let rName = document.getElementById("churchReceiverName").value.trim();
-    if (!rName || rName.includes("움직이는") || rName.includes("김예톡") || rName.includes("최예톡")) {
-        rName = "예톡행복한교회";
+    if (typeof checkIsSubAdminOrAbove === "function" && !checkIsSubAdminOrAbove()) {
+        showToast("🔒 교회 계좌는 관리자 또는 부관리자만 수정할 수 있습니다.");
+        return;
     }
-    localStorage.setItem("yetalkChurchName", rName);
-    localStorage.setItem("yetalkChurchBank", document.getElementById("churchReceiverBank").value.trim());
-    localStorage.setItem("yetalkChurchAcc", document.getElementById("churchReceiverAcc").value.trim());
-    localStorage.setItem("yetalkChurchHolder", document.getElementById("churchReceiverHolder").value.trim());
-    showToast("✨ 교회 계좌 정보가 저장되었습니다!");
+    let rName = document.getElementById("churchReceiverName").value.trim() || getCleanChurchName();
+    const rBank = document.getElementById("churchReceiverBank").value.trim();
+    const rAcc = document.getElementById("churchReceiverAcc").value.trim();
+    const rHolder = document.getElementById("churchReceiverHolder").value.trim() || rName;
+    localStorage.setItem(getChurchReceiverStorageKey(), JSON.stringify({ name: rName, bank: rBank, acc: rAcc, holder: rHolder }));
+    localStorage.setItem("yetalkChurchBank", rBank);
+    localStorage.setItem("yetalkChurchAcc", rAcc);
+    localStorage.setItem("yetalkChurchHolder", rHolder);
+    showToast("✨ 교회 계좌 정보가 저장되어 성도님들께 공통 적용됩니다!");
 }
 
 const CHURCH_BANK_MAP = {
-    "국민은행": { scheme: "kbbank://", pkg: "com.kbstar.kbbank", name: "KB스타뱅킹" },
-    "농협은행": { scheme: "nhapplink://", pkg: "nh.smart.banking", name: "NH스마트뱅킹" },
-    "신한은행": { scheme: "shinhan-sr-sol://", pkg: "com.shinhan.sbanking", name: "신한 SOL뱅크" },
-    "우리은행": { scheme: "wooribank://", pkg: "com.wooribank.smart.npib", name: "우리WON뱅킹" },
-    "하나은행": { scheme: "hana1q://", pkg: "com.kebhana.hananbank", name: "하나원큐" },
-    "카카오뱅크": { scheme: "kakaobank://", pkg: "com.kakaobank.channel", name: "카카오뱅크" },
-    "토스뱅크": { scheme: "supertoss://", pkg: "viva.republica.toss", name: "토스" },
-    "케이뱅크": { scheme: "kbank://", pkg: "com.kbankwith.smartbank", name: "케이뱅크" },
-    "기업은행": { scheme: "ibk://", pkg: "com.ibk.neobanking", name: "i-ONE Bank(기업은행)" },
-    "SC제일은행": { scheme: "scbank://", pkg: "com.scfirstbank.breeze", name: "SC제일은행" },
-    "우체국": { scheme: "epost://", pkg: "com.epost.psns.sbanking", name: "우체국스마트뱅킹" },
-    "새마을금고": { scheme: "kfcc://", pkg: "kr.co.kfcc.mobile", name: "MG더뱅킹" },
-    "신협": { scheme: "cu://", pkg: "kr.co.cu.smartbank", name: "신협ON뱅크" },
-    "수협은행": { scheme: "suhyup://", pkg: "com.suhyup.psb", name: "수협헤이뱅크" },
-    "부산은행": { scheme: "bsbank://", pkg: "com.bsbank.smartbank", name: "부산은행" },
-    "대구은행": { scheme: "dgb://", pkg: "com.dgb.bmap", name: "iM뱅크" },
-    "경남은행": { scheme: "knbank://", pkg: "com.knbank.maru", name: "경남은행" },
-    "광주은행": { scheme: "kjbank://", pkg: "com.kjbank.smart", name: "광주은행" },
-    "전북은행": { scheme: "jbbank://", pkg: "com.jbbank.mbs", name: "전북은행" },
-    "제주은행": { scheme: "jejubank://", pkg: "com.shinhan.jejubank", name: "제주은행" },
-    "KDB산업은행": { scheme: "kdb://", pkg: "com.kdb.smart", name: "스마트KDB" },
-    "산림조합": { scheme: "nfcf://", pkg: "kr.co.nfcf.smartbank", name: "산림조합" }
+    "국민은행": { short: "KB국민", scheme: "kbbank://", pkg: "com.kbstar.kbbank", name: "KB스타뱅킹" },
+    "농협은행": { short: "NH농협", scheme: "nhapplink://", pkg: "nh.smart.banking", name: "NH스마트뱅킹" },
+    "신한은행": { short: "신한", scheme: "shinhan-sr-sol://", pkg: "com.shinhan.sbanking", name: "신한 SOL뱅크" },
+    "우리은행": { short: "우리", scheme: "wooribank://", pkg: "com.wooribank.smart.npib", name: "우리WON뱅킹" },
+    "하나은행": { short: "하나", scheme: "hana1q://", pkg: "com.kebhana.hananbank", name: "하나원큐" },
+    "카카오뱅크": { short: "카카오", scheme: "kakaobank://", pkg: "com.kakaobank.channel", name: "카카오뱅크" },
+    "토스뱅크": { short: "토스", scheme: "supertoss://", pkg: "viva.republica.toss", name: "토스" },
+    "케이뱅크": { short: "케이", scheme: "kbank://", pkg: "com.kbankwith.smartbank", name: "케이뱅크" },
+    "기업은행": { short: "IBK기업", scheme: "ibk://", pkg: "com.ibk.neobanking", name: "i-ONE Bank" },
+    "SC제일은행": { short: "SC제일", scheme: "scbank://", pkg: "com.scfirstbank.breeze", name: "SC제일은행" },
+    "우체국": { short: "우체국", scheme: "epost://", pkg: "com.epost.psns.sbanking", name: "우체국스마트" },
+    "새마을금고": { short: "MG새마을", scheme: "kfcc://", pkg: "kr.co.kfcc.mobile", name: "MG더뱅킹" },
+    "신협": { short: "신협", scheme: "cu://", pkg: "kr.co.cu.smartbank", name: "신협ON뱅크" },
+    "수협은행": { short: "수협", scheme: "suhyup://", pkg: "com.suhyup.psb", name: "수협헤이뱅크" },
+    "부산은행": { short: "부산", scheme: "bsbank://", pkg: "com.bsbank.smartbank", name: "부산은행" },
+    "대구은행": { short: "iM대구", scheme: "dgb://", pkg: "com.dgb.bmap", name: "iM뱅크" },
+    "경남은행": { short: "경남", scheme: "knbank://", pkg: "com.knbank.maru", name: "경남은행" },
+    "광주은행": { short: "광주", scheme: "kjbank://", pkg: "com.kjbank.smart", name: "광주은행" },
+    "전북은행": { short: "전북", scheme: "jbbank://", pkg: "com.jbbank.mbs", name: "전북은행" },
+    "제주은행": { short: "제주", scheme: "jejubank://", pkg: "com.shinhan.jejubank", name: "제주은행" },
+    "KDB산업은행": { short: "KDB산업", scheme: "kdb://", pkg: "com.kdb.smart", name: "스마트KDB" },
+    "산림조합": { short: "산림조합", scheme: "nfcf://", pkg: "kr.co.nfcf.smartbank", name: "산림조합" },
+    "씨티은행": { short: "씨티", scheme: "citimobile://", pkg: "kr.co.citibank.citimobile", name: "씨티모바일" },
+    "저축은행": { short: "SB톡톡", scheme: "sbtalktalk://", pkg: "com.fsb.sbtalk", name: "SB톡톡플러스" }
 };
+
+function renderChurchBankTabs(selectedBank) {
+    const box = document.getElementById("churchGiverBankTabs");
+    if (!box) return;
+    box.innerHTML = Object.keys(CHURCH_BANK_MAP).map(key => {
+        const b = CHURCH_BANK_MAP[key];
+        const isSel = (key === selectedBank);
+        return `<button type="button" onclick="selectAndOpenBankTab('${key}')" style="padding:6px 2px; border-radius:7px; border:${isSel ? '1.5px solid #0284c7' : '1px solid #cbd5e1'}; background:${isSel ? '#0284c7' : '#ffffff'}; color:${isSel ? '#ffffff' : '#0f172a'}; font-size:11px; font-weight:${isSel ? '950' : '800'}; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${b.short}</button>`;
+    }).join("");
+}
+
+function launchBankAppByKey(bankKey) {
+    const bankInfo = CHURCH_BANK_MAP[bankKey] || CHURCH_BANK_MAP["국민은행"];
+    if (!bankInfo) return;
+    try {
+        window.location.href = `intent://#Intent;package=${bankInfo.pkg};end;`;
+    } catch(e) {
+        if (bankInfo.scheme) window.location.href = bankInfo.scheme;
+    }
+}
+
+function selectAndOpenBankTab(bankKey) {
+    const inp = document.getElementById("churchGiverBank");
+    if (inp) inp.value = bankKey;
+    localStorage.setItem("yetalkGiverBank", bankKey);
+    renderChurchBankTabs(bankKey);
+
+    const acc = (document.getElementById("churchReceiverAcc")?.value || "").trim();
+    const bank = (document.getElementById("churchReceiverBank")?.value || "").trim();
+    const giverName = (document.getElementById("churchGiverName")?.value || "").trim();
+    const offeringType = (document.getElementById("churchOfferingType")?.value || "주일헌금").trim();
+    const amount = (document.getElementById("churchOfferingAmount")?.value || "").trim();
+
+    if (acc && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(acc).catch(()=>{});
+    }
+    if (giverName) {
+        recordChurchOfferingLog(giverName, offeringType, amount);
+    }
+    const bName = CHURCH_BANK_MAP[bankKey]?.name || bankKey;
+    showToast(acc ? `📋 [${bank} ${acc}] 복사 완료! [${bName}] 앱을 엽니다...` : `📱 [${bName}] 앱을 엽니다...`);
+    setTimeout(() => launchBankAppByKey(bankKey), 450);
+}
+window.selectAndOpenBankTab = selectAndOpenBankTab;
 
 function copyChurchAccountOnly() {
     const acc = (document.getElementById("churchReceiverAcc")?.value || "302-1234-5678-91").trim();
@@ -1202,6 +1330,9 @@ function openTossDirectOffering() {
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(acc);
     }
+    const giverName = (document.getElementById("churchGiverName")?.value || "").trim();
+    const offeringType = (document.getElementById("churchOfferingType")?.value || "주일헌금").trim();
+    recordChurchOfferingLog(giverName, offeringType, amount);
     closeModal("churchOfferingModal");
     showToast("⚡ 토스 앱으로 안전하게 연결합니다...");
 
@@ -1242,10 +1373,13 @@ function submitChurchOffering() {
         localStorage.setItem("yetalkOfferingPin", enteredPin);
     }
 
-    // 1. 스마트 클립보드 계좌 자동 복사 (은행앱 실행 시 자동 감지)
+    // 1. 스마트 클립보드 계좌 자동 복사 + 헌금 기록 저장 (관리실 확인용)
     if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(acc);
     }
+    const giverName = (document.getElementById("churchGiverName")?.value || "").trim();
+    const offeringType = (document.getElementById("churchOfferingType")?.value || "주일헌금").trim();
+    recordChurchOfferingLog(giverName, offeringType, amount);
 
     closeModal("churchOfferingModal");
     showToast(`📋 [${bank} ${acc}] 계좌 복사 완료! [${giverBank}] 앱으로 연결합니다...`);

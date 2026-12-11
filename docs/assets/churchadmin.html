@@ -66,27 +66,29 @@
             cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
         }
 
-        /* 2. 🌟 대시보드 요약 카드 (전체 성도 수 & 오늘 가입 성도 수 - 클릭 시 즉시 필터링 이동) */
+        /* 2. 🌟 대시보드 요약 카드 (심플 3열: 전체등록 · 오늘가입 · 온라인헌금 - 터치 시 자세히 보기) */
         .dashboard-stats-grid {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-            padding: 14px 14px 8px 14px;
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+            padding: 10px 14px 4px 14px;
         }
         .stat-card {
-            background: #ffffff; border: 1.5px solid var(--border-line); border-radius: 14px;
-            padding: 14px 12px; display: flex; flex-direction: column; gap: 3px; box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-            cursor: pointer; transition: all 0.18s ease; user-select: none;
+            background: #ffffff; border: 1.5px solid var(--border-line); border-radius: 12px;
+            padding: 9px 8px; display: flex; flex-direction: column; gap: 2px; box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+            cursor: pointer; transition: all 0.18s ease; user-select: none; text-align: center; align-items: center;
         }
         .stat-card:active { transform: scale(0.97); }
         .stat-card.member { border-color: #bae6fd; background: linear-gradient(180deg, #ffffff, #f0f9ff); }
         .stat-card.today { border-color: #fde68a; background: linear-gradient(180deg, #ffffff, #fefce8); }
+        .stat-card.offering { border-color: #a7f3d0; background: linear-gradient(180deg, #ffffff, #ecfdf5); }
 
-        .stat-label { font-size: 12px; font-weight: 850; color: var(--text-sub); display: flex; align-items: center; gap: 5px; }
-        .stat-num-row { display: flex; align-items: baseline; gap: 4px; margin-top: 2px; }
-        .stat-num { font-size: 26px; font-weight: 950; line-height: 1; }
+        .stat-label { font-size: 11px; font-weight: 900; color: var(--text-sub); display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+        .stat-num-row { display: flex; align-items: baseline; justify-content: center; gap: 2px; margin-top: 1px; }
+        .stat-num { font-size: 20px; font-weight: 950; line-height: 1.1; }
         .stat-card.member .stat-num { color: #0284c7; }
         .stat-card.today .stat-num { color: #d97706; }
-        .stat-unit { font-size: 13px; font-weight: 800; color: var(--text-sub); }
-        .stat-click-hint { font-size: 10.5px; color: #64748b; font-weight: 750; margin-top: 2px; }
+        .stat-card.offering .stat-num { color: #059669; }
+        .stat-unit { font-size: 11.5px; font-weight: 850; color: var(--text-sub); }
+        .stat-click-hint { font-size: 10px; color: #64748b; font-weight: 800; margin-top: 1px; white-space: nowrap; }
 
         /* 2.5 2대 기도음악 관리 섹션 */
         .admin-music-section {
@@ -241,25 +243,62 @@
         </button>
     </header>
 
-    <!-- 2. 🌟 대시보드 요약 (전체 등록 성도 & 오늘 가입 성도 - 터치 시 즉시 필터링 이동) -->
+    <!-- 2. 🌟 심플 대시보드 요약 (전체등록 · 오늘가입 · 온라인헌금 - 클릭 시 자세히 보기) -->
     <section class="dashboard-stats-grid">
-        <div class="stat-card member" onclick="filterMemberView('all')" title="터치 시 전체 성도 명단으로 바로 이동">
-            <span class="stat-label">👥 전체 등록 성도</span>
+        <div class="stat-card member" onclick="filterMemberView('all')" title="터치 시 전체 성도 명단 보기">
+            <span class="stat-label">👥 전체등록</span>
             <div class="stat-num-row">
                 <span class="stat-num" id="dispTotalMembers">0</span>
                 <span class="stat-unit">명</span>
             </div>
-            <span class="stat-click-hint">👇 터치 시 전체 명단 보기</span>
+            <span class="stat-click-hint">👆 자세히 →</span>
         </div>
-        <div class="stat-card today" onclick="filterMemberView('today')" title="터치 시 오늘 가입 성도 명단으로 바로 이동">
-            <span class="stat-label">✨ 오늘 가입 성도</span>
+        <div class="stat-card today" onclick="filterMemberView('today')" title="터치 시 오늘 가입 성도 보기">
+            <span class="stat-label">✨ 오늘가입</span>
             <div class="stat-num-row">
                 <span class="stat-num" id="dispTodayJoinedMembers">0</span>
                 <span class="stat-unit">명</span>
             </div>
-            <span class="stat-click-hint">👇 터치 시 오늘 가입자 보기</span>
+            <span class="stat-click-hint">👆 자세히 →</span>
+        </div>
+        <div class="stat-card offering" onclick="openChurchOfferingAdminModal()" title="터치 시 온라인 헌금 내역 및 계좌 설정">
+            <span class="stat-label">💰 온라인헌금</span>
+            <div class="stat-num-row">
+                <span class="stat-num" id="dispOfferingCount">0</span>
+                <span class="stat-unit">건</span>
+            </div>
+            <span class="stat-click-hint">👆 헌금확인 →</span>
         </div>
     </section>
+
+    <!-- 💰 온라인 헌금 확인 & 교회 계좌 설정 모달 -->
+    <div id="churchOfferingAdminModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.58); z-index:20000; align-items:center; justify-content:center; padding:14px;">
+        <div style="width:100%; max-width:440px; max-height:88vh; overflow-y:auto; background:#ffffff; border-radius:18px; padding:18px 16px; box-shadow:0 14px 36px rgba(0,0,0,0.28); display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #e2e8f0; padding-bottom:8px;">
+                <strong style="font-size:16.5px; font-weight:950; color:#059669;">💰 온라인 헌금 확인 &amp; 계좌 설정</strong>
+                <button type="button" onclick="document.getElementById('churchOfferingAdminModal').style.display='none';" style="background:none; border:none; font-size:22px; color:#64748b; cursor:pointer;">✕</button>
+            </div>
+            <div style="padding-bottom:10px; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; gap:6px;">
+                <strong style="font-size:13.5px; color:#b45309;">🏛️ 받는 분 (우리교회 헌금 계좌 미리 등록)</strong>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+                    <input type="text" id="inpAdminRecBank" class="m-input" placeholder="은행명 (예: 농협)" style="font-size:13px;">
+                    <input type="text" id="inpAdminRecHolder" class="m-input" placeholder="예금주 (교회명)" style="font-size:13px;">
+                </div>
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="inpAdminRecAcc" class="m-input" placeholder="교회 계좌번호 (- 포함/제외)" style="flex:1; font-size:13px;">
+                    <button type="button" onclick="saveAdminChurchReceiverAccount()" style="background:#f59e0b; color:#fff; border:none; border-radius:8px; padding:0 14px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">저장</button>
+                </div>
+            </div>
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <strong style="font-size:13.5px; color:#0f172a;">📋 성도 온라인 헌금 내역 (성함 · 헌금종류 · 금액)</strong>
+                </div>
+                <div id="adminOfferingLogList" style="display:flex; flex-direction:column; max-height:280px; overflow-y:auto;">
+                    <!-- JS 렌더링 -->
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- 2.5 🌟 우리교회 팝업 공지 설정 (그림 이미지 + 글 포함) -->
     <section class="admin-music-section" style="gap:10px;">
@@ -435,6 +474,70 @@
         const masterPraise = localStorage.getItem("yetalk_master_bg_music_praise") || "https://www.youtube.com/watch?v=jfKfPfyJRdk";
 
         loadChurchPopupConfig();
+        updateAdminOfferingCount();
+    }
+
+    function getAdminChurchKeySafe() {
+        const cName = (typeof getActiveChurchName === "function" ? getActiveChurchName() : (localStorage.getItem("yetalkChurchName") || "예톡교회")).trim();
+        return cName.replace(/[^a-zA-Z0-9가-힣]/g, "_");
+    }
+    function updateAdminOfferingCount() {
+        try {
+            const logs = JSON.parse(localStorage.getItem("yetalk_church_offering_logs_" + getAdminChurchKeySafe()) || "[]");
+            const el = document.getElementById("dispOfferingCount");
+            if (el) el.innerText = Array.isArray(logs) ? logs.length : 0;
+        } catch(e) {}
+    }
+    function openChurchOfferingAdminModal() {
+        const modal = document.getElementById("churchOfferingAdminModal");
+        if (!modal) return;
+        const cKey = getAdminChurchKeySafe();
+        const cName = (typeof getActiveChurchName === "function" ? getActiveChurchName() : (localStorage.getItem("yetalkChurchName") || "예톡교회")).trim();
+        let rec = { bank: localStorage.getItem("yetalkChurchBank") || "", acc: localStorage.getItem("yetalkChurchAcc") || "", holder: localStorage.getItem("yetalkChurchHolder") || cName };
+        try {
+            const raw = localStorage.getItem("yetalk_church_receiver_account_" + cKey);
+            if (raw) rec = Object.assign(rec, JSON.parse(raw));
+        } catch(e) {}
+        document.getElementById("inpAdminRecBank").value = rec.bank || "";
+        document.getElementById("inpAdminRecAcc").value = rec.acc || "";
+        document.getElementById("inpAdminRecHolder").value = rec.holder || cName;
+
+        const listEl = document.getElementById("adminOfferingLogList");
+        let logs = [];
+        try { logs = JSON.parse(localStorage.getItem("yetalk_church_offering_logs_" + cKey) || "[]"); } catch(e) { logs = []; }
+        if (!Array.isArray(logs) || logs.length === 0) {
+            listEl.innerHTML = `<div style="padding:20px 6px; text-align:center; color:#64748b; font-size:13px;">아직 온라인 헌금 내역이 없습니다.</div>`;
+        } else {
+            const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            listEl.innerHTML = logs.map(item => {
+                const amtNum = parseInt(item.amount || "0", 10);
+                const amtStr = amtNum > 0 ? amtNum.toLocaleString() + "원" : "-";
+                return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:9px 4px; border-bottom:1px solid #f1f5f9; gap:8px;">
+                        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                            <strong style="font-size:13.5px; color:#0f172a;">${esc(item.name)}</strong>
+                            <span style="font-size:11.5px; background:#ecfdf5; color:#059669; padding:2px 7px; border-radius:6px; font-weight:900;">${esc(item.offeringType || '주일헌금')}</span>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                            <strong style="font-size:13.5px; color:#0284c7;">${amtStr}</strong>
+                            <span style="font-size:11px; color:#94a3b8;">${esc(item.dateText || '')}</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+        modal.style.display = "flex";
+    }
+    function saveAdminChurchReceiverAccount() {
+        const cName = (typeof getActiveChurchName === "function" ? getActiveChurchName() : (localStorage.getItem("yetalkChurchName") || "예톡교회")).trim();
+        const bank = (document.getElementById("inpAdminRecBank")?.value || "").trim();
+        const acc = (document.getElementById("inpAdminRecAcc")?.value || "").trim();
+        const holder = (document.getElementById("inpAdminRecHolder")?.value || "").trim() || cName;
+        localStorage.setItem("yetalk_church_receiver_account_" + getAdminChurchKeySafe(), JSON.stringify({ name: cName, bank, acc, holder }));
+        localStorage.setItem("yetalkChurchBank", bank);
+        localStorage.setItem("yetalkChurchAcc", acc);
+        localStorage.setItem("yetalkChurchHolder", holder);
+        showToastMsg("✅ 우리교회 헌금 계좌가 저장되어 성도님들께 자동 표시됩니다!");
     }
 
     let tempChurchPopupImgBase64 = "";
