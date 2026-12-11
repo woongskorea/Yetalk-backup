@@ -5964,9 +5964,10 @@
             <!-- 🌟 찬송가 전용 번호 검색 바 (305 고정 및 추천칩 제거, 바로 숫자 입력 가능) -->
             <div class="hymn-control-bar" id="hymnControlBar" style="display:none; background:transparent; border:none; padding:6px 0; box-shadow:none;">
                 <div class="hymn-input-row" style="width:100%;">
-                    <input type="number" id="inpHymnNum" class="inp-hymn-num" placeholder="장 번호 입력 (예: 305)" min="1" max="645" onfocus="if(this.value){this.placeholder=this.value; this.value='';}" onblur="if(!this.value){this.placeholder='장 번호 입력 (예: 305)';}" onkeydown="if(event.key==='Enter'){event.preventDefault(); searchHymnByInput();}" style="flex:1; height:42px; font-size:15px; font-weight:900;">
+                    <input type="text" id="inpHymnNum" inputmode="text" class="inp-hymn-num" placeholder="번호 또는 제목/가사 (예: 305, 나 같은 죄인)" onfocus="if(this.value){this.placeholder=this.value; this.value='';}" onblur="if(!this.value){this.placeholder='번호 또는 제목/가사 (예: 305, 나 같은 죄인)';}" onkeydown="if(event.key==='Enter'){event.preventDefault(); searchHymnByInput();}" style="flex:1; height:42px; font-size:14.5px; font-weight:900;">
                     <button type="button" class="btn-hymn-search" onclick="searchHymnByInput()" style="height:42px; padding:0 18px; font-size:14.5px; font-weight:950;">🔍 찾기</button>
                 </div>
+                <div id="hymnSearchResultsBar" style="display:none; flex-wrap:wrap; gap:6px; margin-top:6px; padding:4px 0;"></div>
             </div>
 
             <!-- 🌟 [사용자 요청] 구약/신약 누르면 바로 밑에 각 성경 리스트가 4열 균일하게 펼쳐짐 (외부 박스 제거) + 맨 아래 장.절 바로 찾기 -->
@@ -5985,7 +5986,7 @@
                 </style>
                 <div id="quickBookChapterVerseBar" style="display:flex; align-items:center; gap:6px; margin-top:4px; padding:6px 2px 2px 2px; border-top:1px dashed #cbd5e1;">
                     <span id="txtQuickBookSelectedLabel" style="font-size:15px; font-weight:950; color:#047857; white-space:nowrap; flex-shrink:0; min-width:54px;">마태복음</span>
-                    <input type="text" id="inpQuickBookChapterVerse" inputmode="decimal" placeholder="7장 7절->7.7로 입력하세요" onfocus="if(this.value){this.placeholder=this.value; this.value='';} if(typeof scrollQuickBookBarIntoView==='function') scrollQuickBookBarIntoView();" onblur="if(!this.value){this.placeholder='7장 7절->7.7로 입력하세요';}" onkeydown="if(event.key==='Enter'){event.preventDefault(); jumpToQuickBookChapterVerse();}" style="flex:1; min-width:0; height:44px; border:1.8px solid #10b981; border-radius:10px; padding:0 10px; font-size:16px; font-weight:950; color:#020617; text-shadow:0 0 0.3px #020617; background:#ffffff; outline:none; box-sizing:border-box;" title="장.절 숫자를 입력하세요 (예: 7.7)">
+                    <input type="text" id="inpQuickBookChapterVerse" inputmode="text" placeholder="예: 7.7 또는 마태복음 7장 7절" onfocus="if(this.value){this.placeholder=this.value; this.value='';} if(typeof scrollQuickBookBarIntoView==='function') scrollQuickBookBarIntoView();" onblur="if(!this.value){this.placeholder='예: 7.7 또는 마태복음 7장 7절';}" onkeydown="if(event.key==='Enter'){event.preventDefault(); jumpToQuickBookChapterVerse();}" style="flex:1; min-width:0; height:44px; border:1.8px solid #10b981; border-radius:10px; padding:0 10px; font-size:15.5px; font-weight:950; color:#020617; text-shadow:0 0 0.3px #020617; background:#ffffff; outline:none; box-sizing:border-box;" title="7.7 또는 마태복음 7장 7절을 입력하세요">
                     <button type="button" onclick="jumpToQuickBookChapterVerse()" style="height:44px; padding:0 22px; background:#047857; border:none; border-radius:10px; color:#ffffff; font-size:16px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0; box-shadow:0 2px 8px rgba(4,120,87,0.28);">찾기</button>
                 </div>
                 <div style="padding:5px 2px 10px 2px; margin-bottom:4px; border-bottom:2.5px solid #cbd5e1;">
@@ -11745,14 +11746,62 @@ const BIBLICAL_TIME_SLOTS = [
 
     function searchHymnByInput() {
         const inp = document.getElementById("inpHymnNum");
+        const resBar = document.getElementById("hymnSearchResultsBar");
         if (!inp) return;
-        const num = parseInt(inp.value, 10);
-        if (!num || num < 1 || num > 645) {
-            alert("새찬송가 번호는 1장부터 645장까지 입력해주세요.");
+        const raw = (inp.value || "").trim();
+        if (!raw) {
+            alert("찬송가 번호(1~645) 또는 제목·가사 일부를 입력해 주세요.");
             inp.focus();
             return;
         }
-        displayHymn(num, true);
+
+        // 1) 숫자(예: 305, 305장) 입력인 경우 바로 이동
+        const pureNumMatch = raw.match(/^(\d+)\s*장?$/);
+        if (pureNumMatch) {
+            const num = parseInt(pureNumMatch[1], 10);
+            if (!num || num < 1 || num > 645) {
+                alert("새찬송가 번호는 1장부터 645장까지 입력해주세요.");
+                inp.focus();
+                return;
+            }
+            if (resBar) { resBar.style.display = "none"; resBar.innerHTML = ""; }
+            displayHymn(num, true);
+            inp.blur();
+            const body = document.getElementById("bbrContentBody");
+            if (body) setTimeout(() => body.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
+            return;
+        }
+
+        // 2) 한글/영어 제목 또는 가사 검색
+        const q = raw.toLowerCase();
+        const qNoSpace = q.replace(/\s+/g, "");
+        const matches = [];
+        for (let i = 1; i <= 645; i++) {
+            let info = (typeof getHymnInfo === "function") ? getHymnInfo(i) : null;
+            if (!info && window.HYMN_ALL_DATA && window.HYMN_ALL_DATA[i]) info = window.HYMN_ALL_DATA[i];
+            if (!info) continue;
+            const hay = ((info.title || "") + " " + (info.engTitle || "") + " " + (info.lyrics || "")).toLowerCase();
+            const hayNoSpace = hay.replace(/\s+/g, "");
+            if (hay.includes(q) || (qNoSpace && hayNoSpace.includes(qNoSpace))) {
+                matches.push({ num: i, title: info.title || ("찬송가 " + i + "장") });
+                if (matches.length >= 20) break;
+            }
+        }
+
+        if (matches.length === 0) {
+            if (resBar) { resBar.style.display = "none"; resBar.innerHTML = ""; }
+            alert(`'${raw}'와(과) 일치하는 찬송가(제목·가사)를 찾지 못했습니다.`);
+            inp.focus();
+            return;
+        }
+
+        if (resBar) {
+            resBar.innerHTML = matches.map(m =>
+                `<button type="button" onclick="displayHymn(${m.num}, true); document.getElementById('hymnSearchResultsBar').style.display='none';" style="background:#f5f3ff; color:#5b21b6; border:1px solid #c4b5fd; border-radius:999px; padding:5px 10px; font-size:12px; font-weight:900; cursor:pointer;">${m.num}장 ${m.title}</button>`
+            ).join("");
+            resBar.style.display = "flex";
+        }
+        displayHymn(matches[0].num, true);
         inp.blur();
         const body = document.getElementById("bbrContentBody");
         if (body) setTimeout(() => body.scrollIntoView({ behavior: "smooth", block: "nearest" }), 60);
@@ -28275,25 +28324,61 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
     window.jumpToBibleVerseInput = jumpToBibleVerseInput;
 
-    // 🌟 [사용자 요청] 성경 목록 맨 아래 [마태복음] [20.15] [찾기] 입력 시 해당 장과 절로 즉시 이동
+    // 🌟 [사용자 요청] 성경 목록 맨 아래 [마태복음] [7.7 또는 마태복음 7장 7절] [찾기] 입력 시 해당 책·장·절로 즉시 이동
     function jumpToQuickBookChapterVerse() {
         const inp = document.getElementById("inpQuickBookChapterVerse");
         if (!inp) return;
         const raw = (inp.value || "").trim();
         if (!raw) {
-            if (typeof showBibleToast === "function") showBibleToast("장 또는 장.절을 입력해 주세요. (예: 20.15)");
+            if (typeof showBibleToast === "function") showBibleToast("7.7 또는 성경이름 7장 7절을 입력해 주세요.");
             inp.focus();
             return;
         }
-        const parts = raw.split(/[.\s:,\-\/]+/).filter(Boolean);
-        let ch = parseInt(parts[0], 10);
-        let vNum = parts.length >= 2 ? parseInt(parts[1], 10) : 0;
+
+        let targetBook = currentUserBibleBook || "마태복음";
+        let rest = raw;
+
+        // 1) 입력 앞부분에 성경 이름이 포함된 경우 자동 인식 (예: "마태복음 7장 7절", "빌레몬서 1.7", "요 3:16")
+        const bookMatch = raw.match(/^([가-힣a-zA-Z]+)\s*(.*)$/);
+        if (bookMatch && typeof BIBLE_66_BOOKS !== "undefined" && Array.isArray(BIBLE_66_BOOKS)) {
+            const candidate = bookMatch[1].replace(/(장|절)$/g, "").trim();
+            if (candidate) {
+                const foundBook = BIBLE_66_BOOKS.find(b => b.name === candidate)
+                    || BIBLE_66_BOOKS.find(b => b.short === candidate)
+                    || BIBLE_66_BOOKS.find(b => b.name.startsWith(candidate));
+                if (foundBook) {
+                    targetBook = foundBook.name;
+                    rest = bookMatch[2] || "";
+                    currentUserBibleBook = targetBook;
+                    const lbl = document.getElementById("txtQuickBookSelectedLabel");
+                    if (lbl) lbl.innerText = targetBook;
+                }
+            }
+        }
+
+        // 2) "7장 7절", "7.7", "7:7", "7 7" 등 숫자 추출
+        const nums = rest.match(/\d+/g);
+        if (!nums || nums.length === 0) {
+            // 숫자가 전혀 없는 단어 검색이면 전체 성경 검색 모달로 연결
+            if (typeof openGlobalSearchModal === "function") {
+                openGlobalSearchModal();
+                const gInp = document.getElementById("inpGlobalSearchKeyword");
+                if (gInp) { gInp.value = raw; if (typeof executeGlobalBibleSearch === "function") executeGlobalBibleSearch(); }
+                return;
+            }
+            if (typeof showBibleToast === "function") showBibleToast("올바른 장.절을 입력해 주세요. (예: 7.7 또는 마태복음 7장 7절)");
+            inp.focus();
+            return;
+        }
+
+        let ch = parseInt(nums[0], 10);
+        let vNum = nums.length >= 2 ? parseInt(nums[1], 10) : 0;
         if (!ch || ch < 1) {
-            if (typeof showBibleToast === "function") showBibleToast("올바른 장 숫자를 입력해 주세요. (예: 20.15)");
+            if (typeof showBibleToast === "function") showBibleToast("올바른 장 숫자를 입력해 주세요. (예: 7.7)");
             inp.focus();
             return;
         }
-        const book = currentUserBibleBook || "마태복음";
+        const book = targetBook;
         const meta = (typeof getBibleBookMeta === "function") ? getBibleBookMeta(book) : { totalCh: 150 };
         if (ch > meta.totalCh) ch = meta.totalCh;
 
