@@ -13468,7 +13468,7 @@ function playNextShortsVideo() {
 }
 
 // 🌟 특정 슬라이드로 점프 & 초고속 즉각 재생
-function jumpToShortsSlide(idx) {
+function jumpToShortsSlide(idx, instant = false) {
     if (idx < 0 || idx >= shortsFeedList.length) idx = 0;
     currentShortsIndex = idx;
     if (typeof stopAllOtherShortsPlayers === 'function') {
@@ -13476,8 +13476,10 @@ function jumpToShortsSlide(idx) {
     }
     const container = document.getElementById('tvShortsFeedContainer');
     if (container) {
+        const slideEl = document.getElementById(`shortsSlide_${idx}`);
         const h = container.clientHeight || window.innerHeight;
-        container.scrollTo({ top: idx * h, behavior: 'smooth' });
+        const targetTop = slideEl ? slideEl.offsetTop : (idx * h);
+        container.scrollTo({ top: targetTop, behavior: instant ? 'auto' : 'smooth' });
     }
 
     activateShortsSlide(idx);
@@ -13769,25 +13771,25 @@ function setupShortsFeedScrollListener() {
             if (absY < 1) return;
             const now = Date.now();
             if (wheelNavLock) {
-                // 마우스 휠·트랙패드 관성 잔여 틱이 멈춘 뒤 420ms 후에야 잠금 해제 (무조건 1회 스크롤당 1개만 이동)
+                // 마우스 휠·트랙패드 관성 잔여 틱이 멈춘 뒤 500ms 후에야 잠금 해제 (무조건 1회 스크롤당 1개만 이동)
                 if (wheelInertiaTailTimer) clearTimeout(wheelInertiaTailTimer);
-                const waitMs = Math.max(420, wheelMinUnlockAt - now);
+                const waitMs = Math.max(500, wheelMinUnlockAt - now);
                 wheelInertiaTailTimer = setTimeout(() => { wheelNavLock = false; }, waitMs);
                 return;
             }
             if (absY < 6) return;
             wheelNavLock = true;
-            wheelMinUnlockAt = now + 800;
+            wheelMinUnlockAt = now + 1100;
             window._isWheelJumping = true;
             if (wheelNavTimer) clearTimeout(wheelNavTimer);
-            wheelNavTimer = setTimeout(() => { window._isWheelJumping = false; }, 850);
+            wheelNavTimer = setTimeout(() => { window._isWheelJumping = false; }, 1150);
             if (wheelInertiaTailTimer) clearTimeout(wheelInertiaTailTimer);
-            wheelInertiaTailTimer = setTimeout(() => { wheelNavLock = false; }, 820);
+            wheelInertiaTailTimer = setTimeout(() => { wheelNavLock = false; }, 1120);
 
             const dir = e.deltaY > 0 ? 1 : -1;
             const next = Math.max(0, Math.min(shortsFeedList.length - 1, currentShortsIndex + dir));
             if (next !== currentShortsIndex) {
-                jumpToShortsSlide(next);
+                jumpToShortsSlide(next, true);
             }
         }
     }, { passive: false, capture: true });
