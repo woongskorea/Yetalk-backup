@@ -727,9 +727,10 @@ function renderChurchView() {
                         </div>
                     ` : ''}
                     ${sec.id === 5 ? `
-                        <div style="display:flex; justify-content:center; margin-top:26px; pointer-events:auto;">
-                            <button type="button" onclick="event.stopPropagation(); if(typeof sendChurchHeaderKakaoInvite==='function'){sendChurchHeaderKakaoInvite();}" style="background:linear-gradient(135deg, #facc15, #eab308); border:2.5px solid #fef08a; border-radius:16px; padding:14px 30px; color:#0f172a; font-size:22px; font-weight:950; letter-spacing:-0.5px; box-shadow:0 8px 24px rgba(234,179,8,0.45); cursor:pointer; display:inline-flex; align-items:center; gap:9px;">
-                                <span>💌</span> <span>초청하기</span>
+                        <div style="display:flex; justify-content:flex-end; padding-right:10px; margin-top:16px; pointer-events:auto;">
+                            <button type="button" onclick="event.stopPropagation(); if(typeof sendChurchHeaderKakaoInvite==='function'){sendChurchHeaderKakaoInvite();}" style="width:94px; height:94px; border-radius:50%; background:linear-gradient(135deg, #fef08a 0%, #facc15 55%, #eab308 100%); border:2.5px solid rgba(255,255,255,0.95); box-shadow:0 8px 24px rgba(234,179,8,0.55), 0 0 0 5px rgba(250,204,21,0.25); color:#0f172a; cursor:pointer; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:0; transition:transform 0.15s ease;">
+                                <span style="font-size:26px; line-height:1;">💌</span>
+                                <span style="font-size:14.5px; font-weight:1000; letter-spacing:-0.5px; line-height:1.1;">쉬운 초청</span>
                             </button>
                         </div>
                     ` : ''}
