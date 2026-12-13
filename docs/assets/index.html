@@ -8995,6 +8995,7 @@
 <script src="bible_66_data.js"></script>
 <script src="kjv_66_data.js"></script>
 <script src="bible_original_glossary.js"></script>
+<script src="bible_context_notes.js?v=20261213"></script>
 <script src="hymn_data.js?v=20261107_645"></script>
 <script>
     // 🌟 안전한 HTML 이스케이프 유틸리티
@@ -11217,13 +11218,28 @@ const BIBLICAL_TIME_SLOTS = [
 
     const NT_BOOKS_SET_FOR_ORIG = new Set(["마태복음","마가복음","누가복음","요한복음","사도행전","로마서","고린도전서","고린도후서","갈라디아서","에베소서","빌립보서","골로새서","데살로니가전서","데살로니가후서","디모데전서","디모데후서","디도서","빌레몬서","히브리서","야고보서","베드로전서","베드로후서","요한일서","요한이서","요한삼서","유다서","요한계시록"]);
 
-    function getVerseOriginalWordNotes(bookName, krText) {
+    function getVerseOriginalWordNotes(bookName, chNum, verseNum, krText) {
+        if (window.VERIFIED_VERSE_ORIGINAL_WORDS) {
+            const exactKey = `${bookName}_${parseInt(chNum, 10)}_${parseInt(verseNum, 10)}`;
+            const verifiedList = window.VERIFIED_VERSE_ORIGINAL_WORDS[exactKey];
+            if (Array.isArray(verifiedList) && verifiedList.length > 0) {
+                return verifiedList.join("<br>");
+            }
+        }
         if (!krText) return "";
         const glossary = window.BIBLICAL_ORIGINAL_GLOSSARY || [];
         const isNt = NT_BOOKS_SET_FOR_ORIG.has(bookName);
         const notes = [];
+        // 문맥 오매칭(예: '여자의' -> '의', '뱀의 홍수' -> '생수') 방지를 위해 2글자 이상 & 단어 경계 일치만 허용
+        const ambiguousSingle = new Set(["의", "물", "영", "빛", "길", "삶", "복"]);
         for (const entry of glossary) {
-            if (entry.k.some(kw => krText.includes(kw))) {
+            const matched = entry.k.some(kw => {
+                if (!kw || kw.length < 2 || ambiguousSingle.has(kw)) return false;
+                const escKw = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                const re = new RegExp(`(?:^|[\\s"'.,!?(])${escKw}(?:은|는|이|가|을|를|에|에서|으로|로|과|와|도|만|의|하|함|됨)?(?:$|[\\s"'.,!?)])`);
+                return re.test(krText);
+            });
+            if (matched) {
                 notes.push(isNt ? entry.nt : entry.ot);
                 if (notes.length >= 2) break;
             }
@@ -11244,17 +11260,26 @@ const BIBLICAL_TIME_SLOTS = [
         }
         const origKrHtml = el.dataset.koreanOriginal || "";
         const origPlain = origKrHtml.replace(/<[^>]+>/g, " ");
-        const origNotesHtml = getVerseOriginalWordNotes(p.book, origPlain);
+        const origNotesHtml = getVerseOriginalWordNotes(p.book, p.ch, p.verse, origPlain);
 
         const origStudyBlock = origNotesHtml
-            ? `<div class="bible-orig-study-box" style="margin-top:6px; padding:6px 9px; background:#f0fdf4; border-left:3px solid #10b981; border-radius:6px; font-size:13px; color:#065f46; line-height:1.55; font-weight:700;"><span style="font-weight:900; color:#047857;">💎 원어 풀이:</span><br>${origNotesHtml}</div>`
+            ? `<div class="bible-orig-study-box" style="margin-top:6px; padding:6px 9px; background:#f0fdf4; border-left:3px solid #10b981; border-radius:6px; font-size:13px; color:#065f46; line-height:1.55; font-weight:700;"><span style="font-weight:900; color:#047857;">💎 핵심 원어:</span><br>${origNotesHtml}</div>`
             : "";
+
+        let easyContextBlock = "";
+        if (typeof window.getBiblePassageEasyNote === "function") {
+            const ctx = window.getBiblePassageEasyNote(p.book, p.ch, p.verse);
+            if (ctx && ctx.note) {
+                easyContextBlock = `<div class="bible-easy-context-box" style="margin-top:6px; padding:6px 9px; background:#fffbeb; border-left:3px solid #f59e0b; border-radius:6px; font-size:13px; color:#78350f; line-height:1.55; font-weight:700;"><span style="font-weight:950; color:#b45309;">📖 쉬운 본문 풀이 (${ctx.label}):</span><br>${ctx.note}</div>`;
+            }
+        }
+
         const kjvBlock = `<div class="kjv-verse-en" style="margin-top:6px; padding-top:5px; border-top:1px dashed #bae6fd; font-family:'Segoe UI',Roboto,Helvetica,sans-serif; font-size:14.5px; color:#0369a1; font-style:italic; font-weight:600; line-height:1.55; letter-spacing:-0.1px;">📖 ${kjvText}</div>`;
 
         if (bodyEl) {
-            bodyEl.innerHTML = `${origKrHtml}${origStudyBlock}${kjvBlock}`;
+            bodyEl.innerHTML = `${origKrHtml}${origStudyBlock}${easyContextBlock}${kjvBlock}`;
         } else {
-            el.innerHTML = `<span class="bible-verse-num" style="font-weight:700; margin-right:5px; color:#0284c7;">${p.verse}.</span><span class="bible-verse-body">${origKrHtml}${origStudyBlock}${kjvBlock}</span>`;
+            el.innerHTML = `<span class="bible-verse-num" style="font-weight:700; margin-right:5px; color:#0284c7;">${p.verse}.</span><span class="bible-verse-body">${origKrHtml}${origStudyBlock}${easyContextBlock}${kjvBlock}</span>`;
         }
     }
 
