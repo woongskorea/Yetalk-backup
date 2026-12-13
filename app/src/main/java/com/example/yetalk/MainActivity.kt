@@ -319,8 +319,17 @@ class MainActivity : AppCompatActivity() {
         // 🌟 [핵심 2] 그래픽 하드웨어 가속 강제 활성화 (렌더링 렉 제거)
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
-        // 🌟 [핵심 3] 캐시 및 고속 로딩 모드: 외부 리소스(유튜브 플레이어 스크립트 등)는 캐시하여 고속 재생, 로컬 자산은 즉시 반영
+        // 🌟 [핵심 3] 캐시 및 고속 로딩 모드: 외부 리소스(유튜브 플레이어 스크립트 등)는 캐시하여 고속 재생, 앱 재설치/업데이트 시에는 WebView 캐시 자동 초기화
         settings.cacheMode = WebSettings.LOAD_DEFAULT
+        try {
+            val cachePrefs = getSharedPreferences("yetalk_webview_cache", Context.MODE_PRIVATE)
+            val pkgInfo = packageManager.getPackageInfo(packageName, 0)
+            val lastUpdate = pkgInfo.lastUpdateTime
+            if (cachePrefs.getLong("last_update_time", 0L) != lastUpdate) {
+                webView.clearCache(true)
+                cachePrefs.edit().putLong("last_update_time", lastUpdate).apply()
+            }
+        } catch (_: Exception) {}
 
         // 🌟 [핵심 4] 화면 깜빡임 방지를 위한 배경 투명화
         webView.setBackgroundColor(Color.TRANSPARENT)
