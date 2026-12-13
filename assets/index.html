@@ -13482,134 +13482,21 @@ const BIBLICAL_TIME_SLOTS = [
         const contentEl = document.getElementById("bbrContentBody");
         if (contentEl) {
             let lyricsHtml = "";
-            if (info.lyrics && info.lyrics.trim().length > 0) {
-                const chorusRegex = /(?:\(|\[)?\s*후\s*렴\s*(?:\)|\])?\s*[:：]?\s*/;
-                const rawStanzas = info.lyrics.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
-
-                // 1. 공통 후렴(Chorus) 탐색
-                let commonChorus = "";
-                for (const s of rawStanzas) {
-                    if (chorusRegex.test(s)) {
-                        const parts = s.split(chorusRegex);
-                        if (parts.length > 1 && parts[1].trim()) {
-                            commonChorus = parts[1].trim();
-                            break;
-                        }
-                    }
-                }
-
-                // 2. 각 절별로 가사 분리 및 후렴 결합 (1절+후렴, 2절+후렴 ...)
-                const verseItems = [];
-                rawStanzas.forEach(s => {
-                    // 단독 후렴 스탠자는 별도 절 카드로 만들지 않음 (공통 후렴으로만 활용)
-                    if (/^(?:\(|\[)?\s*후\s*렴/.test(s)) {
-                        return;
-                    }
-
-                    let label = "";
-                    let bodyPart = s;
-                    let localChorus = "";
-
-                    if (chorusRegex.test(s)) {
-                        const parts = s.split(chorusRegex);
-                        bodyPart = parts[0].trim();
-                        localChorus = parts[1] ? parts[1].trim() : "";
-                    }
-
-                    // 절 번호(1절, 2절...) 파싱
-                    const lines = bodyPart.split("\n").map(l => l.trim()).filter(Boolean);
-                    if (lines.length > 0) {
-                        const firstLine = lines[0];
-                        const m = firstLine.match(/^(\d+절|[0-9]+절)/);
-                        if (m) {
-                            label = m[1];
-                            const restFirst = firstLine.replace(/^(\d+절|[0-9]+절)\s*/, "").trim();
-                            const remaining = lines.slice(1);
-                            if (restFirst) {
-                                bodyPart = [restFirst, ...remaining].join(" ");
-                            } else {
-                                bodyPart = remaining.join(" ");
-                            }
-                        } else {
-                            bodyPart = lines.join(" ");
-                        }
-                    }
-
-                    const chorusToUse = localChorus || commonChorus;
-                    if (bodyPart.trim()) {
-                        verseItems.push({
-                            label: label || (verseItems.length + 1) + "절",
-                            verseText: bodyPart.trim(),
-                            chorusText: chorusToUse ? chorusToUse.trim() : ""
-                        });
-                    }
-                });
-
-                if (verseItems.length > 0) {
-                    lyricsHtml = verseItems.map((item, vIdx) => {
-                        let enVerseHtml = "";
-                        let chHtml = "";
-
-                        if (isEn) {
-                            let enText = "";
-                            if (window.ENG_HYMN_STANZA_DATA && window.ENG_HYMN_STANZA_DATA[num] && window.ENG_HYMN_STANZA_DATA[num].verses && window.ENG_HYMN_STANZA_DATA[num].verses[vIdx]) {
-                                enText = window.ENG_HYMN_STANZA_DATA[num].verses[vIdx];
-                            } else if (info.engTitle) {
-                                enText = info.engTitle + " (Verse " + (vIdx + 1) + ")";
-                            }
-                            if (enText) {
-                                enVerseHtml = '<div class="hymn-en-verse-box" style="margin-top:7px; padding-top:7px; border-top:1px dashed #7dd3fc; font-size:15px; font-weight:600; color:#0369a1; font-style:italic; line-height:1.6; word-break:keep-all;">'
-                                    + '<div style="font-style:normal; font-size:11.5px; font-weight:900; color:#0284c7; margin-bottom:3px; letter-spacing:0.2px;">📖 Verse ' + (vIdx + 1) + '</div>'
-                                    + enText
-                                    + '</div>';
-                            }
-                        }
-
-                        if (item.chorusText) {
-                            let enChorusPart = "";
-                            if (isEn) {
-                                let enCh = "";
-                                if (window.ENG_HYMN_STANZA_DATA && window.ENG_HYMN_STANZA_DATA[num] && window.ENG_HYMN_STANZA_DATA[num].chorus) {
-                                    enCh = window.ENG_HYMN_STANZA_DATA[num].chorus;
-                                }
-                                if (enCh) {
-                                    enChorusPart = '<div style="margin-top:4px; font-size:13.5px; font-weight:600; color:#7e22ce; font-style:italic; line-height:1.55;"><span style="font-style:normal; font-size:11px; font-weight:800; color:#9333ea; margin-right:4px; background:#f3e8ff; padding:1px 5px; border-radius:4px;">Refrain</span>' + enCh + '</div>';
-                                }
-                            }
-                            chHtml = '<div style="margin-top:6px; padding-top:6px; border-top:1px dashed #d8b4fe; font-size:16px; font-weight:700; color:#6b21a8; line-height:1.65;"><span style="color:#7c3aed; font-weight:900; margin-right:4px;">(후렴)</span>' + item.chorusText + enChorusPart + '</div>';
-                        }
-
-                        const cardLabel = isEn ? (item.label + ' &nbsp;<span style="color:#0284c7; font-weight:800; font-size:12.5px;">(Verse ' + (vIdx + 1) + ')</span>') : item.label;
-
-                        const scoreBtnHtml = (vIdx === 0)
-                            ? '<div style="display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap; justify-content:flex-end;">'
-                              + '<button type="button" onclick="openExternalHymnScore()" style="background:#eff6ff; border:1px solid #93c5fd; color:#1d4ed8; border-radius:999px; padding:2px 9px; font-size:11.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:3px; white-space:nowrap;"><span>🎼</span><span>악보 보기 ↗</span></button>'
-                              + '<button type="button" onclick="openOfficialHymnKorea()" style="background:#fdf2f8; border:1px solid #f9a8d4; color:#be185d; border-radius:999px; padding:2px 9px; font-size:11.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:3px; white-space:nowrap;"><span>🎵</span><span>찬송가공회 듣기 ↗</span></button>'
-                              + '</div>'
-                            : '';
-
-                        return '<div class="hymn-verse-card" style="margin-bottom:8px; padding:10px 14px; background:#faf5ff; border:1px solid #e9d5ff; border-radius:12px;">'
-                            + '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;"><span style="font-size:13.5px; font-weight:900; color:#7c3aed;">' + cardLabel + '</span>' + scoreBtnHtml + '</div>'
-                            + '<div style="font-size:17.5px; font-weight:700; color:#1e293b; line-height:1.7;">' + item.verseText + '</div>'
-                            + enVerseHtml
-                            + chHtml
-                            + '</div>';
-                    }).join("");
-                } else {
-                    let enFallback = "";
-                    if (isEn && info.engTitle) {
-                        enFallback = '<div style="margin-top:10px; padding-top:8px; border-top:1px dashed #7dd3fc; font-size:15px; font-style:italic; color:#0369a1;">Hymn ' + num + ': ' + info.engTitle + '</div>';
-                    }
-                    lyricsHtml = '<div style="padding:14px; background:#faf5ff; border-radius:12px; font-size:17.5px; line-height:1.75; color:#1e293b;">' + info.lyrics.replace(/\n/g, "<br>") + enFallback + '</div>';
-                }
-            } else {
-                lyricsHtml = '<div style="text-align:center; padding:28px 14px; background:#faf5ff; border-radius:12px; border:1px dashed #d8b4fe;">'
-                    + '<div style="font-size:26px; margin-bottom:6px;">🎵</div>'
-                    + '<div style="font-size:18px; font-weight:900; color:#6b21a8; margin-bottom:4px;">새찬송가 ' + num + '장</div>'
-                    + '<div style="font-size:13px; color:#7e22ce; font-weight:750; margin-bottom:10px;">' + (info.title || '') + '</div>'
-                    + '<div style="font-size:14.5px; color:#475569; line-height:1.65;">성도님 개인 찬양 및 묵상을 위해 준비된 찬송입니다.</div>'
-                    + '</div>';
-            }
+            const paddedNum = String(num).padStart(3, '0');
+            const enTitleLine = (isEn && info.engTitle)
+                ? '<div style="margin-top:4px; font-size:14px; font-weight:700; color:#0369a1; font-style:italic;">Hymn ' + num + ': ' + info.engTitle + '</div>'
+                : '';
+            lyricsHtml = '<div class="hymn-verse-card" style="text-align:center; padding:22px 16px; background:#faf5ff; border:1px solid #e9d5ff; border-radius:14px;">'
+                + '<div style="font-size:28px; margin-bottom:6px;">🎵</div>'
+                + '<div style="font-size:19px; font-weight:900; color:#6b21a8; line-height:1.4; word-break:keep-all;">새찬송가 ' + num + '장 · ' + (info.title || '') + '</div>'
+                + enTitleLine
+                + '<div style="margin-top:10px; font-size:13.5px; color:#475569; line-height:1.65; word-break:keep-all;">저작권 보호를 위해 예톡에서는 찬송가 번호·제목 검색만 제공하며,<br>공식 가사와 찬양 영상은 한국찬송가공회에서 바로 확인하실 수 있습니다.</div>'
+                + '<div style="margin-top:8px; font-size:12.5px; color:#7c3aed; font-weight:700; word-break:keep-all;">💡 공회 검색창(Search)에 <b>' + paddedNum + '장</b>' + (info.title ? ' 또는 <b>' + info.title + '</b>' : '') + ' 입력</div>'
+                + '<div style="margin-top:14px; display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap;">'
+                + '<button type="button" onclick="openOfficialHymnKorea()" style="background:#fdf2f8; border:1.5px solid #f472b6; color:#be185d; border-radius:999px; padding:10px 16px; font-size:14px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;"><span>🎵</span><span>찬송가공회 가사·영상 듣기 ↗</span></button>'
+                + '<button type="button" onclick="openExternalHymnScore()" style="background:#eff6ff; border:1.5px solid #60a5fa; color:#1d4ed8; border-radius:999px; padding:10px 14px; font-size:14px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;"><span>🎼</span><span>악보 보기 ↗</span></button>'
+                + '</div>'
+                + '</div>';
             contentEl.innerHTML = lyricsHtml;
 
             // 저작권 및 딜레이 방지를 위해 악보/외부 이동 버튼 완전 제거
