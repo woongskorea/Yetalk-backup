@@ -991,6 +991,7 @@ class MainActivity : AppCompatActivity() {
                         settings.setSupportZoom(true)
                         settings.builtInZoomControls = true
                         settings.displayZoomControls = false
+                        settings.textZoom = 100
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
 
                         webChromeClient = object : WebChromeClient() {

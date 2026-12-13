@@ -25560,7 +25560,7 @@ window.openLiveWorshipView = openLiveWorshipView;
             const raw = localStorage.getItem("yetalk_prayer_daily_total_v1");
             if (raw) {
                 const parsed = JSON.parse(raw);
-                if (parsed && parsed.date === today && typeof parsed.seconds === "number" && parsed.seconds >= 0) {
+                if (parsed && parsed.date === today && typeof parsed.seconds === "number" && parsed.seconds >= 0 && parsed.seconds < 86400) {
                     return parsed.seconds;
                 }
             }
@@ -25571,7 +25571,8 @@ window.openLiveWorshipView = openLiveWorshipView;
     function saveDailyPrayerTotalSeconds(totalSec) {
         const today = getPrayerTodayKey();
         try {
-            localStorage.setItem("yetalk_prayer_daily_total_v1", JSON.stringify({ date: today, seconds: Math.max(0, Math.floor(totalSec)) }));
+            const clamped = Math.min(86399, Math.max(0, Math.floor(totalSec)));
+            localStorage.setItem("yetalk_prayer_daily_total_v1", JSON.stringify({ date: today, seconds: clamped }));
         } catch (e) {}
     }
 
@@ -25586,10 +25587,20 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     let _prayerDailyBaseSeconds = 0;
     let _midnightAutoOpenedDate = "";
+    let _prayerCurrentDateKey = getPrayerTodayKey();
 
     function updatePrayerTimerHourMinute() {
         const el = document.getElementById("prayerCurrentHourMinute");
         const now = new Date();
+        const todayKeyNow = getPrayerTodayKey();
+        if (_prayerCurrentDateKey !== todayKeyNow) {
+            // 🌟 밤 12시(자정) 지나는 즉시 오늘 총 기도시간 0분으로 자동 초기화
+            _prayerCurrentDateKey = todayKeyNow;
+            _prayerDailyBaseSeconds = 0;
+            _lastPrayerMilestoneChimeMins = 0;
+            if (_prayerStartTime) _prayerStartTime = Date.now();
+            saveDailyPrayerTotalSeconds(0);
+        }
         const h = now.getHours();
         if (el) {
             const ampm = (h >= 12) ? 'PM' : 'AM';
