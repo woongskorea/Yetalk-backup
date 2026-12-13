@@ -1884,19 +1884,26 @@ function applyCloudChurchData(data) {
         changed = true;
     }
     if (data.slideData) {
+        try {
+            if (Array.isArray(data.slideData[1]) && data.slideData[1][0]) {
+                const s1 = data.slideData[1][0];
+                if (!s1.yt || String(s1.yt).includes("9TtnEcppkvk") || String(s1.yt).includes("92oktJl3-Fo")) {
+                    s1.mediaType = "image";
+                    s1.yt = "";
+                }
+            }
+            churchSlideData = data.slideData;
+        } catch(e){}
         const slideJson = JSON.stringify(data.slideData);
         localStorage.setItem("yetalk_church_main_slides_v41", slideJson);
         localStorage.setItem("yetalk_church_main_slides_v40", slideJson);
-        try {
-            churchSlideData = data.slideData;
-        } catch(e){}
         changed = true;
     }
 
     if (changed) {
         try {
             initChurchData();
-            if (typeof renderAllCards === "function") renderAllCards();
+            if (typeof renderChurchView === "function") renderChurchView();
             updateHeaderUI();
         } catch(e){}
     }

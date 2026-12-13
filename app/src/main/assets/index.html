@@ -25475,11 +25475,11 @@ window.openLiveWorshipView = openLiveWorshipView;
     let modalEditingTrack = 1;
 
     // 🌟 대표님께서 깔아두신 기본 은혜 기도 배경음악 4가지
-    const DEFAULT_DAILY_REPENT_BGM_URL_1 = "https://www.youtube.com/watch?v=92oktJl3-Fo";
+    const DEFAULT_DAILY_REPENT_BGM_URL_1 = "https://www.youtube.com/watch?v=s93B_MfqjV8";
     const DEFAULT_DAILY_REPENT_BGM_URL_2 = "https://www.youtube.com/watch?v=s93B_MfqjV8";
-    const DEFAULT_DAILY_REPENT_BGM_URL_3 = "https://www.youtube.com/watch?v=92oktJl3-Fo";
+    const DEFAULT_DAILY_REPENT_BGM_URL_3 = "https://www.youtube.com/watch?v=jfKfPfyJRdk";
     const DEFAULT_DAILY_REPENT_BGM_URL_4 = "https://www.youtube.com/watch?v=0bAEv9j9w5k";
-    const DEFAULT_DAILY_REPENT_BGM_URL_5 = "https://www.youtube.com/watch?v=92oktJl3-Fo";
+    const DEFAULT_DAILY_REPENT_BGM_URL_5 = "https://www.youtube.com/watch?v=s93B_MfqjV8";
 
     // 🌟 [사용자 요청] 기도 타이머: 켠 이후 자동으로 경과 기도시간(1분, 2분... 분별 자동 증가) 및 현재 시각 표출
     let _prayerTimerInterval = null;
@@ -26034,6 +26034,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.clickLivePrayerTrack = clickLivePrayerTrack;
 
     function isYetalkMasterAdmin() {
+        if (typeof isMasterNoticeAdmin === "function" && isMasterNoticeAdmin()) return true;
         return localStorage.getItem("yetalk_admin_auth") === "true" || localStorage.getItem("yetalk_is_admin") === "true";
     }
 
@@ -27710,8 +27711,8 @@ window.openLiveWorshipView = openLiveWorshipView;
 
             </div>
 
-            <!-- 🌟 [사용자 요청] 항상 하단 고정 애드몹 (320x100 스폰서 슬롯) -->
-            <div style="flex-shrink:0; width:100%; background:#0f172a; border-top:1.5px solid #1e293b; padding:10px 14px max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px)) 14px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; z-index:50;">
+            <!-- 🌟 [사용자 요청] 항상 하단 고정 애드몹 (320x100 스폰서 슬롯 - PC에서는 자동 숨김) -->
+            <div id="nurtureBottomAdmobFooter" class="bottom-admob-100-fixed" style="flex-shrink:0; width:100%; background:#0f172a; border-top:1.5px solid #1e293b; padding:10px 14px max(24px, calc(env(safe-area-inset-bottom, 0px) + 16px)) 14px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; z-index:50;">
                 <div style="width:100%; max-width:340px; min-height:86px; background:rgba(30,41,59,0.95); border:1.5px solid rgba(56,189,248,0.4); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; box-shadow:0 2px 10px rgba(0,0,0,0.3); box-sizing:border-box;">
                     <div style="display:flex; align-items:center; gap:6px;">
                         <span style="background:#0284c7; color:#ffffff; font-size:11px; font-weight:950; padding:2px 7px; border-radius:4px;">AD</span>
@@ -28489,29 +28490,54 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (document.getElementById("nurturePrintCss")) return;
         const st = document.createElement("style");
         st.id = "nurturePrintCss";
-        st.textContent = "@page { size: A4 portrait; margin: 15mm 14mm; } @media print { html, body { height: auto !important; overflow: visible !important; background: #ffffff !important; } body > *:not(#nurturePrintSheet) { display: none !important; } #nurturePrintSheet { display: block !important; position: static !important; width: 100% !important; max-width: 182mm !important; margin: 0 auto !important; padding: 0 !important; background: #ffffff !important; color: #0f172a !important; font-size: 13.5px !important; line-height: 1.75 !important; } #nurturePrintSheet .no-print { display: none !important; } #nurturePrintSheet > div, #nurturePrintSheet p { break-inside: avoid; page-break-inside: avoid; } }";
+        st.textContent = "@page { size: A4 portrait; margin: 12mm 14mm; } @media print { html, body { height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #ffffff !important; display: block !important; } body.is-printing-nurture > *:not(#nurturePrintSheet) { display: none !important; } #nurturePrintSheet { display: block !important; position: static !important; width: 100% !important; max-width: 182mm !important; margin: 0 auto !important; padding: 0 !important; background: #ffffff !important; color: #0f172a !important; font-size: 13px !important; line-height: 1.65 !important; } #nurturePrintSheet .no-print { display: none !important; } #nurturePrintSheet p { break-inside: avoid; page-break-inside: avoid; } }";
         document.head.appendChild(st);
     })();
 
     function printNurtureLesson(panelId) {
         const panel = document.getElementById(panelId);
         if (!panel) return;
+        const titleMap = {
+            nurturePanel_intro: "예톡 양육 들어가는 말",
+            nurturePanel_lesson1: "예톡 양육1",
+            nurturePanel_lesson2: "예톡 양육2",
+            nurturePanel_lesson3: "예톡 양육3"
+        };
+        const prevDocTitle = document.title;
+        if (titleMap[panelId]) document.title = titleMap[panelId];
+
+        const studyModal = document.getElementById("nurtureStudyModal");
+        const wasModalOpen = studyModal && studyModal.classList.contains("show");
+        if (wasModalOpen) {
+            studyModal.style.setProperty("display", "none", "important");
+        }
+        document.body.classList.add("is-printing-nurture");
+
         let sheet = document.getElementById("nurturePrintSheet");
         if (sheet) sheet.remove();
         sheet = document.createElement("div");
         sheet.id = "nurturePrintSheet";
-        sheet.style.display = "none";
         sheet.innerHTML = panel.innerHTML;
         document.body.appendChild(sheet);
 
+        let cleaned = false;
         const cleanup = () => {
+            if (cleaned) return;
+            cleaned = true;
+            document.body.classList.remove("is-printing-nurture");
             const s = document.getElementById("nurturePrintSheet");
             if (s) s.remove();
+            if (wasModalOpen && studyModal) {
+                studyModal.style.setProperty("display", "flex", "important");
+            }
+            document.title = prevDocTitle;
         };
         window.addEventListener("afterprint", cleanup, { once: true });
 
         if (window.AndroidBridge && typeof showBibleToast === "function") {
             showBibleToast("🖨️ 인쇄 창이 안 뜨면 PC 웹(yetalk.cc)에서 인쇄해 주세요.");
+        } else if (typeof showBibleToast === "function") {
+            showBibleToast("🖨️ 인쇄 창 [대상]에서 사용 중인 프린터를 선택하면 바로 인쇄됩니다.");
         }
         try {
             window.print();
