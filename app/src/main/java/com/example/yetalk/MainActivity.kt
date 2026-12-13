@@ -480,6 +480,9 @@ class MainActivity : AppCompatActivity() {
                         readAndSendContactsToWebView()
                     }
                 }
+                if (externalWebView == null) {
+                    view?.postDelayed({ ensureExternalViewerPrepared() }, 800)
+                }
             }
         }
 
@@ -707,6 +710,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun openInAppViewer(url: String, title: String? = null) {
+            if (url.isBlank()) return
+            runOnUiThread {
+                if ((url.startsWith("http://") || url.startsWith("https://")) &&
+                    !url.contains("youtube.com") && !url.contains("youtu.be") && !url.contains("play.google.com")
+                ) {
+                    openInAppExternalViewer(url, title)
+                } else {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    } catch (e: Exception) {
+                        e.printStackTrace()
+                    }
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openCamera() {
             runOnUiThread {
                 try {
@@ -895,11 +916,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun openInAppExternalViewer(url: String) {
-        runOnUiThread {
-            try {
-                if (externalWebDialog == null || externalWebView == null) {
-                    val dialog = android.app.Dialog(this, android.R.style.Theme_Light_NoTitleBar)
+    private fun ensureExternalViewerPrepared() {
+        if (externalWebDialog != null && externalWebView != null) return
+        try {
+            val dialog = android.app.Dialog(this, android.R.style.Theme_Light_NoTitleBar)
                     val root = android.widget.LinearLayout(this).apply {
                         orientation = android.widget.LinearLayout.VERTICAL
                         setBackgroundColor(Color.WHITE)
@@ -984,8 +1004,10 @@ class MainActivity : AppCompatActivity() {
                             0,
                             1f
                         )
+                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.cacheMode = WebSettings.LOAD_DEFAULT
                         settings.useWideViewPort = true
                         settings.loadWithOverviewMode = true
                         settings.setSupportZoom(true)
@@ -1051,9 +1073,17 @@ class MainActivity : AppCompatActivity() {
                     externalWebView = extWv
                     externalTitleView = titleTv
                     externalProgressBar = progress
-                }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
 
-                externalTitleView?.text = "불러오는 중..."
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun openInAppExternalViewer(url: String, customTitle: String? = null) {
+        runOnUiThread {
+            try {
+                ensureExternalViewerPrepared()
+                externalTitleView?.text = if (!customTitle.isNullOrBlank()) customTitle else "불러오는 중..."
                 externalProgressBar?.visibility = View.VISIBLE
                 externalProgressBar?.progress = 15
                 externalWebView?.loadUrl(url)

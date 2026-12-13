@@ -11820,8 +11820,8 @@ const BIBLICAL_TIME_SLOTS = [
             return;
         }
 
-        // 1) 숫자(예: 305, 305장) 입력인 경우 바로 이동
-        const pureNumMatch = raw.match(/^(\d+)\s*장?$/);
+        // 1) 숫자(예: 305, 305장, 305장 2절) 입력인 경우 바로 이동
+        const pureNumMatch = raw.match(/^(\d+)\s*장?(?:\s*\d+\s*절)?$/);
         if (pureNumMatch) {
             const num = parseInt(pureNumMatch[1], 10);
             if (!num || num < 1 || num > 645) {
@@ -28205,8 +28205,19 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     function openOfficialHymnKorea() {
         const url = "https://hymnkorea.org/105";
+        try {
+            const titleEl = document.getElementById("bbrHeaderTitle");
+            const curTitle = titleEl ? (titleEl.textContent || "").trim() : "";
+            const m = curTitle.match(/(\d+)\s*장/);
+            if (m && navigator.clipboard && navigator.clipboard.writeText) {
+                const padded = String(parseInt(m[1], 10)).padStart(3, "0") + "장";
+                navigator.clipboard.writeText(padded).catch(() => {});
+            }
+        } catch (e) {}
         if (window.AndroidBridge && typeof window.AndroidBridge.openInAppViewer === "function") {
             window.AndroidBridge.openInAppViewer(url, "한국찬송가공회 찬송가 듣기");
+        } else if (window.AndroidBridge && typeof window.AndroidBridge.openUrl === "function") {
+            window.AndroidBridge.openUrl(url);
         } else if (typeof Android !== "undefined" && Android.openUrl) {
             Android.openUrl(url);
         } else {
