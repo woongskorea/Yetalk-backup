@@ -1235,7 +1235,20 @@
     </section>
 
     <!-- ========================================================
-         5. 🌟 신규 회원 가입 현황
+         5. 나의 의원 예약 현황 (시간순, 2줄 개별 박스, 우측 노랑 도착 체크)
+         ======================================================== -->
+    <section class="my-clinic-reservations-section" id="sectionMyClinicReservations" style="padding:0 14px; margin:12px 0;">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; padding:0 2px;">
+            <div style="font-size:16px; font-weight:950; color:#0f172a; letter-spacing:-0.3px;">나의 의원 예약 현황</div>
+            <span id="badgeMyReserveActiveCount" style="font-size:12px; font-weight:900; color:#0284c7; background:#e0f2fe; padding:2px 9px; border-radius:999px;">0건</span>
+        </div>
+        <div id="mainMyReservationsContainer">
+            <!-- 자바스크립트로 시간순 개별 박스 렌더링 -->
+        </div>
+    </section>
+
+    <!-- ========================================================
+         6. 🌟 신규 회원 가입 현황 (제일 밑)
          ======================================================== -->
     <section class="live-members-section">
         <div class="live-stream-card">
@@ -2169,6 +2182,8 @@
         initClinicHeaderUI();
         renderClinicCards();
         initLiveMembersList();
+        renderMainMyReservations();
+        setInterval(renderMainMyReservations, 30000);
         resetAutoSlideTimer();
     });
 
@@ -2517,6 +2532,16 @@
         localStorage.setItem("yetalk_clinic_reservations_v1", JSON.stringify(map || {}));
     }
 
+    function parseEtaTargetMs(etaText) {
+        const now = Date.now();
+        const t = String(etaText || "");
+        const minM = t.match(/(\d+)\s*분/);
+        if (minM) return now + parseInt(minM[1], 10) * 60000;
+        const hrM = t.match(/(\d+)\s*시간/);
+        if (hrM) return now + parseInt(hrM[1], 10) * 3600000;
+        return now + 10 * 60000;
+    }
+
     function submitQuickCheckin() {
         const noteEl = document.getElementById("inpQuickCheckinMemo");
         const customEtaEl = document.getElementById("inpCustomEta");
@@ -2527,6 +2552,7 @@
         const map = getClinicReservationsMap();
         if (!map[key]) map[key] = [];
         const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+        const targetMs = parseEtaTargetMs(finalEta);
         map[key].unshift({
             id: "res_" + Date.now(),
             type: "지금 접수",
@@ -2535,12 +2561,15 @@
             arrived: false,
             arrivedTime: "",
             time: nowStr,
+            targetTimestamp: targetMs,
+            expiresAt: targetMs + 15 * 60000,
             reply: `[${key}] ${finalEta} 접수 확인되었습니다. 도착하시면 '의원 도착 확인' 버튼을 눌러주세요.`
         });
         saveClinicReservationsMap(map);
         if (noteEl) noteEl.value = "";
         if (customEtaEl) customEtaEl.value = "";
         renderClinicReserveHistory();
+        renderMainMyReservations();
         showToast(`✅ ${key} (${finalEta}) 지금 접수 확인이 완료되었습니다.`);
     }
 
@@ -2548,10 +2577,12 @@
         const key = currentReserveClinicName || "단골의원";
         const map = getClinicReservationsMap();
         if (!map[key]) map[key] = [];
+        const now = Date.now();
         const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
         if (map[key].length > 0 && map[key][0].type === "지금 접수" && !map[key][0].arrived) {
             map[key][0].arrived = true;
             map[key][0].arrivedTime = nowStr;
+            map[key][0].expiresAt = Math.max(map[key][0].expiresAt || 0, now + 15 * 60000);
             map[key][0].reply = `[${key}] ${nowStr} 의원 도착 확인되었습니다. 잠시 대기해 주시면 순서대로 안내해 드립니다.`;
         } else {
             map[key].unshift({
@@ -2562,11 +2593,14 @@
                 arrived: true,
                 arrivedTime: nowStr,
                 time: nowStr,
+                targetTimestamp: now,
+                expiresAt: now + 15 * 60000,
                 reply: `[${key}] ${nowStr} 의원 도착 확인되었습니다. 접수처에서 성함을 확인해 드립니다.`
             });
         }
         saveClinicReservationsMap(map);
         renderClinicReserveHistory();
+        renderMainMyReservations();
         showToast(`🏥 ${key} 도착 확인(${nowStr})이 전송되었습니다.`);
     }
 
@@ -2586,6 +2620,11 @@
         if (!map[key]) map[key] = [];
         const whenText = (d && t) ? `${d} ${t}` : (d || t || "시간 미정");
         const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+        let targetMs = Date.now() + 3600000;
+        if (d) {
+            const parsed = new Date(`${d}T${t || "23:59"}:00`).getTime();
+            if (!isNaN(parsed)) targetMs = parsed;
+        }
         map[key].unshift({
             id: "sch_" + Date.now(),
             type: "예약·문의",
@@ -2594,12 +2633,88 @@
             arrived: false,
             arrivedTime: "",
             time: nowStr,
+            targetTimestamp: targetMs,
+            expiresAt: targetMs + 15 * 60000,
             reply: `[${key}] ${whenText} 예약·문의가 접수되었습니다. 원장님 확인 후 답변이 표시됩니다.`
         });
         saveClinicReservationsMap(map);
         if (memoEl) memoEl.value = "";
         renderClinicReserveHistory();
+        renderMainMyReservations();
         showToast(`📅 ${key} 예약·문의가 등록되었습니다.`);
+    }
+
+    function checkArrivalFromMain(clinicName, resId) {
+        const map = getClinicReservationsMap();
+        const list = map[clinicName] || [];
+        const item = list.find(x => x.id === resId);
+        if (!item) return;
+        const now = Date.now();
+        const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+        item.arrived = true;
+        item.arrivedTime = nowStr;
+        item.expiresAt = Math.max(item.expiresAt || 0, now + 15 * 60000);
+        item.reply = `[${clinicName}] ${nowStr} 의원 도착 확인되었습니다. 잠시 대기해 주시면 순서대로 안내해 드립니다.`;
+        saveClinicReservationsMap(map);
+        renderMainMyReservations();
+        showToast(`${clinicName} 도착 체크(${nowStr}) 완료되었습니다.`);
+    }
+
+    // 🌟 [사용자 요청] 메인 '나의 의원 예약 현황' 시간순 렌더링 (이모티콘 없이 2줄 개별 박스 + 우측 노랑 버튼 + 시간 경과 시 자동 사라짐)
+    function renderMainMyReservations() {
+        const host = document.getElementById("mainMyReservationsContainer");
+        const countBadge = document.getElementById("badgeMyReserveActiveCount");
+        if (!host) return;
+
+        const now = Date.now();
+        const map = getClinicReservationsMap();
+        const activeItems = [];
+
+        Object.keys(map).forEach(clinicName => {
+            const list = map[clinicName] || [];
+            list.forEach(item => {
+                const exp = item.expiresAt || (item.targetTimestamp ? item.targetTimestamp + 15 * 60000 : 0);
+                if (exp && now > exp) return; // 시간 지나면 사라짐
+                activeItems.push({
+                    clinicName: clinicName,
+                    item: item,
+                    sortTs: item.targetTimestamp || now
+                });
+            });
+        });
+
+        // 시간순 정렬 (빠른 일정 먼저)
+        activeItems.sort((a, b) => a.sortTs - b.sortTs);
+
+        if (countBadge) countBadge.innerText = `${activeItems.length}건`;
+
+        if (activeItems.length === 0) {
+            host.innerHTML = `<div style="padding:12px 14px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; font-size:13px; color:#64748b; text-align:center;">현재 예약된 내역이 없습니다.</div>`;
+            return;
+        }
+
+        host.innerHTML = activeItems.map(entry => {
+            const cName = entry.clinicName;
+            const it = entry.item;
+            const safeClinic = cName.replace(/'/g, "\\'");
+            const safeId = (it.id || "").replace(/'/g, "\\'");
+            const cleanType = stripNoticeEmojis(it.type || "예약");
+            const cleanMemo = stripNoticeEmojis(it.memo || "");
+
+            const rightBtn = it.arrived
+                ? `<button type="button" disabled style="background:#dcfce7; border:1.5px solid #16a34a; color:#15803d; border-radius:10px; padding:9px 11px; font-size:12.5px; font-weight:950; white-space:nowrap; flex-shrink:0;">도착 체크 완료</button>`
+                : `<button type="button" onclick="checkArrivalFromMain('${safeClinic}', '${safeId}')" style="background:#FEE500; border:1.5px solid #eab308; color:#1e1b18; border-radius:10px; padding:9px 11px; font-size:12.5px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">의원도착후 체크</button>`;
+
+            return `
+                <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:11px 12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
+                    <div onclick="openClinicReserveFullscreen('', '${safeClinic}')" style="min-width:0; flex:1; cursor:pointer;">
+                        <div style="font-size:14.5px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cName} · ${it.eta}</div>
+                        <div style="font-size:12.5px; font-weight:700; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px;">${cleanType} · ${cleanMemo}</div>
+                    </div>
+                    ${rightBtn}
+                </div>
+            `;
+        }).join("");
     }
 
     function scrollToClinicReplies() {
