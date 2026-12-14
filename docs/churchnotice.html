@@ -665,6 +665,11 @@
                 </div>
             </div>
 
+            <label style="display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.06); border:1px solid rgba(148,163,184,0.35); border-radius:9px; padding:8px 12px; cursor:pointer; font-size:13px; font-weight:850; color:#fde047;">
+                <input type="checkbox" id="chkNoticePinned" style="width:17px; height:17px; accent-color:#f59e0b; cursor:pointer;">
+                <span>📌 상단 공지로 고정 (목록 맨 위에 항상 유지)</span>
+            </label>
+
             <input type="text" id="inpNoticeTitle" class="cafe-title-input" placeholder="공지 제목을 입력하세요">
 
             <!-- 세로로 시원하게 긴 textarea -->
@@ -999,6 +1004,13 @@
         }
     }
 
+    function getShortNoticeBadgeLabel(cat) {
+        const c = (cat || "공지").trim();
+        if (c.includes("마을")) return "마을 나눔지";
+        if (c.includes("특별예배")) return "특별예배";
+        return c;
+    }
+
     function renderNoticeFeed() {
         const container = document.getElementById("noticeFeedContainer");
         container.innerHTML = "";
@@ -1008,50 +1020,73 @@
             return;
         }
 
+        const hasExplicitPin = notices.some(n => n && n.isPinned === true);
+        const pinnedItems = [];
+        const regularItems = [];
         notices.forEach((n, idx) => {
-            const card = document.createElement("div");
-            card.className = "post-card";
-            card.onclick = () => openDetailModalByIndex(idx);
-
-            const hasImgBadge = n.img ? `<span style="font-size:10px; color:#facc15; background:rgba(250,204,21,0.15); border:1px solid rgba(250,204,21,0.4); padding:2px 5px; border-radius:4px; font-weight:900; margin-left:4px;">📷 사진</span>` : "";
-            const hasFileBadge = n.fileName ? `<span style="font-size:10px; color:#38bdf8; background:rgba(2,132,199,0.2); border:1px solid rgba(56,189,248,0.4); padding:2px 5px; border-radius:4px; font-weight:900; margin-left:4px;">📁 첨부</span>` : "";
-            // 🌟 [사용자 요청] 상단 파란 카테고리 박스 제거로 공간 절약 및 중복 방지 (작성자 · 일시 하단 메타 일원화)
-            card.innerHTML = `
-                <div class="post-card-title">
-                    <span style="color:#f43f5e; font-weight:900;">[공지]</span> ${n.title} ${hasImgBadge} ${hasFileBadge}
-                </div>
-                <!-- 이미지는 숨기고 글 요약만 2줄로 시원하게 표시 -->
-                <div class="post-card-preview-2lines">${n.content}</div>
-                <div class="post-card-meta-line">
-                    <span class="post-meta-author">${n.author || '교회사무실'} · ${n.time}</span>
-                    <span style="color:#f43f5e; font-weight:800;">❤️ ${(n.views || 10).toLocaleString()}</span>
-                </div>
-            `;
-            container.appendChild(card);
+            const isPin = hasExplicitPin ? (n.isPinned === true) : (idx < 2);
+            if (isPin) pinnedItems.push({ n, idx });
+            else regularItems.push({ n, idx });
         });
 
-        // 🌟 [사용자 요청] 공지알림 마지막장: 좋은 말씀과 100 애드몹 (300 × 100 대형 배너 규격)
+        // 1. 상단 고정 공지 영역 (깔끔한 [주일예배 / 마을 나눔지 / 공지] 뱃지 + 한 줄 제목)
+        if (pinnedItems.length > 0) {
+            const pinWrap = document.createElement("div");
+            pinWrap.style.cssText = "background:#ffffff; border-bottom:6px solid #f1f5f9;";
+            pinnedItems.forEach(({ n, idx }) => {
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex; align-items:center; gap:9px; padding:11px 14px; border-bottom:1px solid #e2e8f0; cursor:pointer; background:#ffffff;";
+                row.onclick = () => openDetailModalByIndex(idx);
+                const badgeLbl = getShortNoticeBadgeLabel(n.category || "공지");
+                row.innerHTML = `
+                    <span style="flex-shrink:0; background:#334155; color:#ffffff; font-size:11.5px; font-weight:900; padding:3px 9px; border-radius:999px; white-space:nowrap;">${badgeLbl}</span>
+                    <span style="flex:1; min-width:0; font-size:14.5px; font-weight:900; color:#15803d; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${n.title}</span>
+                    ${n.img ? `<span style="font-size:11px; color:#0284c7; flex-shrink:0;">📷</span>` : ''}
+                `;
+                pinWrap.appendChild(row);
+            });
+            container.appendChild(pinWrap);
+        }
+
+        // 2. 일반 목록 (깔끔한 제목 + 작성자·날짜·조회 + 우측 동그란 댓글 수 배지)
+        const listWrap = document.createElement("div");
+        listWrap.style.cssText = "background:#ffffff;";
+        regularItems.forEach(({ n, idx }) => {
+            const row = document.createElement("div");
+            row.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 14px; border-bottom:1px solid #e2e8f0; cursor:pointer; background:#ffffff;";
+            row.onclick = () => openDetailModalByIndex(idx);
+            const badgeLbl = getShortNoticeBadgeLabel(n.category || "공지");
+            const commentCount = Array.isArray(n.comments) ? n.comments.length : 0;
+            const hasImgBadge = n.img ? ` <span style="font-size:11px; color:#0284c7;">📷</span>` : "";
+            const hasFileBadge = n.fileName ? ` <span style="font-size:11px; color:#0284c7;">📁</span>` : "";
+            row.innerHTML = `
+                <div style="flex:1; min-width:0;">
+                    <div style="font-size:15.5px; font-weight:900; color:#166534; line-height:1.4; word-break:keep-all;">
+                        <span style="color:#0f766e;">[${badgeLbl}]</span> ${n.title}${hasImgBadge}${hasFileBadge}
+                    </div>
+                    <div style="font-size:12.5px; color:#64748b; font-weight:700; margin-top:4px;">
+                        ${n.author || '교회사무실'} · ${n.time} · 조회 ${(n.views || 10).toLocaleString()}
+                    </div>
+                </div>
+                <div style="width:34px; height:34px; border-radius:50%; border:1px solid #e2e8f0; background:#ffffff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; color:#0f172a; flex-shrink:0;">
+                    ${commentCount}
+                </div>
+            `;
+            listWrap.appendChild(row);
+        });
+        container.appendChild(listWrap);
+
+        // 3. 하단 모바일 전용 100 애드몹 (불필요한 안내 박스 제거)
         const isPcNotice = window.innerWidth >= 768 || (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && !window.AndroidBridge);
         const endingSection = document.createElement("div");
         endingSection.id = "noticeEnding250Section";
-        endingSection.style.cssText = "margin:24px auto 30px auto; width:100%; max-width:340px; display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center;";
-        endingSection.innerHTML = `
-            ${isPcNotice ? '' : `
-            <div style="width:100%; padding:12px 14px; background:linear-gradient(135deg, #f0fdf4 0%, #eff6ff 100%); border:1.4px solid #bae6fd; border-radius:13px; box-shadow:0 2px 8px rgba(2,132,199,0.06); text-align:center; box-sizing:border-box;">
-                <div style="display:flex; align-items:center; justify-content:center; gap:5px; font-size:12.5px; font-weight:950; color:#0284c7; margin-bottom:3px;">
-                    <span>🕊️</span>
-                    <span>우리교회 · 담임목사님 말씀 자동 배송 안내</span>
-                </div>
-                <div style="font-size:11.8px; font-weight:750; color:#334155; line-height:1.55; word-break:keep-all;">
-                    매일 오전 10시, 우리교회 또는 담임목사님의 <strong>[예수동행]</strong> 말씀이 성도님들의 공지알림으로 자동 배달됩니다.
-                </div>
-            </div>
+        endingSection.style.cssText = "margin:20px auto 30px auto; width:100%; max-width:340px; display:flex; flex-direction:column; align-items:center; text-align:center;";
+        endingSection.innerHTML = isPcNotice ? '' : `
             <div class="mrec-ad-slot-250" style="width:300px; height:100px; background:#0b1120; border:1.5px solid #1e3a5f; border-radius:14px; box-shadow:0 4px 18px rgba(0,0,0,0.4); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:#ffffff;">
                 <div style="font-size:9.5px; color:#64748b; font-weight:900; letter-spacing:0.8px; margin-bottom:2px;">AD • Google AdMob 공식 스폰서 (300 × 100)</div>
                 <div style="font-size:14px; font-weight:900; color:#38bdf8; margin-bottom:2px;">Google AdMob (300 × 100 / Large Banner)</div>
                 <div style="font-size:10.5px; color:#94a3b8; padding:0 12px; line-height:1.3;">선교 사역 및 미디어 영상 방송 공식 후원 슬롯</div>
             </div>
-            `}
         `;
         container.appendChild(endingSection);
         checkNoticeAdmobExclusion();
@@ -1259,6 +1294,8 @@
             document.getElementById("inpNoticeTitle").value = editItem.title || "";
             document.getElementById("inpNoticeContent").value = editItem.content || "";
             selectedArchiveCategory = editItem.category || "주일예배";
+            const chkPin = document.getElementById("chkNoticePinned");
+            if (chkPin) chkPin.checked = !!editItem.isPinned;
 
             attachedNoticeImg = editItem.img || null;
             if (attachedNoticeImg) {
@@ -1400,6 +1437,7 @@
                 target.title = title;
                 target.content = content;
                 target.category = selectedArchiveCategory;
+                target.isPinned = !!document.getElementById("chkNoticePinned")?.checked;
                 target.img = attachedNoticeImg;
                 target.fileName = attachedNoticeFileName;
                 target.fileData = attachedNoticeFileData;
@@ -1415,6 +1453,7 @@
             const newNotice = {
                 id: Date.now(),
                 category: selectedArchiveCategory,
+                isPinned: !!document.getElementById("chkNoticePinned")?.checked,
                 title: title,
                 content: content,
                 author: "당회 / 교회사무실",
