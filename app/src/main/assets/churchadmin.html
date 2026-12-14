@@ -334,6 +334,30 @@
         </div>
     </section>
 
+    <!-- 2.6 🌟 [사용자 요청] 7. 기존 교회 홈페이지 주소 & 예톡 앱 / 기존 홈페이지 연결 선택 -->
+    <section class="admin-music-section" style="gap:10px; border-color:#7dd3fc;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:14.5px; color:#0369a1; display:flex; align-items:center; gap:5px;">
+                🌐 7. 기존 교회 홈페이지 주소 &amp; 연결 선택
+            </strong>
+        </div>
+        <p style="font-size:12px; color:#64748b; line-height:1.45; margin:0;">
+            기존 교회 홈페이지 주소를 입력하시면 관리자 선택에 따라 <strong>예톡 교회앱</strong> 또는 <strong>기존 교회 홈페이지</strong>로 연결됩니다. (기존 홈페이지를 선택해도 처음에 본인 교회 이름이 먼저 표시됩니다.)
+        </p>
+        <input type="url" id="inpChurchAdminHomepageUrl" class="m-input" placeholder="기존 교회 홈페이지 주소 (예: https://church.or.kr)" style="font-size:13.5px; padding:9px 11px;">
+        <div style="display:flex; gap:12px; flex-wrap:wrap; background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:9px 12px;">
+            <label style="display:flex; align-items:center; gap:5px; font-size:13px; font-weight:850; color:#0f172a; cursor:pointer;">
+                <input type="radio" name="churchAdminLinkMode" id="rdChurchAdminLinkYetalk" value="yetalk" checked> 📱 예톡 교회앱 사용
+            </label>
+            <label style="display:flex; align-items:center; gap:5px; font-size:13px; font-weight:850; color:#0369a1; cursor:pointer;">
+                <input type="radio" name="churchAdminLinkMode" id="rdChurchAdminLinkExternal" value="external"> 🌐 기존 교회 홈페이지 사용
+            </label>
+        </div>
+        <button type="button" class="btn-save-music" style="background:linear-gradient(135deg, #0284c7, #2563eb);" onclick="saveChurchAdminHomepageConfig()">
+            💾 교회 홈페이지 설정 저장하기
+        </button>
+    </section>
+
     <!-- 3. 성도 검색 및 등록 바 -->
     <section class="member-action-bar">
         <input type="text" id="inpSearchMember" class="search-member-input" placeholder="성도 이름 또는 전화번호 검색" oninput="renderMemberList()">
@@ -933,6 +957,48 @@
             console.warn("Firestore 1-read member sync notice:", e);
         }
     })();
+    function initChurchAdminHomepageConfig() {
+        try {
+            const urlInp = document.getElementById("inpChurchAdminHomepageUrl");
+            const cKey = localStorage.getItem("yetalk_church_key");
+            let savedUrl = localStorage.getItem("yetalk_existing_church_url") || "";
+            let savedMode = localStorage.getItem("yetalk_church_link_mode") || "yetalk";
+            const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+            if (cKey && cMap[cKey]) {
+                if (cMap[cKey].homepageUrl) savedUrl = cMap[cKey].homepageUrl;
+                if (cMap[cKey].linkMode) savedMode = cMap[cKey].linkMode;
+            }
+            if (urlInp) urlInp.value = savedUrl;
+            const rdExt = document.getElementById("rdChurchAdminLinkExternal");
+            const rdYt = document.getElementById("rdChurchAdminLinkYetalk");
+            if (savedMode === "external" && rdExt) rdExt.checked = true;
+            else if (rdYt) rdYt.checked = true;
+        } catch(e) {}
+    }
+    function saveChurchAdminHomepageConfig() {
+        const url = (document.getElementById("inpChurchAdminHomepageUrl")?.value || "").trim();
+        const mode = document.querySelector('input[name="churchAdminLinkMode"]:checked')?.value || "yetalk";
+        if (mode === "external" && !url) {
+            alert("기존 교회 홈페이지 주소를 먼저 입력해 주세요.");
+            document.getElementById("inpChurchAdminHomepageUrl")?.focus();
+            return;
+        }
+        localStorage.setItem("yetalk_existing_church_url", url);
+        localStorage.setItem("yetalk_church_link_mode", mode);
+        try {
+            const cKey = localStorage.getItem("yetalk_church_key");
+            if (cKey) {
+                const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+                if (cMap[cKey]) {
+                    cMap[cKey].homepageUrl = url;
+                    cMap[cKey].linkMode = mode;
+                    localStorage.setItem("yetalk_registered_churches", JSON.stringify(cMap));
+                }
+            }
+        } catch(e) {}
+        alert(`✅ 저장되었습니다!\n연결 방식: ${mode === "external" ? "🌐 기존 교회 홈페이지" : "📱 예톡 교회앱"}`);
+    }
+    initChurchAdminHomepageConfig();
 </script>
 </body>
 </html>
