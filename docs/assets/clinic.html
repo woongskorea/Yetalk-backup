@@ -2059,6 +2059,12 @@
         }
 
         filtered.sort((a, b) => {
+            const aCustom = String(a.id || "").startsWith("custom_") || a.registeredByPatient === true;
+            const bCustom = String(b.id || "").startsWith("custom_") || b.registeredByPatient === true;
+            if (aCustom !== bCustom) return bCustom ? 1 : -1;
+            if (aCustom && bCustom) {
+                return (b.createdAt || "").localeCompare(a.createdAt || "");
+            }
             const aFav = favs.includes(a.id);
             const bFav = favs.includes(b.id);
             if (aFav !== bFav) return bFav ? 1 : -1;
@@ -2469,7 +2475,16 @@
         const favIds = getFavoriteClinics();
         const all = getAllClinics();
         const list = all.filter(c => favIds.includes(c.id));
-        return list.length > 0 ? list : all.slice(0, 3);
+        const base = list.length > 0 ? list : all.slice(0, 3);
+        return base.slice().sort((a, b) => {
+            const aCustom = String(a.id || "").startsWith("custom_") || a.registeredByPatient === true;
+            const bCustom = String(b.id || "").startsWith("custom_") || b.registeredByPatient === true;
+            if (aCustom !== bCustom) return bCustom ? 1 : -1;
+            if (aCustom && bCustom) {
+                return (b.createdAt || "").localeCompare(a.createdAt || "");
+            }
+            return 0;
+        });
     }
 
     function getMainRegisteredClinics() {
