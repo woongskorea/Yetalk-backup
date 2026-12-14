@@ -1082,15 +1082,17 @@
             - 좌측: [✚ 예톡 Korea 의원] (누르면 자연스럽게 예톡 메인 index.html 이동)
             - 우측: [정회원] 뱃지 & 바로 밑에 [단골의원 예약접수포털]
          ======================================================== -->
-    <header class="clinic-header">
+    <header class="clinic-header" style="padding-top:6px;">
+        <!-- 🌟 [사용자 요청] 예톡홈처럼 최상단에 현재 날짜/시간 표시 -->
+        <div id="clinicHeaderClock" style="font-size:11.5px; font-weight:850; color:#64748b; margin-bottom:4px; display:flex; align-items:center; gap:4px;">🕒 불러오는 중...</div>
         <div class="header-top-row">
-            <!-- 좌측: 예톡 나의 단골의원 예약하기 (예톡 앞 배치 + 나의 단골의원 크고 칼라풀 + 예약하기 가볍게) -->
+            <!-- 좌측: 예톡 나의 단골의원 예약하기 (1~2px 더 크게) -->
             <div class="header-brand-wrap" onclick="location.href='index.html'" title="예톡 나의 단골의원 예약하기 (터치 시 예톡 메인 이동)" style="min-width:0; flex:1; gap:5px;">
-                <span class="brand-blue-cross" style="font-size:20px; flex-shrink:0;">✚</span>
+                <span class="brand-blue-cross" style="font-size:21px; flex-shrink:0;">✚</span>
                 <div class="brand-title-line" style="cursor:pointer; display:flex; align-items:baseline; gap:5px; min-width:0; flex-wrap:nowrap;">
-                    <span class="brand-yetalk" style="font-size:17px; font-weight:950; color:#16a34a; white-space:nowrap;">예톡</span>
-                    <span style="font-size:18.5px; font-weight:950; background:linear-gradient(135deg, #0284c7, #7c3aed); -webkit-background-clip:text; -webkit-text-fill-color:transparent; letter-spacing:-0.6px; white-space:nowrap;">나의 단골의원</span>
-                    <span style="font-size:13.5px; font-weight:800; color:#64748b; white-space:nowrap;">예약하기</span>
+                    <span class="brand-yetalk" style="font-size:18.5px; font-weight:950; color:#16a34a; white-space:nowrap;">예톡</span>
+                    <span style="font-size:20px; font-weight:950; background:linear-gradient(135deg, #0284c7, #7c3aed); -webkit-background-clip:text; -webkit-text-fill-color:transparent; letter-spacing:-0.6px; white-space:nowrap;">나의 단골의원</span>
+                    <span style="font-size:14.5px; font-weight:800; color:#64748b; white-space:nowrap;">예약하기</span>
                 </div>
             </div>
 
@@ -1109,11 +1111,6 @@
             - 예톡이면 / 내과·미용·수술 / 단골의원 방문예약 OK
          ======================================================== -->
     <div class="hero-banner-container" id="heroBanner">
-        <!-- 🌟 [사용자 요청] 일반 환자에게는 숨기고 원장님 본인에게만 이미지 상단 우측에 [🩺 나의 의원 가기] 노출 -->
-        <button type="button" id="btnHeroMyClinic" class="btn-hero-church-app" onclick="handleMyClinicGoClick()" title="원장님 전용 나의 의원 가기" style="display:none;">
-            🩺 나의 의원 가기
-        </button>
-
         <div class="slider-dots">
             <div class="dot active" id="dot0" onclick="goToSlide(0)"></div>
             <div class="dot" id="dot1" onclick="goToSlide(1)"></div>
@@ -1232,6 +1229,9 @@
                 <button type="button" id="btnDoctorBoxMyClinic" onclick="handleMyClinicGoClick()" title="의사 원장님 전용 관리 페이지" style="flex-shrink:0; height:40px; padding:0 11px; background:#ffffff; border:1.6px solid #0284c7; border-radius:10px; color:#0284c7; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">
                     <span id="txtDoctorBoxMyClinic">🩺 나의 의원앱 가기</span>
                 </button>
+            </div>
+            <div id="myClinicDoctorOnlyNotice" style="display:none; margin-top:8px; padding:8px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; font-size:12.5px; font-weight:850; color:#92400e;">
+                의사 선생님에게만 열립니다. (위 [의사회원 무료가입신청] 후 바로 이용하실 수 있습니다.)
             </div>
             <div onclick="openDoctorJoinModal()" style="margin-top:10px; padding-top:9px; border-top:1px dashed #bae6fd; cursor:pointer;">
                 <div style="font-size:14px; font-weight:950; color:#0284c7; margin-bottom:4px;">완전 무료앱 + 홈페이지</div>
@@ -1479,7 +1479,23 @@
     let memberBadgeToggleTimer = null;
     let badgeToggleState = 0; // 0: 준회원, 1: 정회원 가입
 
+    function updateClinicHeaderClock() {
+        const el = document.getElementById("clinicHeaderClock");
+        if (!el) return;
+        const now = new Date();
+        const days = ["일", "월", "화", "수", "목", "금", "토"];
+        const m = now.getMonth() + 1;
+        const d = now.getDate();
+        const w = days[now.getDay()];
+        let h = now.getHours();
+        const min = now.getMinutes();
+        const ampm = h >= 12 ? "오후" : "오전";
+        h = h % 12 || 12;
+        el.innerText = `🕒 ${m}월 ${d}일(${w}) ${ampm} ${h}시 ${min < 10 ? "0" + min : min}분`;
+    }
+
     function initClinicHeaderUI() {
+        updateClinicHeaderClock();
         const uName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
         const userChurch = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "").trim();
         const userPastor = (localStorage.getItem("yetalk_pastor_name") || "").trim();
@@ -1788,7 +1804,7 @@
         }, 500);
     }
 
-    // 🌟 [사용자 요청] 내의원 가기: 의사회원이면 경고창 없이 바로 의원이름/원장/전화번호 노출 후 doctormain.html 이동!
+    // 🌟 [사용자 요청] 내의원 가기: 의사회원이면 alert 없이 바로 이동, 일반 회원이면 alert 없이 인라인 문구로 안내
     function handleMyClinicGoClick() {
         const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" || 
                          localStorage.getItem("yetalk_is_doctor") === "true" ||
@@ -1800,8 +1816,11 @@
             const phone = localStorage.getItem("yetalk_clinic_phone") || localStorage.getItem("yetalkShopPhone") || "02-1234-5678";
             location.href = `doctormain.html?clinic=${encodeURIComponent(clinicName)}&doctor=${encodeURIComponent(doctorName)}&phone=${encodeURIComponent(phone)}`;
         } else {
-            // 경고창 없이 바로 의사회원 등록창 열기
-            openClinicMemberModalDirect(true);
+            const noticeEl = document.getElementById("myClinicDoctorOnlyNotice");
+            if (noticeEl) {
+                noticeEl.style.display = "block";
+                noticeEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
         }
     }
 
