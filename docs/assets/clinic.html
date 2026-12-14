@@ -2480,6 +2480,8 @@
 
     function selectReserveEta(eta) {
         selectedReserveEta = eta;
+        const customEl = document.getElementById("inpCustomEta");
+        if (customEl) customEl.value = "";
         document.querySelectorAll(".eta-vert-btn").forEach(btn => {
             if (btn.getAttribute("data-eta") === eta) {
                 btn.style.background = "#0284c7";
@@ -2491,6 +2493,16 @@
                 btn.style.borderColor = "#cbd5e1";
             }
         });
+    }
+
+    function onCustomEtaInput(val) {
+        if ((val || "").trim()) {
+            document.querySelectorAll(".eta-vert-btn").forEach(btn => {
+                btn.style.background = "#ffffff";
+                btn.style.color = "#334155";
+                btn.style.borderColor = "#cbd5e1";
+            });
+        }
     }
 
     function getClinicReservationsMap() {
@@ -2507,6 +2519,9 @@
 
     function submitQuickCheckin() {
         const noteEl = document.getElementById("inpQuickCheckinMemo");
+        const customEtaEl = document.getElementById("inpCustomEta");
+        const customEta = customEtaEl ? customEtaEl.value.trim() : "";
+        const finalEta = customEta || selectedReserveEta || "10분 후";
         const memo = noteEl ? noteEl.value.trim() : "";
         const key = currentReserveClinicName || "단골의원";
         const map = getClinicReservationsMap();
@@ -2515,17 +2530,18 @@
         map[key].unshift({
             id: "res_" + Date.now(),
             type: "지금 접수",
-            eta: selectedReserveEta,
-            memo: memo || `${selectedReserveEta} 방문 접수`,
+            eta: finalEta,
+            memo: memo || `${finalEta} 방문 접수`,
             arrived: false,
             arrivedTime: "",
             time: nowStr,
-            reply: `[${key}] ${selectedReserveEta} 접수 확인되었습니다. 도착하시면 '의원 도착 확인' 버튼을 눌러주세요.`
+            reply: `[${key}] ${finalEta} 접수 확인되었습니다. 도착하시면 '의원 도착 확인' 버튼을 눌러주세요.`
         });
         saveClinicReservationsMap(map);
         if (noteEl) noteEl.value = "";
+        if (customEtaEl) customEtaEl.value = "";
         renderClinicReserveHistory();
-        showToast(`✅ ${key} (${selectedReserveEta}) 지금 접수가 완료되었습니다.`);
+        showToast(`✅ ${key} (${finalEta}) 지금 접수 확인이 완료되었습니다.`);
     }
 
     function confirmClinicArrival() {
@@ -2669,22 +2685,25 @@
     </header>
 
     <div style="flex:1; overflow-y:auto; padding:14px 16px 28px 16px; display:flex; flex-direction:column; gap:14px;">
-        <!-- 1. 지금 접수 (좌측 라벨 + 우측 세로탭 5분후/10분후/30분후 + 메모 + 접수 + 도착 확인) -->
+        <!-- 1. 지금 접수 (좌측 라벨+직접시간+메모 / 우측 세로탭 5분후·10분후·30분후 -> 아래 지금 접수 확인 -> 의원 도착 확인 노랑 강조 버튼) -->
         <div style="background:#ffffff; border:1.5px solid #bae6fd; border-radius:14px; padding:14px;">
             <div style="display:flex; gap:10px; align-items:stretch;">
                 <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:8px; min-width:0;">
                     <div style="font-size:16px; font-weight:950; color:#0284c7;">지금 접수</div>
+                    <input type="text" id="inpCustomEta" oninput="onCustomEtaInput(this.value)" placeholder="몇 시간 후 직접 입력 (예: 1시간 후)" style="width:100%; height:40px; border:1.5px solid #bae6fd; border-radius:10px; padding:0 10px; font-size:13.5px; font-weight:800; color:#0f172a; background:#f8fafc; box-sizing:border-box; outline:none;">
                     <input type="text" id="inpQuickCheckinMemo" placeholder="증상이나 간단한 메모 입력" style="width:100%; height:40px; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 10px; font-size:13.5px; box-sizing:border-box; outline:none;">
-                    <button type="button" onclick="submitQuickCheckin()" style="width:100%; height:42px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:14.5px; font-weight:950; cursor:pointer;">지금 접수하기</button>
                 </div>
-                <div style="display:flex; flex-direction:column; gap:6px; width:88px; flex-shrink:0;">
+                <div style="display:flex; flex-direction:column; gap:6px; width:86px; flex-shrink:0;">
                     <button type="button" class="eta-vert-btn" data-eta="5분 후" onclick="selectReserveEta('5분 후')" style="flex:1; min-height:36px; border:1.5px solid #cbd5e1; border-radius:8px; background:#ffffff; color:#334155; font-size:13px; font-weight:900; cursor:pointer;">5분 후</button>
                     <button type="button" class="eta-vert-btn" data-eta="10분 후" onclick="selectReserveEta('10분 후')" style="flex:1; min-height:36px; border:1.5px solid #0284c7; border-radius:8px; background:#0284c7; color:#ffffff; font-size:13px; font-weight:900; cursor:pointer;">10분 후</button>
                     <button type="button" class="eta-vert-btn" data-eta="30분 후" onclick="selectReserveEta('30분 후')" style="flex:1; min-height:36px; border:1.5px solid #cbd5e1; border-radius:8px; background:#ffffff; color:#334155; font-size:13px; font-weight:900; cursor:pointer;">30분 후</button>
                 </div>
             </div>
-            <button type="button" onclick="confirmClinicArrival()" style="width:100%; height:44px; margin-top:10px; background:#f0fdf4; border:1.8px solid #16a34a; color:#15803d; border-radius:10px; font-size:14.5px; font-weight:950; cursor:pointer;">
-                의원 도착 확인 (도착 시 터치)
+            <button type="button" onclick="submitQuickCheckin()" style="width:100%; height:44px; margin-top:14px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:15px; font-weight:950; cursor:pointer; box-shadow:0 3px 10px rgba(2,132,199,0.22);">
+                지금 접수 확인
+            </button>
+            <button type="button" onclick="confirmClinicArrival()" style="width:82%; max-width:270px; height:52px; margin:12px auto 0 auto; display:block; background:#FEE500; border:1.8px solid #eab308; color:#1e1b18; border-radius:14px; font-size:15.5px; font-weight:950; cursor:pointer; box-shadow:0 4px 12px rgba(234,179,8,0.28);">
+                의원 도착 확인 (즉시 예약)
             </button>
         </div>
 
