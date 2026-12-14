@@ -1689,7 +1689,7 @@
         </div>
 
         <!-- 이미지 최상단 우측 [교회앱] 버튼 -->
-        <button type="button" class="btn-hero-church-app" onclick="location.href='index.html'" title="예톡 교회 메인으로 이동">
+        <button type="button" class="btn-hero-church-app" onclick="location.href='index.html?from=clinic_btn'" title="예톡 교회 메인으로 이동">
             교회앱
         </button>
 
@@ -3239,7 +3239,7 @@ function renderHomeSection() {
             <div style="display:flex; flex-direction:column; align-items:center; gap:12px; margin-bottom:14px; text-align:center;">
                 <!-- QR 박스 -->
                 <div style="background:#ffffff; border:2px solid #bae6fd; border-radius:14px; padding:10px; display:inline-flex; box-shadow:0 3px 12px rgba(2,132,199,0.12);">
-                    <img id="imgClinicDirectQr" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=https%3A%2F%2Fyetalk.cc%2Fdoctormain.html%3Fclinic%3Dchoi" alt="부산 예톡의원 모바일앱 QR코드" style="width:140px; height:140px; display:block; border-radius:6px;">
+                    <img id="imgClinicDirectQr" src="https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent('https://yetalk.cc/doctormain.html?clinic=' + savedClinic + '&qr=1')}" alt="${escapeHtml(savedClinic)} 모바일앱 QR코드" style="width:140px; height:140px; display:block; border-radius:6px;">
                 </div>
 
                 <!-- 안내 문구 -->
@@ -3316,7 +3316,7 @@ function renderIntroSection() {
     // 🌟 [사용자 요청] 설명글 박스 및 외곽 틀을 완전히 없애고 상단과 일체형으로 시원하게 렌더링
     introPages.forEach((item, idx) => {
         if (idx === 1) {
-            const qrTargetUrl = `https://yetalk.cc/clinic.html?clinic=${encodeURIComponent(savedClinic)}&qr=1`;
+            const qrTargetUrl = `https://yetalk.cc/doctormain.html?clinic=${encodeURIComponent(savedClinic)}&qr=1`;
             const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(qrTargetUrl)}`;
             const qrBlock = document.createElement("div");
             qrBlock.id = "clinicIntroQrCard";
@@ -6394,11 +6394,15 @@ function confirmPatientJoinAction() {
         alert(`🎉 [${name} 원장님/선생님] 의사 회원(우수회원) 등록이 완료되었습니다!\n\n의원명: ${clinicName}\n전화번호: ${clinicPhone}\n\n* 앱·홈페이지 무료 제작 및 모든 관리비 제로 혜택이 적용됩니다.`);
     } else {
         localStorage.setItem("yetalk_is_doctor_member", "false");
-        // 일반 환자는 의원의 정회원으로 등록, 예톡 전체에서는 준회원 (복음 메시지 미발송)
+        // 일반 환자는 의원앱 및 의원홈에서는 정회원, 예톡 전체(교회앱)에서는 교회·담임목사 미입력 시 준회원 유지
         localStorage.setItem("yetalk_clinic_member_role", "정회원");
-        localStorage.setItem("yetalk_user_grade", "준회원");
-        localStorage.setItem("yetalkMemberGrade", "준회원");
-        localStorage.setItem("yetalkUserRole", "준회원");
+        if (!(localStorage.getItem("yetalk_pastor_name") || "").trim()) {
+            localStorage.setItem("yetalk_user_grade", "준회원");
+            localStorage.setItem("yetalkMemberGrade", "준회원");
+            localStorage.setItem("yetalkUserRole", "준회원");
+        }
+        localStorage.setItem("yetalk_app_entry_mode", "clinic");
+        localStorage.setItem("yetalk_default_clinic_name", localStorage.getItem("yetalkDoctorName") || "부산 예톡의원");
 
         // 의원 회원 명단(yetalk_clinic_members_v2)에도 정회원으로 자동 등록
         try {
@@ -7461,7 +7465,8 @@ window.copyClinicDirectLink = copyClinicDirectLink;
 
 /* 🌟 [사용자 요청] 의원 QR코드 복사 및 A4 인쇄 팝업 창 열기 (병원 데스크 부착용) */
 function copyOrPrintClinicQr() {
-    const qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" + encodeURIComponent("https://yetalk.cc/doctormain.html?clinic=choi");
+    const savedClinic = localStorage.getItem("yetalkDoctorName") || "부산 예톡의원";
+    const qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=" + encodeURIComponent(`https://yetalk.cc/doctormain.html?clinic=${savedClinic}&qr=1`);
     const printWin = window.open("", "_blank", "width=600,height=780");
     if (printWin) {
         printWin.document.write(`
@@ -8979,6 +8984,48 @@ function initDoctorMainApp() {
         renderNoticeBoardData();
 
         const urlParamsInit = new URLSearchParams(window.location.search);
+        const qrParam = urlParamsInit.get("qr");
+        const clinicParamInit = (urlParamsInit.get("clinic") || "").trim();
+        if (qrParam === "1" || clinicParamInit) {
+            const activeClinicForQr = clinicParamInit || (localStorage.getItem("yetalkDoctorName") || "부산 예톡의원");
+            if (qrParam === "1") {
+                localStorage.setItem("yetalk_app_entry_mode", "clinic");
+                localStorage.setItem("yetalk_default_clinic_name", activeClinicForQr);
+                if (!localStorage.getItem("yetalk_clinic_member_role")) {
+                    localStorage.setItem("yetalk_clinic_member_role", "준회원");
+                }
+                if (!localStorage.getItem("yetalkUserRole")) {
+                    localStorage.setItem("yetalkUserRole", "준회원");
+                }
+                // 단골의원 목록에도 자동 추가
+                try {
+                    const customList = JSON.parse(localStorage.getItem("yetalk_clinic_custom_list_v1") || "[]");
+                    const normC = activeClinicForQr.replace(/\s+/g, "");
+                    if (!customList.some(c => (c.name || "").replace(/\s+/g, "") === normC)) {
+                        customList.unshift({
+                            id: "qr_" + Date.now(),
+                            name: activeClinicForQr,
+                            dept: "단골의원",
+                            desc: "QR 스캔 자동 단골 등록",
+                            isRegularMember: localStorage.getItem("yetalk_clinic_member_role") === "정회원",
+                            registeredByPatient: true
+                        });
+                        localStorage.setItem("yetalk_clinic_custom_list_v1", JSON.stringify(customList));
+                    }
+                } catch(e) {}
+            }
+        }
+        // 뒤로가기로 교회앱(index.html)으로 넘어가지 않도록 히스토리 방어
+        try {
+            history.pushState({ yetalkClinicLock: true }, "", location.href);
+            window.addEventListener("popstate", () => {
+                if (typeof window.handleAppBackPress === "function" && window.handleAppBackPress()) {
+                    history.pushState({ yetalkClinicLock: true }, "", location.href);
+                } else {
+                    history.pushState({ yetalkClinicLock: true }, "", location.href);
+                }
+            });
+        } catch(e) {}
         const initialTab = urlParamsInit.get("tab");
         if (initialTab && DOCTOR_SECTIONS.includes(initialTab)) {
             switchDoctorSection(initialTab);
