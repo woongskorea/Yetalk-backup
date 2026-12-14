@@ -13180,12 +13180,28 @@ function updateActiveCategoryButtonUI(chKey) {
 const DEFAULT_TV_MENU_KEYS = ['말씀1', '말씀2', '말씀3', '심판', '천국', '회개', '간증', '말씀', '찬양', '기도', '쇼츠', '애국'];
 let _tempTvMenuConfig = null;
 
+function normalizeTvMenuConfig(rawCfg) {
+    const out = { labels: {}, extraRows: [] };
+    if (!rawCfg || typeof rawCfg !== 'object') return out;
+    if (rawCfg.labels && typeof rawCfg.labels === 'object') {
+        out.labels = { ...rawCfg.labels };
+    }
+    if (Array.isArray(rawCfg.extraRows)) {
+        out.extraRows = rawCfg.extraRows.map(r => {
+            if (Array.isArray(r)) return r.slice(0, 4);
+            if (r && Array.isArray(r.cols)) return r.cols.slice(0, 4);
+            return null;
+        }).filter(Boolean);
+    }
+    return out;
+}
+
 function getTvMenuConfig() {
     try {
         const raw = localStorage.getItem('yetalk_tv_menu_config_v1');
         if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') return parsed;
+            if (parsed && typeof parsed === 'object') return normalizeTvMenuConfig(parsed);
         }
     } catch(e){}
     return { labels: {}, extraRows: [] };
@@ -13213,6 +13229,9 @@ function applyTvMenuConfig() {
                 }).join('') +
             `</div>`;
         }).join('');
+        const tier0 = document.getElementById('shortsMenuTier0');
+        const menusVisible = tier0 ? (getComputedStyle(tier0).display !== 'none') : false;
+        extraBox.style.setProperty('display', (rows.length > 0 && menusVisible) ? 'flex' : 'none', 'important');
     }
     const studioGrid = document.getElementById('studioCategoryGrid');
     if (studioGrid) {
@@ -13317,7 +13336,14 @@ function saveTvMenuConfig() {
     if (window.yetalkDb && window.yetalkFs) {
         try {
             const { doc, setDoc, serverTimestamp } = window.yetalkFs;
-            setDoc(doc(window.yetalkDb, 'yetalk_tv_config', 'menu_config'), { config: cfg, updatedAt: serverTimestamp() }, { merge: true }).catch(() => {});
+            // 🌟 Firestore는 중첩 배열(Array<Array>)을 허용하지 않으므로 객체 배열({ cols: [...] })로 변환해 저장
+            const firestoreCfg = {
+                labels: cfg.labels || {},
+                extraRows: (cfg.extraRows || []).map(r => ({ cols: Array.isArray(r) ? r : [] }))
+            };
+            setDoc(doc(window.yetalkDb, 'yetalk_tv_config', 'menu_config'), { config: firestoreCfg, updatedAt: serverTimestamp() }, { merge: true }).catch((err) => {
+                console.error("saveTvMenuConfig Firestore error:", err);
+            });
         } catch(e){}
     }
     applyTvMenuConfig();
@@ -15006,7 +15032,8 @@ function syncFixedChannelsFromCloud() {
             if (snap && snap.exists()) {
                 const d = snap.data();
                 if (d && d.config) {
-                    try { localStorage.setItem('yetalk_tv_menu_config_v1', JSON.stringify(d.config)); } catch(e){}
+                    const normalizedCfg = (typeof normalizeTvMenuConfig === 'function') ? normalizeTvMenuConfig(d.config) : d.config;
+                    try { localStorage.setItem('yetalk_tv_menu_config_v1', JSON.stringify(normalizedCfg)); } catch(e){}
                     if (typeof applyTvMenuConfig === 'function') applyTvMenuConfig();
                     if (typeof renderStudioTenSlots === 'function' && currentStudioUploadCategory) {
                         const titleLbl = document.getElementById('lblStudioTenSlotsTitle');
