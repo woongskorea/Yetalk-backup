@@ -1196,6 +1196,12 @@
                 <button type="button" class="dept-chip" onclick="filterByDept('치과')">치과</button>
             </div>
 
+            <!-- 🌟 [사용자 요청] 없는 단골의원명 입력 후 검색·확인만 누르면 자동 의원 개설(환자 선등록 준회원 자격) -->
+            <div style="display:flex; gap:6px; align-items:center; margin:8px 0 10px 0;">
+                <input type="text" id="inpQuickClinicSearch" placeholder="단골의원명 입력 (없으면 자동 개설)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchOrRegisterCustomClinic(); }" style="flex:1; height:40px; border:1.5px solid #bae6fd; border-radius:10px; padding:0 12px; font-size:13.5px; font-weight:800; color:#0f172a; background:#f8fafc; outline:none; min-width:0;">
+                <button type="button" onclick="searchOrRegisterCustomClinic()" style="height:40px; padding:0 14px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">검색·확인</button>
+            </div>
+
             <!-- 정렬 규칙 적용된 의원 카드 리스트 -->
             <div class="clinic-items-container" id="clinicItemsContainer">
                 <!-- 자바스크립트 렌더링 -->
@@ -1594,6 +1600,7 @@
                 localStorage.setItem("yetalk_clinic_phone", docClinicPhone);
                 localStorage.setItem("yetalkShopPhone", docClinicPhone);
             }
+            claimClinicOwnershipForDoctor(docClinicName, name, docClinicPhone);
             updateDoctorBoxClinicBtnText();
         }
 
@@ -1656,6 +1663,9 @@
         localStorage.setItem("yetalkDoctorName", clinicName);
         localStorage.setItem("yetalkShopPhone", phone);
         localStorage.setItem("yetalk_clinic_member_role", "정회원");
+
+        // 🌟 [사용자 요청] 의사 선생님이 동일 의원명으로 개설 시 운영권·관리권 자동 이관
+        claimClinicOwnershipForDoctor(clinicName, doctorName, phone);
 
         closeDoctorJoinModalClean();
         updateDoctorBoxClinicBtnText();
@@ -1786,6 +1796,141 @@
 
     let currentViewMode = "list"; // "list" | "dept"
     let currentDeptFilter = "all";
+    let currentClinicSearchQuery = "";
+
+    function stripNoticeEmojis(str) {
+        return String(str || "")
+            .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+            .replace(/\s+/g, " ")
+            .trim();
+    }
+
+    function getCustomClinics() {
+        try {
+            return JSON.parse(localStorage.getItem("yetalk_custom_clinics_v1") || "[]");
+        } catch(e) {
+            return [];
+        }
+    }
+
+    function saveCustomClinics(list) {
+        localStorage.setItem("yetalk_custom_clinics_v1", JSON.stringify(list || []));
+    }
+
+    function getAllClinics() {
+        const custom = getCustomClinics();
+        const merged = CLINIC_MASTER_DATA.map(c => Object.assign({ ownerClaimed: true }, c));
+        custom.forEach(cc => {
+            const existingIdx = merged.findIndex(m => m.name.replace(/\s+/g, "") === (cc.name || "").replace(/\s+/g, ""));
+            if (existingIdx >= 0) {
+                if (cc.ownerClaimed) {
+                    merged[existingIdx].ownerClaimed = true;
+                    merged[existingIdx].ownerDoctor = cc.ownerDoctor || "";
+                }
+            } else {
+                merged.push(cc);
+            }
+        });
+        return merged;
+    }
+
+    // 🌟 [사용자 요청] 의사 선생님이 동일 의원명으로 개설 시 운영권·관리권 자동 소유
+    function claimClinicOwnershipForDoctor(clinicName, doctorName, phone) {
+        const norm = (clinicName || "").replace(/\s+/g, "");
+        if (!norm) return;
+        const custom = getCustomClinics();
+        const idx = custom.findIndex(c => (c.name || "").replace(/\s+/g, "") === norm);
+        if (idx >= 0) {
+            custom[idx].ownerClaimed = true;
+            custom[idx].ownerDoctor = doctorName || "";
+            custom[idx].ownerPhone = phone || "";
+            custom[idx].registeredByPatient = false;
+        } else {
+            const existsInMaster = CLINIC_MASTER_DATA.some(c => c.name.replace(/\s+/g, "") === norm);
+            if (!existsInMaster) {
+                custom.unshift({
+                    id: "custom_" + Date.now(),
+                    name: clinicName.trim(),
+                    dept: "단골의원",
+                    desc: "원장님 직접 개설 의원",
+                    isRegularMember: true,
+                    ownerClaimed: true,
+                    ownerDoctor: doctorName || "",
+                    ownerPhone: phone || "",
+                    registeredByPatient: false
+                });
+            }
+        }
+        saveCustomClinics(custom);
+        renderClinicCards();
+    }
+
+    // 🌟 [사용자 요청] 없는 단골의원명 입력 후 검색·확인만 누르면 자동 의원 개설 (환자는 준회원 구경 자격)
+    function searchOrRegisterCustomClinic() {
+        const inp = document.getElementById("inpQuickClinicSearch");
+        if (!inp) return;
+        const raw = (inp.value || "").trim();
+        if (!raw) {
+            currentClinicSearchQuery = "";
+            renderClinicCards();
+            showToast("의원명을 입력하시면 검색하거나 바로 개설해 드립니다.");
+            return;
+        }
+
+        const norm = raw.replace(/\s+/g, "").toLowerCase();
+        const all = getAllClinics();
+        const exact = all.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm);
+        const partial = all.filter(c => (c.name || "").replace(/\s+/g, "").toLowerCase().includes(norm));
+
+        if (exact) {
+            currentClinicSearchQuery = raw;
+            const favs = getFavoriteClinics();
+            if (!favs.includes(exact.id)) {
+                favs.push(exact.id);
+                saveFavoriteClinics(favs);
+            }
+            renderClinicCards();
+            showToast(`⭐ [${exact.name}] 단골 리스트에서 바로 예약하실 수 있습니다.`);
+            return;
+        }
+
+        if (partial.length > 0) {
+            currentClinicSearchQuery = raw;
+            renderClinicCards();
+            showToast(`🔍 '${raw}' 검색 결과 ${partial.length}건을 찾았습니다.`);
+            return;
+        }
+
+        // 없는 의원이면 자동 개설 (미리 등록한 환자는 의원앱 구경용 준회원 자격만 부여)
+        const newClinic = {
+            id: "custom_" + Date.now(),
+            name: raw,
+            dept: "단골의원",
+            desc: "환자 선등록 의원 · 원장님 개설 시 운영권 자동 이관",
+            isRegularMember: false,
+            ownerClaimed: false,
+            registeredByPatient: true,
+            createdAt: new Date().toISOString()
+        };
+        const custom = getCustomClinics();
+        custom.unshift(newClinic);
+        saveCustomClinics(custom);
+
+        const favs = getFavoriteClinics();
+        if (!favs.includes(newClinic.id)) {
+            favs.unshift(newClinic.id);
+            saveFavoriteClinics(favs);
+        }
+        if (!localStorage.getItem("yetalk_clinic_member_role")) {
+            localStorage.setItem("yetalk_clinic_member_role", "준회원");
+            initClinicHeaderUI();
+        }
+        currentClinicSearchQuery = "";
+        inp.value = "";
+        renderClinicCards();
+        showToast(`🏥 [${raw}] 의원이 자동 개설되었습니다! (구경용 준회원 자격 부여 · 원장님 개설 시 운영권 이관)`);
+        openClinicReserveFullscreen(newClinic.id, newClinic.name);
+    }
 
     function getFavoriteClinics() {
         try {
@@ -1874,10 +2019,14 @@
         if (!container) return;
 
         const favs = getFavoriteClinics();
-        let filtered = CLINIC_MASTER_DATA.slice();
+        let filtered = getAllClinics();
 
         if (currentViewMode === 'dept' && currentDeptFilter !== 'all') {
-            filtered = filtered.filter(c => c.dept.includes(currentDeptFilter));
+            filtered = filtered.filter(c => (c.dept || "").includes(currentDeptFilter));
+        }
+        if (currentClinicSearchQuery) {
+            const q = currentClinicSearchQuery.replace(/\s+/g, "").toLowerCase();
+            filtered = filtered.filter(c => (c.name || "").replace(/\s+/g, "").toLowerCase().includes(q));
         }
 
         filtered.sort((a, b) => {
@@ -1887,21 +2036,26 @@
             return a.name.localeCompare(b.name);
         });
 
-        // 🌟 [사용자 요청] 정회원 배지는 당연해서 완전 삭제, 의원명과 [예약하기] 버튼만 깔끔하게 노출!
         container.innerHTML = filtered.map(item => {
             const isFav = favs.includes(item.id);
+            const safeName = (item.name || "").replace(/'/g, "\\'");
+            const safeId = (item.id || "").replace(/'/g, "\\'");
+            const subTag = (item.registeredByPatient && !item.ownerClaimed)
+                ? '<span style="font-size:10.5px; font-weight:800; color:#0284c7; background:#e0f2fe; padding:1px 6px; border-radius:6px; flex-shrink:0;">준회원 구경</span>'
+                : '';
 
             return `
-                <div class="clinic-row-card ${isFav ? 'is-fav' : ''}" onclick="openClinicPreparingModal('${item.name}')" style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; margin-bottom:8px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.03);">
-                    <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                        <button type="button" class="btn-star-fav ${isFav ? 'starred' : ''}" onclick="toggleStarFavorite('${item.id}', event)" title="단골 등록/해제" style="background:none; border:none; font-size:22px; color:${isFav ? '#eab308' : '#cbd5e1'}; cursor:pointer; padding:0; flex-shrink:0; line-height:1;">
+                <div class="clinic-row-card ${isFav ? 'is-fav' : ''}" onclick="openClinicReserveFullscreen('${safeId}', '${safeName}')" style="display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; margin-bottom:8px; cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.03); gap:8px;">
+                    <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                        <button type="button" class="btn-star-fav ${isFav ? 'starred' : ''}" onclick="toggleStarFavorite('${safeId}', event)" title="단골 등록/해제" style="background:none; border:none; font-size:22px; color:${isFav ? '#eab308' : '#cbd5e1'}; cursor:pointer; padding:0; flex-shrink:0; line-height:1;">
                             ${isFav ? '★' : '☆'}
                         </button>
-                        <span class="clinic-name-txt" style="font-size:16px; font-weight:950; color:#0f172a; letter-spacing:-0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        <span class="clinic-name-txt" style="font-size:15.5px; font-weight:950; color:#0f172a; letter-spacing:-0.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
                             ${item.name}
                         </span>
+                        ${subTag}
                     </div>
-                    <button type="button" class="btn-card-reserve" onclick="event.stopPropagation(); openClinicPreparingModal('${item.name}')" style="height:36px; padding:0 16px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; flex-shrink:0; box-shadow:0 3px 8px rgba(2,132,199,0.3);">
+                    <button type="button" class="btn-card-reserve" onclick="event.stopPropagation(); openClinicReserveFullscreen('${safeId}', '${safeName}')" style="height:36px; padding:0 16px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; flex-shrink:0; box-shadow:0 3px 8px rgba(2,132,199,0.3);">
                         예약하기
                     </button>
                 </div>
@@ -2107,9 +2261,9 @@
                 <div class="notice-list-row-item" onclick="toggleNoticeDetail('${hq.id}')" style="padding:13px 16px; border-bottom:1px solid #e2e8f0; background:#f8fafc; cursor:pointer; display:flex; flex-direction:column; gap:5px; transition:background 0.15s ease;">
                     <!-- 1줄: 배지 + 제목 + 시간 -->
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-                            <span style="background:#0284c7; color:#ffffff; font-size:10.5px; font-weight:950; padding:2px 6px; border-radius:4px; flex-shrink:0;">📌 예톡공지</span>
-                            <span style="font-size:15px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${hq.title}</span>
+                        <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
+                            <span style="background:#0284c7; color:#ffffff; font-size:10.5px; font-weight:950; padding:2px 6px; border-radius:4px; flex-shrink:0;">예톡공지</span>
+                            <span style="font-size:14.5px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${stripNoticeEmojis(hq.title)}</span>
                         </div>
                         <span style="font-size:11.5px; color:#64748b; font-weight:700; flex-shrink:0;">${hq.time}</span>
                     </div>
@@ -2214,11 +2368,11 @@
                 <div class="notice-list-row-item" onclick="toggleNoticeDetail('${item.id}')" style="padding:13px 16px; border-bottom:1px solid #e2e8f0; background:#ffffff; cursor:pointer; display:flex; flex-direction:column; gap:5px; transition:background 0.15s ease;">
                     <!-- 1줄: 배지 + 제목 + 시간 -->
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+                        <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
                             <span style="font-size:10.5px; font-weight:950; padding:2px 6px; border-radius:4px; flex-shrink:0; ${isEv ? 'background:#ffe4e6; color:#e11d48;' : 'background:#e0f2fe; color:#0284c7;'}">
-                                ${isEv ? '🎉 이벤트' : '⭐ 단골소식'}
+                                ${isEv ? '이벤트' : '단골소식'}
                             </span>
-                            <span style="font-size:15px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.title}</span>
+                            <span style="font-size:14.5px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${stripNoticeEmojis(item.title)}</span>
                         </div>
                         <span style="font-size:11.5px; color:#64748b; font-weight:700; flex-shrink:0;">${item.time || item.date || '방금 전'}</span>
                     </div>
@@ -2271,23 +2425,189 @@
         }
     }
 
-    // 🌟 [사용자 요청] 단골 리스트 의원 예약 클릭 시 준비중 안내 팝업
+    // 🌟 [사용자 요청] 단골 리스트 예약 시 전면(풀스크린) 접수·도착확인·예약·의원답변 모달 열기
+    let currentReserveClinicId = "";
+    let currentReserveClinicName = "";
+    let selectedReserveEta = "10분 후";
+
+    function openClinicReserveFullscreen(clinicId, clinicName) {
+        currentReserveClinicId = clinicId || "";
+        currentReserveClinicName = clinicName || "단골의원";
+        selectedReserveEta = "10분 후";
+
+        const titleEl = document.getElementById("reserveFsClinicTitle");
+        if (titleEl) titleEl.innerText = currentReserveClinicName;
+
+        const all = getAllClinics();
+        const found = all.find(c => c.id === clinicId || c.name === clinicName);
+        const subEl = document.getElementById("reserveFsClinicSub");
+        if (subEl) {
+            if (found && found.registeredByPatient && !found.ownerClaimed) {
+                subEl.innerText = "환자 선등록 의원 · 구경용 준회원 자격 (원장님 개설 시 운영권 자동 이관)";
+            } else {
+                subEl.innerText = "지금 접수 · 도착 확인 · 예약 및 의원 답변 확인";
+            }
+        }
+
+        const dateEl = document.getElementById("inpReserveDate");
+        const timeEl = document.getElementById("inpReserveTime");
+        if (dateEl && !dateEl.value) {
+            dateEl.value = new Date().toISOString().slice(0, 10);
+        }
+        if (timeEl && !timeEl.value) {
+            timeEl.value = "14:00";
+        }
+
+        selectReserveEta("10분 후");
+        renderClinicReserveHistory();
+
+        const view = document.getElementById("viewClinicFullscreenReserve");
+        if (view) view.style.display = "flex";
+    }
+
+    function closeClinicReserveFullscreen() {
+        const view = document.getElementById("viewClinicFullscreenReserve");
+        if (view) view.style.display = "none";
+    }
+
     function openClinicPreparingModal(clinicName) {
-        const titleEl = document.getElementById("preparingClinicTitle");
-        if (titleEl) {
-            titleEl.innerText = clinicName || "단골의원";
-        }
-        const modal = document.getElementById("modalClinicPreparing");
-        if (modal) {
-            modal.style.display = "flex";
-        }
+        openClinicReserveFullscreen("", clinicName);
     }
 
     function closeClinicPreparingModal() {
-        const modal = document.getElementById("modalClinicPreparing");
-        if (modal) {
-            modal.style.display = "none";
+        closeClinicReserveFullscreen();
+    }
+
+    function selectReserveEta(eta) {
+        selectedReserveEta = eta;
+        document.querySelectorAll(".eta-vert-btn").forEach(btn => {
+            if (btn.getAttribute("data-eta") === eta) {
+                btn.style.background = "#0284c7";
+                btn.style.color = "#ffffff";
+                btn.style.borderColor = "#0284c7";
+            } else {
+                btn.style.background = "#ffffff";
+                btn.style.color = "#334155";
+                btn.style.borderColor = "#cbd5e1";
+            }
+        });
+    }
+
+    function getClinicReservationsMap() {
+        try {
+            return JSON.parse(localStorage.getItem("yetalk_clinic_reservations_v1") || "{}");
+        } catch(e) {
+            return {};
         }
+    }
+
+    function saveClinicReservationsMap(map) {
+        localStorage.setItem("yetalk_clinic_reservations_v1", JSON.stringify(map || {}));
+    }
+
+    function submitQuickCheckin() {
+        const noteEl = document.getElementById("inpQuickCheckinMemo");
+        const memo = noteEl ? noteEl.value.trim() : "";
+        const key = currentReserveClinicName || "단골의원";
+        const map = getClinicReservationsMap();
+        if (!map[key]) map[key] = [];
+        const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+        map[key].unshift({
+            id: "res_" + Date.now(),
+            type: "지금 접수",
+            eta: selectedReserveEta,
+            memo: memo || `${selectedReserveEta} 방문 접수`,
+            arrived: false,
+            arrivedTime: "",
+            time: nowStr,
+            reply: `[${key}] ${selectedReserveEta} 접수 확인되었습니다. 도착하시면 '의원 도착 확인' 버튼을 눌러주세요.`
+        });
+        saveClinicReservationsMap(map);
+        if (noteEl) noteEl.value = "";
+        renderClinicReserveHistory();
+        showToast(`✅ ${key} (${selectedReserveEta}) 지금 접수가 완료되었습니다.`);
+    }
+
+    function confirmClinicArrival() {
+        const key = currentReserveClinicName || "단골의원";
+        const map = getClinicReservationsMap();
+        if (!map[key]) map[key] = [];
+        const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+        if (map[key].length > 0 && map[key][0].type === "지금 접수" && !map[key][0].arrived) {
+            map[key][0].arrived = true;
+            map[key][0].arrivedTime = nowStr;
+            map[key][0].reply = `[${key}] ${nowStr} 의원 도착 확인되었습니다. 잠시 대기해 주시면 순서대로 안내해 드립니다.`;
+        } else {
+            map[key].unshift({
+                id: "arr_" + Date.now(),
+                type: "의원 도착 확인",
+                eta: "도착 완료",
+                memo: `${nowStr} 의원 도착 확인`,
+                arrived: true,
+                arrivedTime: nowStr,
+                time: nowStr,
+                reply: `[${key}] ${nowStr} 의원 도착 확인되었습니다. 접수처에서 성함을 확인해 드립니다.`
+            });
+        }
+        saveClinicReservationsMap(map);
+        renderClinicReserveHistory();
+        showToast(`🏥 ${key} 도착 확인(${nowStr})이 전송되었습니다.`);
+    }
+
+    function submitScheduledReserve() {
+        const dateEl = document.getElementById("inpReserveDate");
+        const timeEl = document.getElementById("inpReserveTime");
+        const memoEl = document.getElementById("inpReserveInquiryMemo");
+        const d = dateEl ? dateEl.value : "";
+        const t = timeEl ? timeEl.value : "";
+        const m = memoEl ? memoEl.value.trim() : "";
+        if (!m && (!d || !t)) {
+            showToast("예약 날짜·시간 또는 문의 내용을 입력해 주세요.");
+            return;
+        }
+        const key = currentReserveClinicName || "단골의원";
+        const map = getClinicReservationsMap();
+        if (!map[key]) map[key] = [];
+        const whenText = (d && t) ? `${d} ${t}` : (d || t || "시간 미정");
+        const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+        map[key].unshift({
+            id: "sch_" + Date.now(),
+            type: "예약·문의",
+            eta: whenText,
+            memo: m || `${whenText} 방문 예약 요청`,
+            arrived: false,
+            arrivedTime: "",
+            time: nowStr,
+            reply: `[${key}] ${whenText} 예약·문의가 접수되었습니다. 원장님 확인 후 답변이 표시됩니다.`
+        });
+        saveClinicReservationsMap(map);
+        if (memoEl) memoEl.value = "";
+        renderClinicReserveHistory();
+        showToast(`📅 ${key} 예약·문의가 등록되었습니다.`);
+    }
+
+    function renderClinicReserveHistory() {
+        const host = document.getElementById("clinicReserveReplyList");
+        if (!host) return;
+        const key = currentReserveClinicName || "단골의원";
+        const map = getClinicReservationsMap();
+        const list = map[key] || [];
+        if (list.length === 0) {
+            host.innerHTML = `<div style="padding:14px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; font-size:13px; color:#64748b; text-align:center;">아직 접수·문의 내역이 없습니다.<br>위에서 지금 접수나 예약을 남기시면 이곳에 의원의 답변이 표시됩니다.</div>`;
+            return;
+        }
+        host.innerHTML = list.map(item => `
+            <div style="padding:12px 14px; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; gap:6px;">
+                    <span style="font-size:12px; font-weight:950; color:#0284c7;">${item.type} · ${item.eta}${item.arrived ? ' (도착확인 ' + item.arrivedTime + ')' : ''}</span>
+                    <span style="font-size:11px; color:#94a3b8;">${item.time}</span>
+                </div>
+                <div style="font-size:13.5px; font-weight:700; color:#0f172a; margin-bottom:6px; word-break:keep-all;">${item.memo}</div>
+                <div style="padding:9px 11px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:8px; font-size:13px; color:#15803d; font-weight:700; line-height:1.5; word-break:keep-all;">
+                    의원 답변: ${item.reply || '확인 중입니다.'}
+                </div>
+            </div>
+        `).join("");
     }
 </script>
 
@@ -2296,17 +2616,17 @@
 <div id="viewClinicFullscreenNotices" style="display:none; position:fixed; inset:0; z-index:99999; background:#f8fafc; flex-direction:column; overflow:hidden;">
     <!-- 풀스크린 네비게이션 헤더 -->
     <!-- 🌟 [사용자 요청] 최상단 시계/배터리선 겹침 방지를 위해 safe-area 및 padding-top(38px) 여유 공간 적용 -->
-    <header style="padding-top:max(38px, env(safe-area-inset-top, 38px)); padding-bottom:14px; padding-left:16px; padding-right:16px; background:#0f172a; color:#ffffff; display:flex; align-items:center; justify-content:space-between; border-bottom:1.5px solid #1e293b; flex-shrink:0;">
-        <div style="display:flex; align-items:center; gap:8px;">
-            <button type="button" onclick="closeFavoriteNoticeModal()" style="background:none; border:none; color:#ffffff; font-size:24px; cursor:pointer; line-height:1; padding:4px 8px; display:inline-flex; align-items:center;">←</button>
-            <div style="display:flex; flex-direction:column;">
-                <span style="font-size:16.5px; font-weight:950; color:#38bdf8;">🔔 단골 소식 & 공지알림</span>
-                <span style="font-size:11px; color:#94a3b8;">예톡 Korea 공식 알림 및 단골의원 소식</span>
+    <header style="padding-top:max(38px, env(safe-area-inset-top, 38px)); padding-bottom:14px; padding-left:14px; padding-right:14px; background:#0f172a; color:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1.5px solid #1e293b; flex-shrink:0;">
+        <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
+            <button type="button" onclick="closeFavoriteNoticeModal()" style="background:none; border:none; color:#ffffff; font-size:22px; cursor:pointer; line-height:1; padding:4px 6px; display:inline-flex; align-items:center; flex-shrink:0;">←</button>
+            <div style="display:flex; flex-direction:column; min-width:0;">
+                <span style="font-size:15.5px; font-weight:950; color:#38bdf8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">단골 소식 &amp; 공지알림</span>
+                <span style="font-size:11px; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">예톡 Korea 공식 알림 및 단골의원 소식</span>
             </div>
         </div>
         <!-- 🌟 [사용자 요청] 내가 예톡 이름으로 전체 공지글을 올릴 수 있는 작성 버튼 -->
-        <button type="button" onclick="openHqNoticeWriteModal()" style="background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:1px solid #38bdf8; border-radius:8px; padding:6px 12px; font-size:12px; font-weight:950; cursor:pointer; box-shadow:0 2px 6px rgba(2,132,199,0.35);">
-            ✏️ 예톡공지 작성
+        <button type="button" onclick="openHqNoticeWriteModal()" style="background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:1px solid #38bdf8; border-radius:8px; padding:7px 11px; font-size:12px; font-weight:950; cursor:pointer; box-shadow:0 2px 6px rgba(2,132,199,0.35); white-space:nowrap; flex-shrink:0;">
+            예톡공지 작성
         </button>
     </header>
 
@@ -2338,17 +2658,58 @@
         </div>
     </div>
 </div>
-<!-- 🌟 [사용자 요청] 스마트 모바일 예약 서비스 준비 중 팝업 모달 -->
-<div class="clinic-modal-backdrop" id="modalClinicPreparing" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(0,0,0,0.55); align-items:center; justify-content:center; backdrop-filter:blur(3px);" onclick="if(event.target===this) closeClinicPreparingModal()">
-    <div class="clinic-modal-card" style="max-width:340px; width:88%; border-radius:20px; overflow:hidden; padding:24px 20px; background:#ffffff; box-shadow:0 16px 36px rgba(0,0,0,0.25); text-align:center;">
-        <div style="font-size:42px; line-height:1; margin-bottom:12px;">🏥</div>
-        <div id="preparingClinicTitle" style="font-size:17px; font-weight:950; color:#0f172a; margin-bottom:8px; letter-spacing:-0.3px;">단골의원</div>
-        <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:10px 12px; margin-bottom:16px;">
-            <div style="font-size:14px; font-weight:950; color:#15803d; margin-bottom:4px;">스마트 모바일 예약 준비 중</div>
-            <div style="font-size:12px; color:#475569; line-height:1.45;">원장님 모바일 예약 참여 후<br>정식 예약이 오픈됩니다.</div>
+<!-- 🌟 [사용자 요청] 단골 리스트 예약 전면(풀스크린) 모달: 지금 접수(세로 5/10/30분) + 도착 확인 + 예약·문의 + 의원 답변 + 창닫기 -->
+<div id="viewClinicFullscreenReserve" style="display:none; position:fixed; inset:0; z-index:99999; background:#f8fafc; flex-direction:column; overflow:hidden;">
+    <header style="padding-top:max(38px, env(safe-area-inset-top, 38px)); padding-bottom:12px; padding-left:16px; padding-right:16px; background:#0f172a; color:#ffffff; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-shrink:0;">
+        <div style="min-width:0; flex:1;">
+            <div id="reserveFsClinicTitle" style="font-size:17px; font-weight:950; color:#38bdf8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">단골의원</div>
+            <div id="reserveFsClinicSub" style="font-size:11.5px; color:#cbd5e1; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">지금 접수 · 도착 확인 · 예약 및 의원 답변</div>
         </div>
-        <button type="button" onclick="closeClinicPreparingModal()" style="width:100%; height:44px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:12px; font-size:15px; font-weight:950; cursor:pointer; box-shadow:0 4px 12px rgba(2,132,199,0.35);">
-            확인
+        <button type="button" onclick="closeClinicReserveFullscreen()" style="background:#1e293b; border:1px solid #475569; color:#ffffff; border-radius:8px; padding:6px 12px; font-size:13px; font-weight:900; cursor:pointer; white-space:nowrap; flex-shrink:0;">창닫기 ✕</button>
+    </header>
+
+    <div style="flex:1; overflow-y:auto; padding:14px 16px 28px 16px; display:flex; flex-direction:column; gap:14px;">
+        <!-- 1. 지금 접수 (좌측 라벨 + 우측 세로탭 5분후/10분후/30분후 + 메모 + 접수 + 도착 확인) -->
+        <div style="background:#ffffff; border:1.5px solid #bae6fd; border-radius:14px; padding:14px;">
+            <div style="display:flex; gap:10px; align-items:stretch;">
+                <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; gap:8px; min-width:0;">
+                    <div style="font-size:16px; font-weight:950; color:#0284c7;">지금 접수</div>
+                    <input type="text" id="inpQuickCheckinMemo" placeholder="증상이나 간단한 메모 입력" style="width:100%; height:40px; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 10px; font-size:13.5px; box-sizing:border-box; outline:none;">
+                    <button type="button" onclick="submitQuickCheckin()" style="width:100%; height:42px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:14.5px; font-weight:950; cursor:pointer;">지금 접수하기</button>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:6px; width:88px; flex-shrink:0;">
+                    <button type="button" class="eta-vert-btn" data-eta="5분 후" onclick="selectReserveEta('5분 후')" style="flex:1; min-height:36px; border:1.5px solid #cbd5e1; border-radius:8px; background:#ffffff; color:#334155; font-size:13px; font-weight:900; cursor:pointer;">5분 후</button>
+                    <button type="button" class="eta-vert-btn" data-eta="10분 후" onclick="selectReserveEta('10분 후')" style="flex:1; min-height:36px; border:1.5px solid #0284c7; border-radius:8px; background:#0284c7; color:#ffffff; font-size:13px; font-weight:900; cursor:pointer;">10분 후</button>
+                    <button type="button" class="eta-vert-btn" data-eta="30분 후" onclick="selectReserveEta('30분 후')" style="flex:1; min-height:36px; border:1.5px solid #cbd5e1; border-radius:8px; background:#ffffff; color:#334155; font-size:13px; font-weight:900; cursor:pointer;">30분 후</button>
+                </div>
+            </div>
+            <button type="button" onclick="confirmClinicArrival()" style="width:100%; height:44px; margin-top:10px; background:#f0fdf4; border:1.8px solid #16a34a; color:#15803d; border-radius:10px; font-size:14.5px; font-weight:950; cursor:pointer;">
+                의원 도착 확인 (도착 시 터치)
+            </button>
+        </div>
+
+        <!-- 2. 예약 하기 (몇일 몇시 예약 또는 문의 내용) -->
+        <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:14px; padding:14px;">
+            <div style="font-size:15.5px; font-weight:950; color:#0f172a; margin-bottom:10px;">예약 하기 · 문의</div>
+            <div style="display:flex; gap:8px; margin-bottom:8px;">
+                <input type="date" id="inpReserveDate" style="flex:1.1; height:40px; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 8px; font-size:13.5px; font-weight:700; box-sizing:border-box;">
+                <input type="time" id="inpReserveTime" style="flex:0.9; height:40px; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 8px; font-size:13.5px; font-weight:700; box-sizing:border-box;">
+            </div>
+            <textarea id="inpReserveInquiryMemo" placeholder="예약하실 내용이나 의사 선생님께 문의할 내용을 적어주세요." style="width:100%; height:72px; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 10px; font-size:13.5px; line-height:1.5; box-sizing:border-box; outline:none; resize:none; font-family:inherit; margin-bottom:8px;"></textarea>
+            <button type="button" onclick="submitScheduledReserve()" style="width:100%; height:42px; background:#0f172a; color:#ffffff; border:none; border-radius:10px; font-size:14px; font-weight:950; cursor:pointer;">
+                예약 · 문의 등록하기
+            </button>
+        </div>
+
+        <!-- 3. 의원의 답변 -->
+        <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:14px; padding:14px;">
+            <div style="font-size:15.5px; font-weight:950; color:#15803d; margin-bottom:8px;">의원의 답변</div>
+            <div id="clinicReserveReplyList"></div>
+        </div>
+
+        <!-- 4. 바로 밑 창닫기 버튼 -->
+        <button type="button" onclick="closeClinicReserveFullscreen()" style="width:100%; height:46px; background:#e2e8f0; color:#0f172a; border:none; border-radius:12px; font-size:15px; font-weight:950; cursor:pointer;">
+            창 닫기
         </button>
     </div>
 </div>
