@@ -8930,11 +8930,26 @@ window.handleAppBackPress = function() {
         else talkView.style.display = "none";
         return true;
     }
+    const expandedNotice = document.querySelector('.notice-admob-stamp-100[data-expanded="1"]');
+    if (expandedNotice && expandedNotice.id) {
+        const nid = expandedNotice.id.replace("noticeAdmobStamp_", "");
+        if (nid && typeof toggleNoticeItemExpand === "function") {
+            toggleNoticeItemExpand(nid);
+            return true;
+        }
+    }
+    const openModal = document.querySelector(".modal-overlay.open");
+    if (openModal && openModal.id && typeof closeModal === "function") {
+        closeModal(openModal.id);
+        return true;
+    }
     if (typeof currentSectionKey !== "undefined" && currentSectionKey !== "home") {
         switchDoctorSection("home");
         return true;
     }
-    return false;
+    window._navigatingToClinicHome = true;
+    location.href = "clinic.html";
+    return true;
 };
 function getPcStaffReceptionChats() {
     try { return JSON.parse(localStorage.getItem("yetalk_staff_reception_chat_v1") || "[]"); } catch(e) { return []; }
@@ -9025,13 +9040,14 @@ function initDoctorMainApp() {
                 } catch(e) {}
             }
         }
-        // 뒤로가기로 교회앱(index.html)으로 넘어가지 않도록 히스토리 방어
+        // 뒤로가기 시 공지/탭 닫기 후 예톡의원홈(clinic.html)으로 먼저 이동 (교회앱이나 바탕화면 직행 방지)
         try {
             history.pushState({ yetalkClinicLock: true }, "", location.href);
             window.addEventListener("popstate", () => {
-                if (typeof window.handleAppBackPress === "function" && window.handleAppBackPress()) {
-                    history.pushState({ yetalkClinicLock: true }, "", location.href);
-                } else {
+                if (typeof window.handleAppBackPress === "function") {
+                    window.handleAppBackPress();
+                }
+                if (!window._navigatingToClinicHome) {
                     history.pushState({ yetalkClinicLock: true }, "", location.href);
                 }
             });
