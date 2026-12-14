@@ -2038,7 +2038,7 @@
         </div>
 
         <!-- 본문 (스크롤) -->
-        <div style="padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:12px;">
+        <div style="padding:16px; flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px;">
             <div>
                 <label style="font-size:12.5px; font-weight:900; color:#0284c7; display:block; margin-bottom:4px;">강조 제목 (상단 표출)</label>
                 <input type="text" id="inpBigEditTitle" class="m-large-input" style="width:100%; height:42px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14px; font-weight:800; box-sizing:border-box; outline:none;" placeholder="강조 제목을 입력하세요">
@@ -2107,7 +2107,7 @@
         </div>
 
         <!-- 본문 (스크롤) -->
-        <div style="padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:12px;">
+        <div style="padding:16px; flex:1; min-height:0; overflow-y:auto; display:flex; flex-direction:column; gap:12px;">
             <!-- 🌟 [사용자 요청] 검색창 단독 100% 꽉 차게 (등록버튼 제거하여 공간 절약 및 옆으로 삐져나감 방지) -->
             <div style="width:100%;">
                 <input type="text" id="inpClinicMemberSearch" placeholder="🔍 회원 검색 (이름, 전화번호, 등급)..." oninput="filterClinicMemberList(this.value)" style="width:100%; height:44px; border:1.8px solid #0284c7; border-radius:12px; padding:0 14px; font-size:14.5px; font-weight:800; box-sizing:border-box; outline:none; box-shadow:0 1px 4px rgba(2,132,199,0.08);">
@@ -3756,9 +3756,17 @@ function saveClinicMemberList(list) {
     localStorage.setItem(CLINIC_MEMBERS_STORAGE_KEY, JSON.stringify(list));
 }
 
+let clinicMemberFilterMode = "all";
+
+function setClinicMemberFilterMode(mode) {
+    clinicMemberFilterMode = (mode === "today") ? "today" : "all";
+    renderClinicMemberList(document.getElementById("inpClinicMemberSearch")?.value || "");
+}
+
 function openClinicMemberModal() {
     const modal = document.getElementById("modalClinicMemberManagement");
     if (modal) {
+        clinicMemberFilterMode = "all";
         modal.style.display = "flex";
         modal.classList.add("open");
         const inp = document.getElementById("inpClinicMemberSearch");
@@ -3783,6 +3791,12 @@ function toggleMemberWarning(memberId) {
     showToast(item.isWarning ? `⚠️ [${item.name}] 고객을 [주의 고객]으로 체크했습니다.` : `✅ [${item.name}] 고객의 주의 체크가 해제되었습니다.`);
 }
 
+function isSameTodayDate(rawDate, todayDot, todayDash) {
+    if (!rawDate) return false;
+    const s = String(rawDate).trim();
+    return s.includes(todayDot) || s.includes(todayDash) || s === "오늘";
+}
+
 function renderClinicMemberList(query) {
     const host = document.getElementById("clinicMemberListContainer");
     const statsBar = document.getElementById("clinicMemberStatsBar");
@@ -3791,42 +3805,80 @@ function renderClinicMemberList(query) {
     const list = loadClinicMemberList();
     const q = (query || "").trim().toLowerCase();
 
-    const filtered = q ? list.filter(m => 
+    const now = new Date();
+    const yyyy = now.getFullYear();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const todayStr = `${yyyy}.${mm}.${dd}`;
+    const todayDashStr = `${yyyy}-${mm}-${dd}`;
+
+    // 오늘 온 환자(오늘 접수·예약 + 오늘 가입) 집계
+    const todayInquiries = (typeof clinicInquiryList !== "undefined" && Array.isArray(clinicInquiryList))
+        ? clinicInquiryList.filter(item => {
+            const d = item.date || item.visitDate || item.createdDate || "";
+            return !d || isSameTodayDate(d, todayStr, todayDashStr);
+        })
+        : [];
+    const todayInquiryKeys = new Set(
+        todayInquiries.map(it => `${(it.patientName || it.name || "").trim()}|${String(it.phone || "").replace(/[^0-9]/g, "")}`)
+    );
+
+    const todayMembers = list.filter(m => {
+        const key = `${(m.name || "").trim()}|${String(m.phone || "").replace(/[^0-9]/g, "")}`;
+        return isSameTodayDate(m.joinDate, todayStr, todayDashStr) || todayInquiryKeys.has(key);
+    });
+    const existingKeys = new Set(list.map(m => `${(m.name || "").trim()}|${String(m.phone || "").replace(/[^0-9]/g, "")}`));
+    const extraTodayPatients = todayInquiries
+        .filter(it => {
+            const name = (it.patientName || it.name || "").trim();
+            const phoneDigits = String(it.phone || "").replace(/[^0-9]/g, "");
+            return name && !existingKeys.has(`${name}|${phoneDigits}`);
+        })
+        .map((it, idx) => ({
+            id: `today_inq_${idx}`,
+            name: (it.patientName || it.name || "방문환자").trim(),
+            phone: it.phone || "",
+            role: "정회원",
+            joinDate: todayStr,
+            note: it.status === "arrived" ? "오늘 도착" : "오늘 접수",
+            isWarning: false,
+            _todayOnlyTemp: true
+        }));
+
+    const todayAllPatients = [...todayMembers, ...extraTodayPatients];
+    const baseList = (clinicMemberFilterMode === "today") ? todayAllPatients : list;
+
+    const filtered = q ? baseList.filter(m =>
         (m.name && m.name.toLowerCase().includes(q)) ||
         (m.phone && m.phone.includes(q)) ||
         (m.role && m.role.toLowerCase().includes(q)) ||
         (m.note && m.note.toLowerCase().includes(q))
-    ) : list;
+    ) : baseList;
 
-    // 🌟 [사용자 요청] 등급 두줄 통계 없애고: [전체 X]와 [오늘 가입수 Y] 딱 2개만 글자/숫자 조금 더 크게 표출!
+    // 🌟 [사용자 요청] [전체 N] · [오늘 M(클릭 시 오늘 온 환자 보기)] + 우측 총 숫자 표기
     if (statsBar) {
         const total = list.length;
-        const now = new Date();
-        const yyyy = now.getFullYear();
-        const mm = String(now.getMonth() + 1).padStart(2, '0');
-        const dd = String(now.getDate()).padStart(2, '0');
-        const todayStr = `${yyyy}.${mm}.${dd}`;
-
-        // 오늘 가입자 계산 (없으면 기본 1명 표출)
-        let todayCount = list.filter(m => {
-            if (!m.joinDate) return false;
-            const jd = String(m.joinDate).trim();
-            return jd.includes(todayStr) || jd === "오늘" || jd.startsWith(todayStr);
-        }).length;
-        if (todayCount < 1) todayCount = 1; // 오늘 가입수 기본 1
+        const todayCount = todayAllPatients.length;
+        const isAll = clinicMemberFilterMode !== "today";
 
         statsBar.innerHTML = `
-            <div style="background:#e0f2fe; color:#0369a1; border:1.5px solid #7dd3fc; padding:5px 14px; border-radius:20px; font-size:13.5px; font-weight:950; display:inline-flex; align-items:center; gap:6px;">
-                <span>👥 전체</span> <span style="font-size:16px; color:#0284c7; font-weight:950;">${total}</span>
-            </div>
-            <div style="background:#dcfce7; color:#15803d; border:1.5px solid #86efac; padding:5px 14px; border-radius:20px; font-size:13.5px; font-weight:950; display:inline-flex; align-items:center; gap:6px;">
-                <span>🌱 오늘</span> <span style="font-size:16px; color:#16a34a; font-weight:950;">${todayCount}</span>
+            <button type="button" onclick="setClinicMemberFilterMode('all')" style="background:${isAll ? '#0284c7' : '#e0f2fe'}; color:${isAll ? '#ffffff' : '#0369a1'}; border:1.5px solid ${isAll ? '#0284c7' : '#7dd3fc'}; padding:5px 14px; border-radius:20px; font-size:13.5px; font-weight:950; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <span>👥 전체</span> <span style="font-size:16px; color:${isAll ? '#ffffff' : '#0284c7'}; font-weight:950;">${total}</span>
+            </button>
+            <button type="button" onclick="setClinicMemberFilterMode('today')" style="background:${!isAll ? '#16a34a' : '#dcfce7'}; color:${!isAll ? '#ffffff' : '#15803d'}; border:1.5px solid ${!isAll ? '#16a34a' : '#86efac'}; padding:5px 14px; border-radius:20px; font-size:13.5px; font-weight:950; display:inline-flex; align-items:center; gap:6px; cursor:pointer;">
+                <span>🌱 오늘</span> <span style="font-size:16px; color:${!isAll ? '#ffffff' : '#16a34a'}; font-weight:950;">${todayCount}</span>
+            </button>
+            <div style="margin-left:auto; font-size:13px; font-weight:900; color:#334155; background:#f1f5f9; border:1px solid #cbd5e1; padding:5px 11px; border-radius:14px;">
+                총 <span style="color:#0284c7; font-size:14.5px; font-weight:950;">${filtered.length}</span>명
             </div>
         `;
     }
 
     if (filtered.length === 0) {
-        host.innerHTML = `<div style="text-align:center; padding:22px; color:#94a3b8; font-size:13.5px; font-weight:700;">일치하는 회원이 없습니다.</div>`;
+        const emptyMsg = (clinicMemberFilterMode === "today" && !q)
+            ? "오늘 방문·접수한 환자가 아직 없습니다."
+            : "일치하는 회원이 없습니다.";
+        host.innerHTML = `<div style="text-align:center; padding:22px; color:#94a3b8; font-size:13.5px; font-weight:700;">${emptyMsg}</div>`;
         return;
     }
 
