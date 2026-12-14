@@ -1238,11 +1238,15 @@
          5. 나의 의원 예약 현황 (시간순, 2줄 개별 박스, 우측 노랑 도착 체크)
          ======================================================== -->
     <section class="my-clinic-reservations-section" id="sectionMyClinicReservations" style="padding:0 14px; margin:12px 0;">
-        <!-- 🌟 [사용자 요청] 메인에서도 단골 리스트 탭 선택 후 바로 예약하기 · 지금 바로 접수 노랑 버튼 -->
-        <div style="background:#ffffff; border:1.5px solid #bae6fd; border-radius:14px; padding:11px 12px; margin-bottom:12px;">
-            <div style="font-size:13.5px; font-weight:950; color:#0284c7; margin-bottom:7px;">단골 선택 후 바로 예약 · 접수</div>
-            <div id="mainQuickFavoriteTabs" style="display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; -webkit-overflow-scrolling:touch;">
-                <!-- 자바스크립트로 단골 의원 탭 렌더링 -->
+        <!-- 🌟 [사용자 요청] 메인에서도 환자분이 다니는 의원명 입력 후 확인 누르면 바로 단골 개설 + 예약하기 · 지금 바로 접수 노랑 버튼 -->
+        <div style="background:#ffffff; border:1.5px solid #bae6fd; border-radius:14px; padding:12px; margin-bottom:12px;">
+            <div style="font-size:14px; font-weight:950; color:#0284c7; margin-bottom:8px;">단골 선택 후 바로 예약 · 접수</div>
+            <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
+                <input type="text" id="inpMainDirectClinicAdd" placeholder="환자분의 다니는 의원명을 입력하세요" onkeydown="if(event.key==='Enter'){ event.preventDefault(); registerClinicFromMainInput(); }" style="flex:1; height:40px; border:1.5px solid #bae6fd; border-radius:10px; padding:0 11px; font-size:13.5px; font-weight:800; color:#0f172a; background:#f8fafc; outline:none; min-width:0;">
+                <button type="button" onclick="registerClinicFromMainInput()" style="height:40px; padding:0 14px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">확인</button>
+            </div>
+            <div id="mainQuickFavoriteTabs" style="display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch;">
+                <!-- 본인이 직접 입력·등록한 단골 의원만 표시 -->
             </div>
             <button type="button" onclick="openSelectedQuickFavoriteReserve()" style="width:100%; height:44px; margin-top:6px; background:#FEE500; border:1.8px solid #eab308; color:#1e1b18; border-radius:12px; font-size:14.5px; font-weight:950; cursor:pointer; box-shadow:0 3px 8px rgba(234,179,8,0.22);">
                 예약하기 · 지금 바로 접수
@@ -2469,6 +2473,54 @@
         return list.length > 0 ? list : all.slice(0, 3);
     }
 
+    function getMainRegisteredClinics() {
+        const custom = getCustomClinics();
+        return custom;
+    }
+
+    function registerClinicFromMainInput() {
+        const inp = document.getElementById("inpMainDirectClinicAdd");
+        if (!inp) return;
+        const raw = (inp.value || "").trim();
+        if (!raw) {
+            showToast("환자분이 다니시는 의원명을 입력해 주세요.");
+            inp.focus();
+            return;
+        }
+        const norm = raw.replace(/\s+/g, "").toLowerCase();
+        const custom = getCustomClinics();
+        let target = custom.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm);
+        if (!target) {
+            target = {
+                id: "custom_" + Date.now(),
+                name: raw,
+                dept: "단골의원",
+                desc: "환자 선등록 의원 · 원장님 개설 전",
+                isRegularMember: false,
+                ownerClaimed: false,
+                registeredByPatient: true,
+                createdAt: new Date().toISOString()
+            };
+            custom.unshift(target);
+            saveCustomClinics(custom);
+        }
+        const favs = getFavoriteClinics();
+        if (!favs.includes(target.id)) {
+            favs.unshift(target.id);
+            saveFavoriteClinics(favs);
+        }
+        if (!localStorage.getItem("yetalk_clinic_member_role")) {
+            localStorage.setItem("yetalk_clinic_member_role", "준회원");
+            initClinicHeaderUI();
+        }
+        selectedMainQuickClinicId = target.id;
+        selectedMainQuickClinicName = target.name;
+        inp.value = "";
+        renderClinicCards();
+        renderMainQuickFavoriteTabs();
+        showToast(`[${target.name}] 단골의원으로 등록되었습니다.`);
+    }
+
     function selectMainQuickFavorite(clinicId, clinicName) {
         selectedMainQuickClinicId = clinicId;
         selectedMainQuickClinicName = clinicName;
@@ -2476,19 +2528,35 @@
     }
 
     function openSelectedQuickFavoriteReserve() {
-        const list = getStarredClinicObjects();
+        const list = getMainRegisteredClinics();
         if (!selectedMainQuickClinicName && list.length > 0) {
             selectedMainQuickClinicId = list[0].id;
             selectedMainQuickClinicName = list[0].name;
         }
-        openClinicReserveFullscreen(selectedMainQuickClinicId, selectedMainQuickClinicName || "부산 예톡의원");
+        if (!selectedMainQuickClinicName) {
+            const inp = document.getElementById("inpMainDirectClinicAdd");
+            if (inp && inp.value.trim()) {
+                registerClinicFromMainInput();
+            } else {
+                showToast("먼저 다니시는 의원명을 입력하고 확인을 눌러주세요.");
+                inp?.focus();
+                return;
+            }
+        }
+        openClinicReserveFullscreen(selectedMainQuickClinicId, selectedMainQuickClinicName);
     }
 
     function renderMainQuickFavoriteTabs() {
         const host = document.getElementById("mainQuickFavoriteTabs");
         if (!host) return;
-        const list = getStarredClinicObjects();
-        if (!selectedMainQuickClinicName && list.length > 0) {
+        const list = getMainRegisteredClinics();
+        if (list.length === 0) {
+            host.style.display = "none";
+            host.innerHTML = "";
+            return;
+        }
+        host.style.display = "flex";
+        if (!selectedMainQuickClinicName || !list.some(c => c.name === selectedMainQuickClinicName)) {
             selectedMainQuickClinicId = list[0].id;
             selectedMainQuickClinicName = list[0].name;
         }
@@ -2972,11 +3040,11 @@
             <span id="arrowReserveFsClinic" style="font-size:12px; font-weight:950; color:#0284c7; flex-shrink:0;">▼</span>
         </button>
         <div id="reserveFsClinicDropdown" style="display:none; margin-top:8px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:12px; padding:10px; box-shadow:0 8px 20px rgba(15,23,42,0.12); max-height:280px; overflow-y:auto;">
-            <div id="reserveFsClinicVertList"></div>
-            <div style="display:flex; gap:6px; align-items:center; margin-top:6px; padding-top:8px; border-top:1px dashed #cbd5e1;">
+            <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px; padding-bottom:8px; border-bottom:1px dashed #cbd5e1;">
                 <input type="text" id="inpReserveFsAddClinic" placeholder="단골의원명 입력 (없으면 바로 등록)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); registerCustomClinicFromFullscreen(); }" style="flex:1; height:38px; border:1.5px solid #bae6fd; border-radius:8px; padding:0 10px; font-size:13.5px; font-weight:800; color:#0f172a; background:#f8fafc; outline:none; min-width:0;">
-                <button type="button" onclick="registerCustomClinicFromFullscreen()" style="height:38px; padding:0 12px; background:#0284c7; color:#ffffff; border:none; border-radius:8px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">등록</button>
+                <button type="button" onclick="registerCustomClinicFromFullscreen()" style="height:38px; padding:0 12px; background:#0284c7; color:#ffffff; border:none; border-radius:8px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">확인</button>
             </div>
+            <div id="reserveFsClinicVertList"></div>
         </div>
     </div>
 
