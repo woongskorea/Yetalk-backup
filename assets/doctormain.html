@@ -1617,8 +1617,8 @@
             <span class="pc-wing-title">📢 공식 메디컬 스폰서</span>
         </div>
         
-        <!-- 광고 슬롯 1 -->
-        <div class="church-pc-ad-card" onclick="alert('📢 [공식 메디컬 스폰서 입점 안내]\n\n전국 병의원 및 스마트 의료기기, 의약품, 헬스케어 기업 공식 상생 광고 슬롯입니다.\n(광고 제휴 문의: 예톡 고객센터)')" title="클릭 시 제휴 안내">
+        <!-- 광고 슬롯 1: 클릭 시 관리자에게 직접 광고·제휴 문의 보내기 모달 열기 -->
+        <div class="church-pc-ad-card" onclick="openSponsorAdInquiryModal()" title="클릭 시 관리자에게 광고 문의 보내기">
             <div class="ad-tag-row">
                 <span class="ad-tag" style="color:#38bdf8;">SPONSOR 01</span>
                 <span class="ad-subtag">스마트의료</span>
@@ -8641,6 +8641,49 @@ function markPcNurseItemDone(id) {
     }
 }
 window.markPcNurseItemDone = markPcNurseItemDone;
+function openSponsorAdInquiryModal() {
+    let modal = document.getElementById("modalSponsorAdInquiry");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "modalSponsorAdInquiry";
+        modal.style.cssText = "position:fixed; inset:0; z-index:99999; background:rgba(15,23,42,0.55); display:flex; align-items:center; justify-content:center; padding:16px;";
+        modal.onclick = function(e) { if (e.target === modal) modal.style.display = "none"; };
+        modal.innerHTML = `
+            <div style="width:100%; max-width:420px; background:#ffffff; border-radius:18px; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,0.3);">
+                <div style="background:#0f172a; color:#ffffff; padding:14px 18px; display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="font-size:15.5px; font-weight:950; color:#38bdf8;">📢 공식 메디컬 스폰서 광고 문의</strong>
+                    <button type="button" onclick="document.getElementById('modalSponsorAdInquiry').style.display='none'" style="background:none; border:none; color:#ffffff; font-size:20px; cursor:pointer;">✕</button>
+                </div>
+                <div style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+                    <input type="text" id="inpSponsorAdContact" placeholder="성함 / 회사명 · 연락처 (예: 홍길동 010-1234-5678)" style="width:100%; height:40px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:13.5px; box-sizing:border-box;">
+                    <textarea id="inpSponsorAdBody" placeholder="공식 메디컬 스폰서 광고 및 제휴 문의 내용을 적어주세요. 관리자에게 바로 전달됩니다." style="width:100%; height:110px; border:1.5px solid #cbd5e1; border-radius:8px; padding:10px; font-size:13.5px; line-height:1.5; box-sizing:border-box; resize:none; font-family:inherit;"></textarea>
+                    <button type="button" onclick="submitSponsorAdInquiry()" style="width:100%; height:44px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:15px; font-weight:950; cursor:pointer;">관리자에게 광고 문의 보내기</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    }
+    modal.style.display = "flex";
+}
+function submitSponsorAdInquiry() {
+    const contact = (document.getElementById("inpSponsorAdContact")?.value || "").trim() || "미입력";
+    const body = (document.getElementById("inpSponsorAdBody")?.value || "").trim();
+    if (!body) { showToast("광고 문의 내용을 입력해 주세요."); return; }
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem("yetalk_clinic_admin_inquiries_v1") || "[]"); } catch(e) {}
+    list.unshift({
+        id: "ad_inq_" + Date.now(),
+        type: "공식 메디컬 스폰서 광고 문의",
+        contact: contact,
+        body: body,
+        time: new Date().toLocaleString("ko-KR")
+    });
+    localStorage.setItem("yetalk_clinic_admin_inquiries_v1", JSON.stringify(list));
+    if (document.getElementById("inpSponsorAdBody")) document.getElementById("inpSponsorAdBody").value = "";
+    const m = document.getElementById("modalSponsorAdInquiry");
+    if (m) m.style.display = "none";
+    showToast("📢 관리자에게 광고 문의가 정상 접수되었습니다.");
+}
 function syncAdmobVisibilityByDevice() {
     const isPc = (window.innerWidth >= 769) || (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") && !window.AndroidBridge) || (window.self !== window.top && window.innerWidth >= 769) || document.body.classList.contains("is-pc-mode");
     const selectors = ".notice-admob-stamp-150, .notice-admob-stamp-100, .bottom-fixed-admob-100, #doctorBottomFixedAdmob, .admob-display-box, .doctor-bottom-admob, .detail-bottom-admob, .admob-fixed-100, .admob-post-stamp-100";
