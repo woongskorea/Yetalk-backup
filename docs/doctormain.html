@@ -4876,6 +4876,27 @@ function toggleNoticeItemExpand(id) {
     if (el) {
         const isClamped = (el.style.webkitLineClamp === '1' || el.style.webkitLineClamp === '2' || el.style.webkitLineClamp === '');
         if (isClamped) {
+            // 🌟 다른 열려있는 공지글은 모두 접어서 한 번에 하나만 세로로 길게 열리도록 처리
+            document.querySelectorAll('[id^="noticeClamp_"]').forEach(otherEl => {
+                const otherId = otherEl.id.replace("noticeClamp_", "");
+                if (otherId === String(id)) return;
+                otherEl.style.webkitLineClamp = '1';
+                otherEl.style.display = '-webkit-box';
+                otherEl.style.fontSize = '14px';
+                otherEl.style.lineHeight = '1.55';
+                const otherBadge = document.getElementById(`noticeBadgeIcon_${otherId}`);
+                const otherImg = document.getElementById(`noticeImgBox_${otherId}`);
+                const otherStamp = document.getElementById(`noticeAdmobStamp_${otherId}`);
+                const otherClose = document.getElementById(`noticeCloseBar_${otherId}`);
+                if (otherBadge) otherBadge.innerText = "펼치기 ▼";
+                if (otherImg) otherImg.style.display = 'none';
+                if (otherStamp) {
+                    otherStamp.dataset.expanded = "0";
+                    otherStamp.style.display = 'none';
+                }
+                if (otherClose) otherClose.style.display = 'none';
+            });
+
             el.style.webkitLineClamp = 'unset';
             el.style.display = 'block';
             el.style.fontSize = '15.5px';
@@ -4890,6 +4911,7 @@ function toggleNoticeItemExpand(id) {
             if (closeBar) closeBar.style.display = 'block';
 
             if (stamp) {
+                stamp.dataset.expanded = "1";
                 stamp.style.display = (!isPc) ? 'flex' : 'none';
             }
             if (!isPc) {
@@ -4908,7 +4930,10 @@ function toggleNoticeItemExpand(id) {
             }
             if (badge) badge.innerText = "펼치기 ▼";
             if (img) img.style.display = 'none';
-            if (stamp) stamp.style.display = 'none';
+            if (stamp) {
+                stamp.dataset.expanded = "0";
+                stamp.style.display = 'none';
+            }
             if (closeBar) closeBar.style.display = 'none';
 
             if (!isPc) {
@@ -8688,9 +8713,18 @@ function submitSponsorAdInquiry() {
 }
 function syncAdmobVisibilityByDevice() {
     const isPc = (window.innerWidth >= 769) || (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") && !window.AndroidBridge) || (window.self !== window.top && window.innerWidth >= 769) || document.body.classList.contains("is-pc-mode");
+    const hasExpandedNotice = !isPc && !!document.querySelector('.notice-admob-stamp-100[data-expanded="1"]');
     const selectors = ".notice-admob-stamp-150, .notice-admob-stamp-100, .bottom-fixed-admob-100, #doctorBottomFixedAdmob, .admob-display-box, .doctor-bottom-admob, .detail-bottom-admob, .admob-fixed-100, .admob-post-stamp-100";
     document.querySelectorAll(selectors).forEach(el => {
-        el.style.display = isPc ? "none" : (el.id === "doctorBottomFixedAdmob" ? "flex" : "");
+        if (isPc) {
+            el.style.display = "none";
+        } else if (el.classList.contains("notice-admob-stamp-100") || el.classList.contains("notice-admob-stamp-150")) {
+            el.style.display = (el.dataset.expanded === "1") ? "flex" : "none";
+        } else if (el.id === "doctorBottomFixedAdmob") {
+            el.style.setProperty("display", hasExpandedNotice ? "none" : "flex", "important");
+        } else {
+            el.style.display = "";
+        }
     });
     syncClinicAdminVisibility();
 }
