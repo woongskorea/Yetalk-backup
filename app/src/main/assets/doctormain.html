@@ -1719,7 +1719,7 @@
             <span>예약확인</span>
             <span id="badgeNavWaitingCount" class="tab-reserve-badge">0</span>
         </button>
-        <button type="button" class="tab-chip" id="chip_staff_chat" onclick="openStaffChatFromMenu()" style="font-size:14.5px; font-weight:950; padding:0 11px; white-space:nowrap; flex-shrink:0; height:100%;">
+        <button type="button" class="tab-chip" id="chip_staff_chat" style="display:none; font-size:14.5px; font-weight:950; padding:0 11px; white-space:nowrap; flex-shrink:0; height:100%;" onclick="openStaffChatFromMenu()">
             <span>의원채팅</span>
         </button>
     </nav>
@@ -8466,14 +8466,14 @@ function syncClinicAdminVisibility() {
         themeSelector.style.display = isAdminHubAllowed ? "inline-flex" : "none";
     }
 
-    // 🔒 [권한 분리] 예약창(예약 탭 + PC 우측 예약 모니터)은 관리자·부관리자·직원만 노출 (정회원 이하는 완전 숨김)
+    // 🔒 [권한 분리] 예약확인 및 의원채팅은 관리자·부관리자·직원만 노출 (정회원 이하는 완전 숨김)
     const chipReserve = document.getElementById("chip_reserve_check");
-    const navBar = document.getElementById("doctorNavBar");
+    const chipStaffChat = document.getElementById("chip_staff_chat");
     if (chipReserve) {
         chipReserve.style.display = canSeeReservationWindow ? "flex" : "none";
     }
-    if (navBar) {
-        navBar.style.gridTemplateColumns = canSeeReservationWindow ? "repeat(4, 1fr)" : "repeat(3, 1fr)";
+    if (chipStaffChat) {
+        chipStaffChat.style.display = canSeeReservationWindow ? "flex" : "none";
     }
 
     const pcWing = document.getElementById("pcNurseMonitorWing");
@@ -8808,6 +8808,10 @@ function printClinicQrBlock(clinicName, qrUrl) {
     w.document.close();
 }
 function openStaffChatFromMenu() {
+    if (!isStaffOrAdmin()) {
+        showToast("직원 회원 이상만 이용 가능합니다.");
+        return;
+    }
     if (typeof openClinicTalkWindow === "function") {
         openClinicTalkWindow();
     } else if (document.getElementById("pcStaffReceptionChatCol")) {
