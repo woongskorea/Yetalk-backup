@@ -243,6 +243,21 @@ class MainActivity : AppCompatActivity() {
                         return@evaluateJavascript
                     }
 
+                    // 🌟 [사용자 요청] 의원앱과 교회(예톡홈) 완전 분리: 의원앱에서 뒤로가기 시 예톡홈으로 절대 넘어가지 않음
+                    if (cleanUrl.endsWith("doctormain.html") || cleanUrl.endsWith("doctoradmin.html")) {
+                        webView.loadUrl("https://yetalk.cc/assets/clinic.html")
+                        return@evaluateJavascript
+                    }
+                    if (cleanUrl.endsWith("clinic.html")) {
+                        val nowClinic = System.currentTimeMillis()
+                        if (nowClinic - lastBackTime < 2000) {
+                            finish()
+                        } else {
+                            lastBackTime = nowClinic
+                        }
+                        return@evaluateJavascript
+                    }
+
                     // 🌟 서브 화면(예톡TV, 개인홈 등)에서는 뒤로가기 시 예톡 홈을 먼저 거침!
                     if (!isAtHome) {
                         webView.loadUrl("https://yetalk.cc/assets/index.html")
