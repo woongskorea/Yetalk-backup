@@ -1250,18 +1250,15 @@
          ======================================================== -->
     <section class="clinic-doctor-join-section" id="sectionDoctorJoin">
         <div class="doctor-join-full-box" style="padding:13px 14px;">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:nowrap;">
-                <button type="button" onclick="openDoctorJoinModal()" style="flex:1; min-width:0; height:40px; display:inline-flex; align-items:center; justify-content:center; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; padding:0 10px; font-size:13.5px; font-weight:950; cursor:pointer; box-shadow:0 3px 8px rgba(2,132,199,0.22); white-space:nowrap;">
-                    의사회원 무료가입신청
-                </button>
-                <button type="button" id="btnDoctorBoxMyClinic" onclick="handleMyClinicGoClick()" title="의사 원장님 전용 관리 페이지" style="flex-shrink:0; height:40px; padding:0 11px; background:#ffffff; border:1.6px solid #0284c7; border-radius:10px; color:#0284c7; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; gap:4px;">
-                    <span id="txtDoctorBoxMyClinic">🩺 나의 의원앱 가기</span>
+            <div id="myClinicDoctorBtnWrap" style="display:none; margin-bottom:10px;">
+                <button type="button" id="btnDoctorBoxMyClinic" onclick="handleMyClinicGoClick()" title="의사 원장님 전용 관리 페이지" style="width:100%; height:42px; padding:0 14px; background:#ffffff; border:1.8px solid #0284c7; border-radius:10px; color:#0284c7; font-size:14.5px; font-weight:950; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 6px rgba(2,132,199,0.12);">
+                    <span id="txtDoctorBoxMyClinic">🩺 나의 의원 바로가기</span>
                 </button>
             </div>
-            <div id="myClinicDoctorOnlyNotice" style="display:none; margin-top:8px; padding:8px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; font-size:12.5px; font-weight:850; color:#92400e;">
-                의사 선생님에게만 열립니다. (위 [의사회원 무료가입신청] 후 바로 이용하실 수 있습니다.)
+            <div id="myClinicDoctorOnlyNotice" style="display:none; margin-bottom:8px; padding:8px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; font-size:12.5px; font-weight:850; color:#92400e;">
+                의사 선생님에게만 열립니다. (상단 [의사회원 무료가입 신청] 후 바로 이용하실 수 있습니다.)
             </div>
-            <div onclick="openDoctorJoinModal()" style="margin-top:10px; padding-top:9px; border-top:1px dashed #bae6fd; cursor:pointer;">
+            <div onclick="openDoctorJoinModal()" style="cursor:pointer;">
                 <div style="font-size:14px; font-weight:950; color:#0284c7; margin-bottom:4px;">완전 무료앱 + 홈페이지</div>
                 <div style="font-size:14px; font-weight:800; color:#0f172a; line-height:1.55; word-break:keep-all;">
                     환자들이 먼저 단골의원으로 신청합니다. 평생 완전 무료(제작비, 유지비)로 회원 가입만 하면 즉시 의원앱과 의원 홈페이지가 만들어집니다.
@@ -1778,6 +1775,7 @@
 
         closeClinicMemberModalDirect();
         initClinicHeaderUI();
+        if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
         renderClinicCards();
 
         const maskedName = (name.length > 1) ? (name[0] + "XX") : name;
@@ -1841,6 +1839,25 @@
         setTimeout(() => {
             location.href = `doctormain.html?clinic=${encodeURIComponent(clinicName)}&doctor=${encodeURIComponent(doctorName)}&phone=${encodeURIComponent(phone)}`;
         }, 500);
+    }
+
+    function syncDoctorOnlyClinicBtn() {
+        const wrap = document.getElementById("myClinicDoctorBtnWrap");
+        const txt = document.getElementById("txtDoctorBoxMyClinic");
+        if (!wrap || !txt) return;
+        const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" ||
+                         localStorage.getItem("yetalk_is_doctor") === "true" ||
+                         localStorage.getItem("yetalk_is_doctor_member") === "true";
+        const clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
+        if (isDoctor && clinicName) {
+            txt.innerText = `🩺 ${clinicName} 바로가기`;
+            wrap.style.display = "block";
+        } else if (isDoctor) {
+            txt.innerText = "🩺 나의 의원 바로가기";
+            wrap.style.display = "block";
+        } else {
+            wrap.style.display = "none";
+        }
     }
 
     // 🌟 [사용자 요청] 내의원 가기: 의사회원이면 alert 없이 바로 이동, 일반 회원이면 alert 없이 인라인 문구로 안내
@@ -2033,6 +2050,7 @@
         if (!localStorage.getItem("yetalk_clinic_member_role")) {
             localStorage.setItem("yetalk_clinic_member_role", "준회원");
             initClinicHeaderUI();
+        if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
         }
         currentClinicSearchQuery = "";
         inp.value = "";
@@ -2285,6 +2303,7 @@
     // ==========================================
     document.addEventListener("DOMContentLoaded", () => {
         initClinicHeaderUI();
+        if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
         renderClinicCards();
         initLiveMembersList();
         renderMainQuickFavoriteTabs();
@@ -2610,6 +2629,7 @@
         if (!localStorage.getItem("yetalk_clinic_member_role")) {
             localStorage.setItem("yetalk_clinic_member_role", "준회원");
             initClinicHeaderUI();
+        if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
         }
         selectedMainQuickClinicId = target.id;
         selectedMainQuickClinicName = target.name;
@@ -2728,6 +2748,7 @@
         if (!localStorage.getItem("yetalk_clinic_member_role")) {
             localStorage.setItem("yetalk_clinic_member_role", "준회원");
             initClinicHeaderUI();
+        if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
         }
         inp.value = "";
         renderClinicCards();
