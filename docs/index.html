@@ -20905,6 +20905,40 @@ ${inviteUrl}`;
         }
     }
 
+    function openExternalChurchViewer(churchName, url) {
+        let overlay = document.getElementById("externalChurchViewerOverlay");
+        if (!overlay) {
+            overlay = document.createElement("div");
+            overlay.id = "externalChurchViewerOverlay";
+            overlay.style.cssText = "position:fixed; inset:0; z-index:99998; background:#ffffff; display:flex; flex-direction:column; width:100vw; height:100dvh;";
+            overlay.innerHTML = `
+                <div style="display:flex; align-items:center; justify-content:space-between; padding:max(14px, calc(env(safe-area-inset-top, 0px) + 8px)) 14px 10px 14px; background:#f8fafc; border-bottom:1px solid #e2e8f0; flex-shrink:0;">
+                    <strong id="extChurchTitle" style="font-size:15.5px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></strong>
+                    <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                        <button type="button" id="btnExtChurchNewTab" style="background:#e0f2fe; border:1px solid #bae6fd; color:#0369a1; border-radius:8px; padding:5px 10px; font-size:12px; font-weight:900; cursor:pointer;">새창열기</button>
+                        <button type="button" onclick="closeExternalChurchViewer()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; width:32px; height:32px; border-radius:50%; font-size:16px; font-weight:900; cursor:pointer;">✕</button>
+                    </div>
+                </div>
+                <iframe id="extChurchIframe" src="" style="flex:1; width:100%; border:none; background:#ffffff;"></iframe>
+                <button type="button" onclick="closeExternalChurchViewer()" title="예톡홈으로 돌아가기" style="position:fixed; right:14px; bottom:24%; z-index:99999; width:54px; height:54px; border-radius:50%; background:rgba(15, 23, 42, 0.58); backdrop-filter:blur(4px); color:#ffffff; border:1.5px solid rgba(255,255,255,0.45); font-size:12px; font-weight:900; line-height:1.15; display:flex; align-items:center; justify-content:center; text-align:center; cursor:pointer; box-shadow:0 3px 10px rgba(0,0,0,0.22);">예톡홈</button>
+            `;
+            document.body.appendChild(overlay);
+        }
+        const titleEl = document.getElementById("extChurchTitle");
+        const iframeEl = document.getElementById("extChurchIframe");
+        const newTabBtn = document.getElementById("btnExtChurchNewTab");
+        if (titleEl) titleEl.innerText = `⛪ ${churchName}`;
+        if (iframeEl) iframeEl.src = url;
+        if (newTabBtn) newTabBtn.onclick = () => window.open(url, "_blank");
+        overlay.style.display = "flex";
+    }
+    function closeExternalChurchViewer() {
+        const overlay = document.getElementById("externalChurchViewerOverlay");
+        if (overlay) overlay.style.display = "none";
+        const iframeEl = document.getElementById("extChurchIframe");
+        if (iframeEl) iframeEl.src = "about:blank";
+    }
+
     function openOurChurchAppModal() {
         location.href = "churchmain.html";
     }
@@ -23085,8 +23119,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                 } catch(e) {}
                 if (linkMode === 'external' && extUrl) {
                     const target = (extUrl.startsWith('http://') || extUrl.startsWith('https://')) ? extUrl : ('https://' + extUrl);
-                    if (typeof showToast === 'function') showToast(`⛪ [${myChurch}] 공식 홈페이지로 연결합니다.`);
-                    window.open(target, '_blank');
+                    openExternalChurchViewer(myChurch, target);
                 } else {
                     location.href = 'churchmain.html?churchName=' + encodeURIComponent(myChurch);
                 }
