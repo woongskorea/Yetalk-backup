@@ -2332,6 +2332,31 @@
         modal.style.display = "flex";
     }
     window.showYetalkWelcomeChatModal = showYetalkWelcomeChatModal;
+
+    // 🌟 [사용자 요청] 교회앱에서는 뒤로가기로 예톡메인홈(index.html)으로 나가지 않도록 차단하고, 하단 [예톡홈] 버튼으로만 이동
+    window.handleAppBackPress = function() {
+        const openModals = document.querySelectorAll(".modal-overlay.open, .modal-overlay[style*='display: flex'], .modal-overlay[style*='display:flex']");
+        if (openModals.length > 0) {
+            openModals.forEach(m => {
+                m.classList.remove("open");
+                m.style.display = "none";
+            });
+            return true;
+        }
+        if (typeof closeAllChurchModals === "function") {
+            try { closeAllChurchModals(); } catch(e) {}
+        }
+        return true;
+    };
+    try {
+        history.pushState({ yetalkChurchLock: true }, "", location.href);
+        window.addEventListener("popstate", () => {
+            if (typeof window.handleAppBackPress === "function") {
+                window.handleAppBackPress();
+            }
+            history.pushState({ yetalkChurchLock: true }, "", location.href);
+        });
+    } catch(e) {}
 </script>
 <script src="churchmain.js?v=20261213"></script>
 </body>

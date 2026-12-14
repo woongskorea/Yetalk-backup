@@ -523,7 +523,7 @@
             <span style="font-size:22px; font-weight:900; margin-right:6px;">←</span> <span id="noticeHeaderTitle">✝ 예톡행복한교회 공지알림</span>
         </div>
         <div class="dual-admin-btn-group">
-            <button type="button" class="btn-admin-edit" onclick="openWriteModal()" title="새 공지사항 작성">글작성 ▶</button>
+            <button type="button" id="btnNoticeWriteAdmin" class="btn-admin-edit" onclick="openWriteModal()" title="새 공지사항 작성" style="display:none;">글작성 ▶</button>
         </div>
     </header>
 
@@ -955,6 +955,10 @@
 
         notices = loaded;
         renderNoticeFeed();
+        const btnWriteAdmin = document.getElementById("btnNoticeWriteAdmin");
+        if (btnWriteAdmin) {
+            btnWriteAdmin.style.display = isNoticeSubAdminOrAbove() ? "inline-flex" : "none";
+        }
 
         // 🌟 [사용자 요청] 홈에서 공지알림을 눌러 들어왔을 때 해당 공지글의 상세창이 바로 연결되어 시원하게 열림!
         const urlParams = new URLSearchParams(window.location.search);
@@ -1126,6 +1130,10 @@
     function closeDetailModal() {
         document.getElementById("detailModal").classList.remove("open");
         renderNoticeFeed();
+        const btnWriteAdmin = document.getElementById("btnNoticeWriteAdmin");
+        if (btnWriteAdmin) {
+            btnWriteAdmin.style.display = isNoticeSubAdminOrAbove() ? "inline-flex" : "none";
+        }
         checkNoticeAdmobExclusion();
     }
 
@@ -1229,28 +1237,41 @@
         location.href = "churchmain.html";
     }
 
-    // 🌟 [사용자 요청] 예톡 메인홈의 공지 리스트로 복귀
+    // 🌟 [사용자 요청] 상단 좌측 화살표(←) 클릭 시 본교회 첫화면(churchmain.html)으로 이동
     function goBackToYetalkHome() {
-        location.href = "index.html?view=notice";
+        location.href = "churchmain.html";
     }
 
     // 🌟 안드로이드 하드웨어 / 제스처 백키 전용 핸들러 (MainActivity.kt 연동)
     window.handleAppBackPress = function() {
-        const writeModal = document.getElementById("cafeWriteScreen");
+        const writeModal = document.getElementById("writeModal") || document.getElementById("cafeWriteScreen");
         if (writeModal && (writeModal.classList.contains("open") || writeModal.style.display === "flex")) {
             closeWriteModal();
             return true;
         }
-
-        // 🌟 [사용자 요청] 화면 밑 뒤로가기 누를 시:
-        // 교회앱(churchmain.html)으로 자동 이동하지 않고, 바로 예톡홈(index.html) 공지 리스트로 복귀!
-        // 그 후 예톡홈에서 한 번 더 누르면 앱이 정상 종료되도록 처리
-        goBackToYetalkHome();
+        const detailModal = document.getElementById("detailModal");
+        if (detailModal && detailModal.classList.contains("open")) {
+            closeDetailModal();
+            return true;
+        }
+        location.href = "churchmain.html";
         return true;
     };
+    try {
+        history.pushState({ yetalkNoticeLock: true }, "", location.href);
+        window.addEventListener("popstate", () => {
+            if (typeof window.handleAppBackPress === "function") {
+                window.handleAppBackPress();
+            }
+        });
+    } catch(e) {}
 
-    // 🌟 공지 작성 & 수정 모달 오픈
+    // 🌟 공지 작성 & 수정 모달 오픈 (관리자·부관리자 전용)
     function openWriteModal(editItem = null) {
+        if (!isNoticeSubAdminOrAbove()) {
+            alert("공지사항 작성은 관리자 및 부관리자만 가능합니다.");
+            return;
+        }
         if (editItem) {
             editingNoticeId = editItem.id;
             document.getElementById("writeModalHeaderTitle").innerText = "공지사항 수정";
@@ -1476,6 +1497,10 @@
         }
 
         renderNoticeFeed();
+        const btnWriteAdmin = document.getElementById("btnNoticeWriteAdmin");
+        if (btnWriteAdmin) {
+            btnWriteAdmin.style.display = isNoticeSubAdminOrAbove() ? "inline-flex" : "none";
+        }
         closeWriteModal();
     }
 
