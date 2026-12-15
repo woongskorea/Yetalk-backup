@@ -24106,6 +24106,25 @@ window.openLiveWorshipView = openLiveWorshipView;
         return `${mm}.${dd} ${hh}:${mi}`;
     }
 
+    function getWtjViewsStorageKey() {
+        return "yetalk_wtj_views_" + (typeof getWordToJesusScope === "function" ? getWordToJesusScope().docId : "word_to_jesus_list");
+    }
+    function getWtjViewsMap() {
+        try {
+            const raw = localStorage.getItem(getWtjViewsStorageKey());
+            const obj = raw ? JSON.parse(raw) : {};
+            return (obj && typeof obj === "object") ? obj : {};
+        } catch(e) { return {}; }
+    }
+    function incrementWtjView(id) {
+        if (!id) return 0;
+        const map = getWtjViewsMap();
+        const next = (Number(map[id]) || 0) + 1;
+        map[id] = next;
+        try { localStorage.setItem(getWtjViewsStorageKey(), JSON.stringify(map)); } catch(e) {}
+        return next;
+    }
+
     function renderWordToJesusList(items) {
         const box = document.getElementById("wordToJesusListContainer");
         if (!box) return;
@@ -24120,6 +24139,7 @@ window.openLiveWorshipView = openLiveWorshipView;
 
         const myIds = getMyWordToJesusIds();
         const isAdmin = isWordToJesusSuperAdmin();
+        const viewsMap = getWtjViewsMap();
 
         box.innerHTML = list.map(item => {
             const canDelete = isAdmin || myIds.includes(item.id);
@@ -24127,6 +24147,7 @@ window.openLiveWorshipView = openLiveWorshipView;
             const safeText = escapeHtml(item.text || "");
             const replyCnt = Array.isArray(item.replies) ? item.replies.length : 0;
             const timeStr = formatWordToJesusTime(item.createdAt);
+            const viewCnt = Math.max(Number(item.views) || 0, Number(viewsMap[item.id]) || 0);
             return `
                 <div onclick="openWordToJesusDetail('${item.id}')" style="background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; padding:11px 14px; box-shadow:0 1px 4px rgba(15,23,42,0.04); display:flex; flex-direction:column; gap:5px; cursor:pointer;">
                     <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:8px;">
@@ -24139,7 +24160,10 @@ window.openLiveWorshipView = openLiveWorshipView;
                         </div>
                     </div>
                     <div style="display:flex; align-items:center; justify-content:space-between; font-size:11px; color:#64748b; font-weight:750;">
-                        <span>${timeStr ? '🕒 ' + timeStr : ''}</span>
+                        <span style="display:inline-flex; align-items:center; gap:8px;">
+                            <span>${timeStr ? '🕒 ' + timeStr : ''}</span>
+                            <span style="display:inline-flex; align-items:center; gap:2px; font-size:11px; font-weight:850; color:${viewCnt > 0 ? '#e11d48' : '#94a3b8'};" title="읽은 수">${viewCnt > 0 ? '❤️' : '♡'} ${viewCnt}</span>
+                        </span>
                         ${item.img ? '<span style="color:#0284c7; font-weight:850;">📷 사진 첨부</span>' : ''}
                     </div>
                 </div>
@@ -24152,6 +24176,8 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
 
     function openWordToJesusDetail(id) {
+        incrementWtjView(id);
+        renderWordToJesusList(getCachedWordToJesusList());
         _activeWordToJesusId = id;
         _wordToJesusReplyLimit = 15;
         const nickInp = document.getElementById("inpWordToJesusReplyAuthor");
@@ -24898,9 +24924,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         modal.style.display = "flex";
         modal.classList.add("show");
         if (inp) {
-            setTimeout(() => {
-                try { inp.focus(); inp.setSelectionRange(0, 0); } catch(e) {}
-            }, 60);
+            try { inp.blur(); } catch(e) {}
         }
 
         if (window.yetalkDb && window.yetalkFs && !_wordToJesusUnsub) {
