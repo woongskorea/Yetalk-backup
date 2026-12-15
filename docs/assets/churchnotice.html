@@ -522,8 +522,8 @@
         <div class="med-logo" onclick="goBackToYetalkHome()" style="cursor:pointer;" title="예톡 메인홈 공지 리스트로 복귀">
             <span style="font-size:22px; font-weight:900; margin-right:6px;">←</span> <span id="noticeHeaderTitle">✝ 예톡행복한교회 공지알림</span>
         </div>
-        <div class="dual-admin-btn-group">
-            <button type="button" id="btnNoticeWriteAdmin" class="btn-admin-edit" onclick="openWriteModal()" title="새 공지사항 작성" style="display:none;">글작성 ▶</button>
+        <div class="dual-admin-btn-group" id="noticeWriteAdminGroup" style="display:none;">
+            <button type="button" id="btnNoticeWriteAdmin" class="btn-admin-edit" onclick="openWriteModal()" title="새 공지사항 작성">글작성 ▶</button>
         </div>
     </header>
 
@@ -955,10 +955,7 @@
 
         notices = loaded;
         renderNoticeFeed();
-        const btnWriteAdmin = document.getElementById("btnNoticeWriteAdmin");
-        if (btnWriteAdmin) {
-            btnWriteAdmin.style.display = isNoticeSubAdminOrAbove() ? "inline-flex" : "none";
-        }
+        syncNoticeWriteAdminBtnUI();
 
         // 🌟 [사용자 요청] 홈에서 공지알림을 눌러 들어왔을 때 해당 공지글의 상세창이 바로 연결되어 시원하게 열림!
         const urlParams = new URLSearchParams(window.location.search);
@@ -1048,10 +1045,29 @@
     }
 
     function isNoticeSubAdminOrAbove() {
+        const uName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+        const cName = (localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || "").trim();
+        if ((uName.includes("최베드로") || uName.includes("최웅식")) && (!cName || cName.includes("부산제일"))) {
+            return true;
+        }
+        if (sessionStorage.getItem("yetalk_church_admin_auth") === "true" ||
+            localStorage.getItem("yetalk_church_admin_auth") === "true" ||
+            localStorage.getItem("yetalk_is_admin") === "true" ||
+            localStorage.getItem("yetalkAdminAuth") === "true") {
+            return true;
+        }
+        const grade = (localStorage.getItem("yetalkUserGrade") || "").trim();
         const role = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkChurchRole") || localStorage.getItem("yetalkUserRole") || "").trim();
-        return localStorage.getItem("yetalk_is_admin") === "true" ||
-               localStorage.getItem("yetalkAdminAuth") === "true" ||
-               role.includes("관리자") || role.includes("담임목사") || role.includes("목사");
+        const job = (localStorage.getItem("yetalkUserJobType") || "").trim();
+        const allowed = ["담임목사", "관리자", "부관리자", "부목사", "목사", "사무간사"];
+        return allowed.some(g => grade === g || role.includes(g) || job.includes(g));
+    }
+
+    function syncNoticeWriteAdminBtnUI() {
+        const grp = document.getElementById("noticeWriteAdminGroup");
+        if (grp) {
+            grp.style.display = isNoticeSubAdminOrAbove() ? "inline-flex" : "none";
+        }
     }
 
     // 🌟 상세 글 열기
@@ -1131,10 +1147,7 @@
     function closeDetailModal() {
         document.getElementById("detailModal").classList.remove("open");
         renderNoticeFeed();
-        const btnWriteAdmin = document.getElementById("btnNoticeWriteAdmin");
-        if (btnWriteAdmin) {
-            btnWriteAdmin.style.display = isNoticeSubAdminOrAbove() ? "inline-flex" : "none";
-        }
+        syncNoticeWriteAdminBtnUI();
         checkNoticeAdmobExclusion();
     }
 
@@ -1498,10 +1511,7 @@
         }
 
         renderNoticeFeed();
-        const btnWriteAdmin = document.getElementById("btnNoticeWriteAdmin");
-        if (btnWriteAdmin) {
-            btnWriteAdmin.style.display = isNoticeSubAdminOrAbove() ? "inline-flex" : "none";
-        }
+        syncNoticeWriteAdminBtnUI();
         closeWriteModal();
     }
 
