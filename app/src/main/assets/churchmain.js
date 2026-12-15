@@ -712,6 +712,16 @@ function renderChurchView() {
                         </div>
                     `;
                     })() : ''}
+                    ${sec.id === 1 ? (() => {
+                        const motto = typeof getChurchMottoText === "function" ? getChurchMottoText() : "주님과 함께 일어나 빛을 발하라";
+                        const yr = new Date().getFullYear();
+                        return motto ? `
+                            <div id="churchHeroMottoBanner" style="margin-top:18px; padding:14px 20px; max-width:90%; width:fit-content; background:linear-gradient(135deg, rgba(15,23,42,0.74), rgba(30,41,59,0.58)); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1.5px solid rgba(253,224,71,0.6); border-radius:18px; box-shadow:0 8px 26px rgba(0,0,0,0.34); text-align:center;">
+                                <div style="display:inline-block; font-size:11px; font-weight:950; letter-spacing:1.2px; color:#fde047; background:rgba(253,224,71,0.14); border:1px solid rgba(253,224,71,0.42); border-radius:999px; padding:2px 10px; margin-bottom:7px;">✨ ${yr} 올해의 표어</div>
+                                <div id="churchHeroMottoText" style="font-size:19px; font-weight:1000; color:#ffffff; letter-spacing:-0.4px; line-height:1.38; text-shadow:0 2px 10px rgba(0,0,0,0.55); word-break:keep-all;">${motto}</div>
+                            </div>
+                        ` : '';
+                    })() : ''}
                     ${sec.id === 6 ? `
                         <div style="margin-top:12px; display:flex; flex-direction:column; align-items:stretch; gap:8px; pointer-events:auto; width:220px; max-width:82%;">
                             <button type="button" onclick="event.stopPropagation(); goToDetailPage(6, 'index.html?open=jesustalk');" style="background:rgba(15,23,42,0.82); color:#fde047; border:1px solid rgba(253,224,71,0.55); border-radius:999px; padding:10px 16px; min-height:40px; font-size:14.5px; font-weight:950; cursor:pointer;">✝️ 예수님과 함께</button>
@@ -1486,16 +1496,32 @@ function setEditModalMediaType(mode) {
 }
 window.setEditModalMediaType = setEditModalMediaType;
 
+function getChurchMottoKey() {
+    const cName = (sessionStorage.getItem("yetalk_viewing_church") || localStorage.getItem("yetalkChurchName") || "부산제일감리교회").trim().replace(/[^a-zA-Z0-9가-힣]/g, "_");
+    return "yetalk_church_motto_v1_" + cName;
+}
+function getChurchMottoText() {
+    const saved = (localStorage.getItem(getChurchMottoKey()) || "").trim();
+    return saved || "주님과 함께 일어나 빛을 발하라";
+}
+
 function openCurrentSlideEdit() {
     if (!checkIsSubAdminOrAbove()) return;
     if (typeof notifyParentMenuChange === "function") {
         notifyParentMenuChange(activeSecId, "focus_edit");
     }
     const slideIdx = currentSlideIndices[activeSecId] || 0;
+
     const cur = churchSlideData[activeSecId][slideIdx];
     const menu = MENU_DEFINITIONS[activeSecId] || MENU_DEFINITIONS[0];
 
     document.getElementById("modalCardTitleLabel").innerText = `✏️ [${menu.cat}] #${slideIdx + 1} 화면 수정`;
+    const mottoSec = document.getElementById("editChurchMottoSection");
+    if (mottoSec) {
+        mottoSec.style.display = (activeSecId === 0) ? "block" : "none";
+        const inpMotto = document.getElementById("inpChurchMotto");
+        if (inpMotto && activeSecId === 0) inpMotto.value = getChurchMottoText();
+    }
     document.getElementById("inpCardTitle").value = cur.title || "";
     document.getElementById("inpCardVerse").value = cur.verse || "";
     document.getElementById("inpCardBody").value = cur.body || "";
@@ -1602,6 +1628,16 @@ function saveCurrentCardData() {
         const enteredYt = inpYt.value.trim();
         const prevYt = (inpYt.dataset.prevUrl || "").trim();
         target.yt = enteredYt || prevYt || (activeSecId === 1 && slideIdx === 0 ? "https://youtu.be/9TtnEcppkvk" : "");
+    }
+
+    if (activeSecId === 0) {
+        const inpMotto = document.getElementById("inpChurchMotto");
+        if (inpMotto) {
+            const newMotto = inpMotto.value.trim() || "주님과 함께 일어나 빛을 발하라";
+            localStorage.setItem(getChurchMottoKey(), newMotto);
+            const mottoEl = document.getElementById("churchHeroMottoText");
+            if (mottoEl) mottoEl.innerText = newMotto;
+        }
     }
 
     if (activeSecId === 1) {
