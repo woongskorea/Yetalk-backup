@@ -1093,6 +1093,13 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
+                    dialog.setOnDismissListener {
+                        try {
+                            extWv.stopLoading()
+                            extWv.loadUrl("about:blank")
+                            extWv.clearHistory()
+                        } catch (_: Exception) {}
+                    }
                     externalWebDialog = dialog
                     externalWebView = extWv
                     externalTitleView = titleTv
@@ -1110,6 +1117,9 @@ class MainActivity : AppCompatActivity() {
                 externalTitleView?.text = if (!customTitle.isNullOrBlank()) customTitle else "불러오는 중..."
                 externalProgressBar?.visibility = View.VISIBLE
                 externalProgressBar?.progress = 15
+                externalWebView?.stopLoading()
+                externalWebView?.loadUrl("about:blank")
+                externalWebView?.clearHistory()
                 externalWebView?.loadUrl(url)
                 externalWebDialog?.show()
             } catch (e: Exception) {
