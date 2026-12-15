@@ -24210,6 +24210,13 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     let _activeNestedReplyParentId = null;
 
+    function extractWtjYoutubeId(text) {
+        const s = String(text || "");
+        const m = s.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+        return m ? m[1] : "";
+    }
+    window.extractWtjYoutubeId = extractWtjYoutubeId;
+
     function renderWordToJesusDetailContent() {
         const list = getCachedWordToJesusList();
         const item = list.find(it => it && it.id === _activeWordToJesusId);
@@ -24229,6 +24236,7 @@ window.openLiveWorshipView = openLiveWorshipView;
             const canDelPost = isAdmin || myIds.includes(item.id);
             const postLikes = Number(item.likes) || 0;
             const totalReplyCount = replies.reduce((acc, r) => acc + 1 + (Array.isArray(r.children) ? r.children.length : 0), 0);
+            const ytId = extractWtjYoutubeId((item.text || "") + "\n" + (item.youtubeUrl || ""));
             postBox.innerHTML = `
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px;">
                     <div style="display:flex; align-items:center; gap:8px;">
@@ -24237,8 +24245,9 @@ window.openLiveWorshipView = openLiveWorshipView;
                     </div>
                     ${canDelPost ? `<div style="display:flex; gap:5px;"><button type="button" onclick="editWordToJesus('${item.id}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:11.5px; font-weight:900; border-radius:7px; padding:3px 9px; cursor:pointer;">수정</button><button type="button" onclick="deleteWordToJesus('${item.id}')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; font-size:11.5px; font-weight:900; border-radius:7px; padding:3px 9px; cursor:pointer;">삭제</button></div>` : ''}
                 </div>
-                <div style="font-size:16px; font-weight:750; color:#0f172a; line-height:1.7; white-space:pre-wrap; word-break:break-word; margin-bottom:14px;">${safeText}</div>
-                ${item.img ? `<div style="margin-bottom:14px;"><img src="${item.img}" alt="첨부 사진" style="width:100%; max-height:360px; object-fit:contain; border-radius:10px; background:#f8fafc;"></div>` : ''}
+                ${safeText ? `<div style="font-size:16px; font-weight:750; color:#0f172a; line-height:1.7; white-space:pre-wrap; word-break:break-word; margin-bottom:14px;">${safeText}</div>` : ''}
+                ${ytId ? `<div style="margin-bottom:14px; width:100%; aspect-ratio:16/9; border-radius:12px; overflow:hidden; background:#000000; box-shadow:0 3px 12px rgba(15,23,42,0.12);"><iframe src="https://www.youtube.com/embed/${ytId}?rel=0&playsinline=1" style="width:100%; height:100%; border:none;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>` : ''}
+                ${item.img ? `<div style="margin-bottom:14px;"><img src="${item.img}" alt="첨부 사진" style="width:100%; height:auto; max-height:none; object-fit:contain; border-radius:12px; background:#f8fafc; display:block;"></div>` : ''}
                 <div style="display:flex; align-items:center; justify-content:flex-end; gap:14px; font-size:13px; color:#64748b; font-weight:800;">
                     <button type="button" onclick="toggleWordToJesusPostLike('${item.id}')" style="background:transparent; border:none; padding:2px 4px; color:#ef4444; font-size:13px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:4px;">♡ <span style="color:#475569;">${postLikes}</span></button>
                     <span style="display:inline-flex; align-items:center; gap:4px;">💬 ${totalReplyCount}</span>
@@ -24987,20 +24996,177 @@ window.openLiveWorshipView = openLiveWorshipView;
         }, 250);
     }
 
-    async function editWordToJesus(id) {
+    let _editingWtjId = null;
+    let _editingWtjImg = "";
+
+    function ensureWordToJesusEditModal() {
+        if (document.getElementById("modalWordToJesusEdit")) return;
+        const m = document.createElement("div");
+        m.id = "modalWordToJesusEdit";
+        m.style.cssText = "display:none; position:fixed; inset:0; z-index:100002; background:#f8fafc; flex-direction:column; width:100vw; height:100dvh; box-sizing:border-box;";
+        m.innerHTML = `
+            <div style="width:100%; max-width:680px; margin:0 auto; height:100%; display:flex; flex-direction:column; background:#ffffff; box-sizing:border-box;">
+                <div style="display:flex; justify-content:space-between; align-items:center; padding:max(18px, calc(env(safe-area-inset-top, 0px) + 10px)) 14px 12px 14px; background:#ffffff; border-bottom:1.5px solid #e2e8f0; flex-shrink:0; gap:8px;">
+                    <button type="button" onclick="closeWordToJesusEditModal()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; font-size:13.5px; font-weight:900; padding:7px 12px; border-radius:9px; cursor:pointer;">✕ 닫기</button>
+                    <strong style="font-size:17px; font-weight:1000; color:#0f172a;">✏️ 글 · 사진 · 유튜브 수정</strong>
+                    <button type="button" onclick="saveWordToJesusEdit()" style="background:#2563eb; border:none; color:#ffffff; font-size:13.5px; font-weight:950; padding:7px 14px; border-radius:9px; cursor:pointer;">저장</button>
+                </div>
+                <div style="flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:14px; display:flex; flex-direction:column; gap:14px; box-sizing:border-box;">
+                    <div style="display:flex; flex-direction:column; gap:6px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:13.5px; font-weight:950; color:#1e293b;">📝 본문 글 내용 (유튜브 링크 직접 입력 가능)</span>
+                            <button type="button" onclick="document.getElementById('inpWtjEditText').value='';" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#64748b; font-size:11.5px; font-weight:850; border-radius:7px; padding:3px 9px; cursor:pointer;">글 내용 지우기</button>
+                        </div>
+                        <textarea id="inpWtjEditText" rows="7" maxlength="1500" placeholder="글 내용이나 유튜브 링크 주소를 입력하세요" style="width:100%; min-height:170px; box-sizing:border-box; border:1.8px solid #cbd5e1; border-radius:12px; padding:12px; font-size:15.5px; font-weight:750; color:#0f172a; background:#f8fafc; line-height:1.6; outline:none; resize:vertical;"></textarea>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:6px; background:#fef2f2; border:1.5px solid #fecaca; border-radius:12px; padding:11px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <span style="font-size:13.5px; font-weight:950; color:#b91c1c;">📺 유튜브 링크 주소 (넣으면 바로 영상 재생)</span>
+                            <button type="button" onclick="document.getElementById('inpWtjEditYoutube').value=''; renderWtjEditYoutubePreview();" style="background:#ffffff; border:1px solid #fca5a5; color:#dc2626; font-size:11.5px; font-weight:850; border-radius:7px; padding:3px 9px; cursor:pointer;">링크 삭제</button>
+                        </div>
+                        <input type="text" id="inpWtjEditYoutube" oninput="renderWtjEditYoutubePreview()" placeholder="https://youtu.be/... 또는 유튜브 주소 붙여넣기" style="width:100%; box-sizing:border-box; border:1.5px solid #fca5a5; border-radius:9px; padding:9px 11px; font-size:14px; font-weight:750; color:#0f172a; background:#ffffff; outline:none;">
+                        <div id="wtjEditYoutubePreviewBox" style="display:none; width:100%; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:#000000; margin-top:4px;"></div>
+                    </div>
+
+                    <div style="display:flex; flex-direction:column; gap:8px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:12px; padding:12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span style="font-size:13.5px; font-weight:950; color:#0369a1;">📷 첨부 사진 (교체 · 삭제 가능)</span>
+                            <div style="display:flex; gap:6px;">
+                                <input type="file" id="inpWtjEditImgFile" accept="image/*" style="display:none;" onchange="handleWtjEditImgSelected(event)">
+                                <button type="button" onclick="document.getElementById('inpWtjEditImgFile').click()" style="background:#0284c7; color:#ffffff; border:none; border-radius:8px; padding:6px 11px; font-size:12.5px; font-weight:900; cursor:pointer;">📷 사진 올리기/교체</button>
+                                <button type="button" id="btnWtjEditRemoveImg" onclick="removeWtjEditImg()" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:8px; padding:6px 11px; font-size:12.5px; font-weight:900; cursor:pointer;">🗑️ 사진 삭제</button>
+                            </div>
+                        </div>
+                        <div id="wtjEditImgPreviewBox" style="display:none; width:100%;">
+                            <img id="wtjEditImgPreview" src="" alt="첨부 사진" style="width:100%; height:auto; border-radius:10px; display:block; background:#ffffff;">
+                        </div>
+                        <div id="wtjEditImgEmptyTxt" style="font-size:12.5px; color:#64748b; font-weight:750; text-align:center; padding:10px 0;">첨부된 사진이 없습니다.</div>
+                    </div>
+
+                    <div style="display:flex; gap:8px; margin-top:4px; padding-bottom:24px;">
+                        <button type="button" onclick="saveWordToJesusEdit()" style="flex:2; background:linear-gradient(135deg,#2563eb,#1d4ed8); color:#ffffff; border:none; border-radius:12px; padding:13px; font-size:16px; font-weight:1000; cursor:pointer; box-shadow:0 4px 12px rgba(37,99,235,0.25);">💾 수정 내용 저장</button>
+                        <button type="button" onclick="deleteWtjFromEditModal()" style="flex:1; background:#fee2e2; color:#dc2626; border:1.5px solid #fca5a5; border-radius:12px; padding:13px; font-size:14.5px; font-weight:950; cursor:pointer;">🗑️ 글 전체 삭제</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(m);
+    }
+
+    function renderWtjEditImgPreview() {
+        const box = document.getElementById("wtjEditImgPreviewBox");
+        const img = document.getElementById("wtjEditImgPreview");
+        const emptyTxt = document.getElementById("wtjEditImgEmptyTxt");
+        const remBtn = document.getElementById("btnWtjEditRemoveImg");
+        if (_editingWtjImg) {
+            if (img) img.src = _editingWtjImg;
+            if (box) box.style.display = "block";
+            if (emptyTxt) emptyTxt.style.display = "none";
+            if (remBtn) remBtn.style.display = "inline-block";
+        } else {
+            if (img) img.src = "";
+            if (box) box.style.display = "none";
+            if (emptyTxt) emptyTxt.style.display = "block";
+            if (remBtn) remBtn.style.display = "none";
+        }
+    }
+
+    function renderWtjEditYoutubePreview() {
+        const box = document.getElementById("wtjEditYoutubePreviewBox");
+        if (!box) return;
+        const ytVal = (document.getElementById("inpWtjEditYoutube")?.value || "").trim();
+        const txtVal = (document.getElementById("inpWtjEditText")?.value || "").trim();
+        const ytId = extractWtjYoutubeId(ytVal || txtVal);
+        if (ytId) {
+            box.style.display = "block";
+            box.innerHTML = `<iframe src="https://www.youtube.com/embed/${ytId}?rel=0&playsinline=1" style="width:100%; height:100%; border:none;" allowfullscreen></iframe>`;
+        } else {
+            box.style.display = "none";
+            box.innerHTML = "";
+        }
+    }
+    window.renderWtjEditYoutubePreview = renderWtjEditYoutubePreview;
+
+    function handleWtjEditImgSelected(event) {
+        const file = event && event.target && event.target.files ? event.target.files[0] : null;
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            _editingWtjImg = ev.target.result || "";
+            renderWtjEditImgPreview();
+        };
+        reader.readAsDataURL(file);
+        event.target.value = "";
+    }
+    window.handleWtjEditImgSelected = handleWtjEditImgSelected;
+
+    function removeWtjEditImg() {
+        _editingWtjImg = "";
+        renderWtjEditImgPreview();
+    }
+    window.removeWtjEditImg = removeWtjEditImg;
+
+    function closeWordToJesusEditModal() {
+        _editingWtjId = null;
+        _editingWtjImg = "";
+        const m = document.getElementById("modalWordToJesusEdit");
+        if (m) m.style.display = "none";
+        const ytBox = document.getElementById("wtjEditYoutubePreviewBox");
+        if (ytBox) ytBox.innerHTML = "";
+    }
+    window.closeWordToJesusEditModal = closeWordToJesusEditModal;
+
+    function deleteWtjFromEditModal() {
+        const targetId = _editingWtjId;
+        closeWordToJesusEditModal();
+        if (targetId) deleteWordToJesus(targetId);
+    }
+    window.deleteWtjFromEditModal = deleteWtjFromEditModal;
+
+    function editWordToJesus(id) {
         if (!id) return;
         const canEdit = isWordToJesusSuperAdmin() || getMyWordToJesusIds().includes(id);
         if (!canEdit) return;
         const list = getCachedWordToJesusList();
         const target = list.find(it => it && it.id === id);
         if (!target) return;
-        const nextText = prompt("글 내용을 수정하세요:", target.text || "");
-        if (nextText === null) return;
-        const trimmed = nextText.trim();
-        if (!trimmed) return;
-        target.text = trimmed;
-        saveCachedWordToJesusList(list);
-        renderWordToJesusList(list);
+        ensureWordToJesusEditModal();
+        _editingWtjId = id;
+        _editingWtjImg = target.img || "";
+        const txtInp = document.getElementById("inpWtjEditText");
+        const ytInp = document.getElementById("inpWtjEditYoutube");
+        if (txtInp) txtInp.value = target.text || "";
+        if (ytInp) ytInp.value = target.youtubeUrl || "";
+        renderWtjEditImgPreview();
+        renderWtjEditYoutubePreview();
+        const m = document.getElementById("modalWordToJesusEdit");
+        if (m) m.style.display = "flex";
+    }
+    window.editWordToJesus = editWordToJesus;
+
+    async function saveWordToJesusEdit() {
+        if (!_editingWtjId) return;
+        const id = _editingWtjId;
+        const trimmedText = (document.getElementById("inpWtjEditText")?.value || "").trim();
+        const trimmedYt = (document.getElementById("inpWtjEditYoutube")?.value || "").trim();
+        const nextImg = _editingWtjImg || "";
+        if (!trimmedText && !nextImg && !trimmedYt) {
+            if (confirm("글과 사진·유튜브가 모두 비어있습니다. 이 글을 삭제할까요?")) {
+                deleteWtjFromEditModal();
+            }
+            return;
+        }
+        const list = getCachedWordToJesusList();
+        const target = list.find(it => it && it.id === id);
+        if (target) {
+            target.text = trimmedText;
+            target.img = nextImg;
+            target.youtubeUrl = trimmedYt;
+            saveCachedWordToJesusList(list);
+            renderWordToJesusList(list);
+        }
+        closeWordToJesusEditModal();
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
@@ -25009,7 +25175,9 @@ window.openLiveWorshipView = openLiveWorshipView;
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const cTarget = cloudItems.find(it => it && it.id === id);
                 if (cTarget) {
-                    cTarget.text = trimmed;
+                    cTarget.text = trimmedText;
+                    cTarget.img = nextImg;
+                    cTarget.youtubeUrl = trimmedYt;
                     await setDoc(ref, { items: cloudItems.slice(0, 100), updatedAt: Date.now() }, { merge: true });
                     saveCachedWordToJesusList(cloudItems);
                     renderWordToJesusList(cloudItems);
@@ -25017,7 +25185,7 @@ window.openLiveWorshipView = openLiveWorshipView;
             } catch(e) {}
         }
     }
-    window.editWordToJesus = editWordToJesus;
+    window.saveWordToJesusEdit = saveWordToJesusEdit;
 
     async function submitWordToJesus() {
         const inp = document.getElementById("inpWordToJesus");
