@@ -714,13 +714,16 @@ function renderChurchView() {
                     })() : ''}
                     ${sec.id === 0 ? (() => {
                         const motto = typeof getChurchMottoText === "function" ? getChurchMottoText() : "주님과 함께 일어나 빛을 발하라";
+                        const mStyle = typeof getChurchMottoStyle === "function" ? getChurchMottoStyle() : "gold";
+                        const mColors = typeof getChurchMottoColors === "function" ? getChurchMottoColors(mStyle) : { labelColor: "#fde047", textColor: "#ffffff" };
                         const yr = new Date().getFullYear();
-                        return motto ? `
-                            <div id="churchHeroMottoBanner" style="margin-top:8px; margin-bottom:auto; padding:6px 12px; max-width:92%; text-align:center;">
-                                <div style="display:inline-block; font-size:11.5px; font-weight:950; letter-spacing:1.2px; color:#fde047; text-shadow:0 1px 6px rgba(0,0,0,0.85); margin-bottom:5px;">✨ ${yr} 올해의 표어</div>
-                                <div id="churchHeroMottoText" style="font-size:21px; font-weight:1000; color:#ffffff; letter-spacing:-0.5px; line-height:1.35; text-shadow:0 2px 12px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.95); word-break:keep-all;">${motto}</div>
+                        const showMotto = Boolean(motto && mStyle !== "none" && curIdx === 0);
+                        return `
+                            <div id="churchHeroMottoBanner" style="display:${showMotto ? 'block' : 'none'}; margin-top:8px; margin-bottom:auto; padding:6px 12px; max-width:92%; text-align:center;">
+                                <div id="churchHeroMottoBadge" style="display:inline-block; font-size:11.5px; font-weight:950; letter-spacing:1.2px; color:${mColors.labelColor}; text-shadow:0 1px 6px rgba(0,0,0,0.85); margin-bottom:5px;">✨ ${yr} 올해의 표어</div>
+                                <div id="churchHeroMottoText" style="font-size:21px; font-weight:1000; color:${mColors.textColor}; letter-spacing:-0.5px; line-height:1.35; text-shadow:0 2px 12px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.95); word-break:keep-all;">${motto}</div>
                             </div>
-                        ` : '';
+                        `;
                     })() : ''}
                     ${sec.id === 6 ? `
                         <div style="margin-top:12px; display:flex; flex-direction:column; align-items:stretch; gap:8px; pointer-events:auto; width:220px; max-width:82%;">
@@ -924,6 +927,9 @@ function updateSlideContent(secId, idx) {
     const dotsEl = document.getElementById(`dots_${secId}`);
 
     const prayBannerEl = document.getElementById(`prayRoomEnterBanner_${secId}`);
+    if (secId === 0 && typeof applyChurchMottoBanner === "function") {
+        applyChurchMottoBanner(secId, idx);
+    }
     if (cur.isAdmob250) {
         if (imgEl) imgEl.style.display = "none";
         if (videoWrap) { videoWrap.innerHTML = ""; videoWrap.style.display = "none"; }
@@ -1500,9 +1506,41 @@ function getChurchMottoKey() {
     const cName = (sessionStorage.getItem("yetalk_viewing_church") || localStorage.getItem("yetalkChurchName") || "부산제일감리교회").trim().replace(/[^a-zA-Z0-9가-힣]/g, "_");
     return "yetalk_church_motto_v1_" + cName;
 }
+function getChurchMottoStyleKey() {
+    const cName = (sessionStorage.getItem("yetalk_viewing_church") || localStorage.getItem("yetalkChurchName") || "부산제일감리교회").trim().replace(/[^a-zA-Z0-9가-힣]/g, "_");
+    return "yetalk_church_motto_style_v1_" + cName;
+}
 function getChurchMottoText() {
     const saved = (localStorage.getItem(getChurchMottoKey()) || "").trim();
     return saved || "주님과 함께 일어나 빛을 발하라";
+}
+function getChurchMottoStyle() {
+    return (localStorage.getItem(getChurchMottoStyleKey()) || "gold").trim();
+}
+function getChurchMottoColors(style) {
+    if (style === "sky") return { labelColor: "#7dd3fc", textColor: "#e0f2fe" };
+    if (style === "pink") return { labelColor: "#fda4af", textColor: "#ffe4e6" };
+    return { labelColor: "#fde047", textColor: "#ffffff" };
+}
+function applyChurchMottoBanner(secId, slideIdx) {
+    if (secId !== 0) return;
+    const banner = document.getElementById("churchHeroMottoBanner");
+    const badge = document.getElementById("churchHeroMottoBadge");
+    const textEl = document.getElementById("churchHeroMottoText");
+    if (!banner) return;
+    const motto = getChurchMottoText();
+    const style = getChurchMottoStyle();
+    if (!motto || style === "none" || slideIdx !== 0) {
+        banner.style.display = "none";
+        return;
+    }
+    const colors = getChurchMottoColors(style);
+    banner.style.display = "block";
+    if (badge) badge.style.color = colors.labelColor;
+    if (textEl) {
+        textEl.innerText = motto;
+        textEl.style.color = colors.textColor;
+    }
 }
 
 function openCurrentSlideEdit() {
@@ -1521,6 +1559,10 @@ function openCurrentSlideEdit() {
         mottoSec.style.display = (activeSecId === 0) ? "block" : "none";
         const inpMotto = document.getElementById("inpChurchMotto");
         if (inpMotto && activeSecId === 0) inpMotto.value = getChurchMottoText();
+        const curStyle = getChurchMottoStyle();
+        document.querySelectorAll("input[name='radChurchMottoStyle']").forEach(r => {
+            r.checked = (r.value === curStyle);
+        });
     }
     document.getElementById("inpCardTitle").value = cur.title || "";
     document.getElementById("inpCardVerse").value = cur.verse || "";
@@ -1635,9 +1677,12 @@ function saveCurrentCardData() {
         if (inpMotto) {
             const newMotto = inpMotto.value.trim() || "주님과 함께 일어나 빛을 발하라";
             localStorage.setItem(getChurchMottoKey(), newMotto);
-            const mottoEl = document.getElementById("churchHeroMottoText");
-            if (mottoEl) mottoEl.innerText = newMotto;
         }
+        const checkedStyle = document.querySelector("input[name='radChurchMottoStyle']:checked");
+        if (checkedStyle) {
+            localStorage.setItem(getChurchMottoStyleKey(), checkedStyle.value);
+        }
+        applyChurchMottoBanner(0, slideIdx);
     }
 
     if (activeSecId === 1) {
