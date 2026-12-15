@@ -330,10 +330,10 @@
                 </button>
             </div>
 
-            <!-- 🌟 일반 문서/나눔지 인쇄 및 삭제/닫기 버튼 바 -->
+            <!-- 🌟 첨부파일·그림 인쇄 및 삭제/닫기 버튼 바 -->
             <div id="arcDocActionFooter" style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #e2e8f0; padding-top:8px;">
-                <button type="button" class="btn-arc-page" style="background:#0284c7; color:white; border:none; font-weight:950; padding:8px 16px; border-radius:8px; box-shadow:0 2px 6px rgba(2,132,199,0.35);" onclick="window.print()">🖨️ 인쇄하기 (성도용 출력)</button>
-                <div style="display:flex; gap:6px;">
+                <button type="button" id="btnArcPrintAttachment" class="btn-arc-page" style="display:none; background:#0284c7; color:white; border:none; font-weight:950; padding:8px 14px; border-radius:8px; box-shadow:0 2px 6px rgba(2,132,199,0.35);" onclick="printCurrentArchiveAttachment()">🖨️ 첨부파일·그림 인쇄</button>
+                <div style="display:flex; gap:6px; margin-left:auto;">
                     <button type="button" class="btn-arc-page" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; font-weight:900;" onclick="deleteCurrentArchiveRecord()">🗑️ 삭제</button>
                     <button type="button" class="btn-arc-page" onclick="closeModal('modalArchiveDetail')">닫기</button>
                 </div>
@@ -661,7 +661,33 @@
             fileBox.style.display = "none";
         }
 
+        const btnPrintAtt = document.getElementById("btnArcPrintAttachment");
+        if (btnPrintAtt) {
+            const hasAtt = Boolean((item.fileName && item.fileData) || (!videoId && (item.img || (Array.isArray(item.images) && item.images.length > 0))));
+            btnPrintAtt.style.display = hasAtt ? "inline-flex" : "none";
+        }
+
         document.getElementById("modalArchiveDetail").classList.add("open");
+    }
+
+    function printCurrentArchiveAttachment() {
+        const item = currentDetailRecord;
+        if (!item) return;
+        if (item.fileName && item.fileData) {
+            printArchiveFileData(item.fileData, item.fileName);
+            return;
+        }
+        const imgs = (Array.isArray(item.images) && item.images.length > 0) ? item.images : (item.img ? [item.img] : []);
+        if (imgs.length > 0) {
+            const w = window.open("", "_blank");
+            if (w) {
+                const imgsHtml = imgs.map(src => `<div style="page-break-after:always;text-align:center;margin-bottom:12px;"><img src="${src}" style="max-width:100%;height:auto;"></div>`).join("");
+                w.document.write(`<html><head><title>${item.title || '보물창고 그림 인쇄'}</title></head><body style="margin:0;padding:10px;">${imgsHtml}<script>window.onload=function(){window.print();};<\/script></body></html>`);
+                w.document.close();
+            }
+            return;
+        }
+        alert("인쇄할 첨부 파일이나 그림이 없습니다.");
     }
 
     function downloadArchiveDataUrl(dataUrl, fileName) {
