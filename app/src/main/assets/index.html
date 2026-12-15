@@ -25502,24 +25502,39 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.yetalkFs = { doc, getDoc, setDoc, onSnapshot, serverTimestamp };
     console.log("Yetalk Index Firebase Firestore module initialized.");
 
-    // 🌟 오늘 하루 조회수 집계 (회원가입 안 한 비회원 방문자 포함, 세션당 1회)
+    // 🌟 오늘 하루 조회수 + 순수 방문자수 집계 (회원가입 안 한 비회원 포함)
     (async () => {
         try {
             const dNow = new Date();
             const todayIso = `${dNow.getFullYear()}-${String(dNow.getMonth()+1).padStart(2,"0")}-${String(dNow.getDate()).padStart(2,"0")}`;
             const sessKey = "yetalk_daily_view_counted_" + todayIso;
-            if (sessionStorage.getItem(sessKey)) return;
-            sessionStorage.setItem(sessKey, "1");
+            const uvKey = "yetalk_unique_visitor_" + todayIso;
+            const needSession = !sessionStorage.getItem(sessKey);
+            const needUv = !localStorage.getItem(uvKey);
+            if (!needSession && !needUv) return;
+
+            if (needSession) sessionStorage.setItem(sessKey, "1");
+            if (needUv) localStorage.setItem(uvKey, "1");
+
             const localKey = "yetalk_daily_views_" + todayIso;
-            const nextLocal = (parseInt(localStorage.getItem(localKey) || "0", 10) || 0) + 1;
+            const nextLocal = (parseInt(localStorage.getItem(localKey) || "0", 10) || 0) + (needSession ? 1 : 0);
             localStorage.setItem(localKey, String(nextLocal));
 
             const statsRef = doc(db, "yetalk_global_config", "daily_views_stats");
             const snap = await getDoc(statsRef);
-            const curVal = (snap && snap.exists() && snap.data()) ? (Number(snap.data()[todayIso]) || 0) : 0;
-            const nextCloud = Math.max(curVal + 1, nextLocal);
-            await setDoc(statsRef, { [todayIso]: nextCloud, updatedAt: Date.now() }, { merge: true });
-            localStorage.setItem(localKey, String(nextCloud));
+            const data = (snap && snap.exists() && snap.data()) ? snap.data() : {};
+            const curViews = Number(data[todayIso]) || 0;
+            const curUv = Number(data[todayIso + "_uv"]) || 0;
+            const nextCloudViews = needSession ? Math.max(curViews + 1, nextLocal) : curViews;
+            const nextCloudUv = needUv ? (curUv + 1) : curUv;
+
+            await setDoc(statsRef, {
+                [todayIso]: nextCloudViews,
+                [todayIso + "_uv"]: nextCloudUv,
+                updatedAt: Date.now()
+            }, { merge: true });
+            localStorage.setItem(localKey, String(nextCloudViews));
+            localStorage.setItem("yetalk_daily_uv_" + todayIso, String(nextCloudUv));
         } catch(e) {}
     })();
 

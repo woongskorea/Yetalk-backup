@@ -267,22 +267,22 @@
 
     <!-- GLOBAL HEADER -->
     <header class="admin-header">
-        <div class="admin-header-main" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <div class="admin-brand" onclick="openMasterProfileModal()" style="cursor:pointer; display:flex; align-items:center; gap:6px; min-width:0;">
-                <div class="admin-brand-symbol" style="font-size:19px; color:#0284c7; flex-shrink:0;">✝</div>
+        <div class="admin-header-main" style="display:flex; flex-direction:column; align-items:stretch; gap:9px;">
+            <div class="admin-brand" onclick="openMasterProfileModal()" style="cursor:pointer; display:flex; align-items:center; gap:7px; min-width:0;">
+                <div class="admin-brand-symbol" style="font-size:23px; color:#0284c7; flex-shrink:0;">✝</div>
                 <div class="admin-brand-text" style="min-width:0;">
-                    <h1 style="font-size:16px; margin:0; white-space:nowrap; font-weight:950; letter-spacing:-0.5px; color:#0f172a;">예톡 통합관리자</h1>
+                    <h1 style="font-size:20px; margin:0; white-space:nowrap; font-weight:1000; letter-spacing:-0.5px; color:#0f172a;">예톡 통합관리자</h1>
                 </div>
             </div>
 
-            <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;">
-                <button type="button" class="btn-quick-add-channel" style="background:#0284c7; color:#ffffff; padding:6px 9px; font-size:11.5px; font-weight:900; border-radius:8px; white-space:nowrap;" onclick="openMasterProfileModal()">
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; width:100%;">
+                <button type="button" class="btn-quick-add-channel" style="background:#0284c7; color:#ffffff; padding:8px 6px; font-size:12.5px; font-weight:950; border-radius:9px; white-space:nowrap; text-align:center;" onclick="openMasterProfileModal()">
                     👤 내정보
                 </button>
-                <button type="button" class="btn-quick-add-channel" style="background:#dc2626; color:#ffffff; padding:6px 9px; font-size:11.5px; font-weight:900; border-radius:8px; white-space:nowrap;" onclick="adminLogout()" title="관리자 로그아웃">
+                <button type="button" class="btn-quick-add-channel" style="background:#dc2626; color:#ffffff; padding:8px 6px; font-size:12.5px; font-weight:950; border-radius:9px; white-space:nowrap; text-align:center;" onclick="adminLogout()" title="관리자 로그아웃">
                     🔒 로그아웃
                 </button>
-                <button id="adminHomeButton" class="admin-home-button" type="button" onclick="location.href='index.html'" style="background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; border-radius:8px; font-size:11.5px; font-weight:900; padding:6px 9px; white-space:nowrap; cursor:pointer;">
+                <button id="adminHomeButton" class="admin-home-button" type="button" onclick="location.href='index.html'" style="background:#f1f5f9; color:#0f172a; border:1px solid #cbd5e1; border-radius:9px; font-size:12.5px; font-weight:950; padding:8px 6px; white-space:nowrap; cursor:pointer; text-align:center;">
                     🏠 예톡홈
                 </button>
             </div>
@@ -683,8 +683,12 @@
 
         const localTodayViews = parseInt(localStorage.getItem("yetalk_daily_views_" + todayStr) || "0", 10) || 0;
         const cloudTodayViews = Number(window._cloudTodayViews || 0);
+        const totalViews = Math.max(localTodayViews, cloudTodayViews);
+        const localTodayUv = parseInt(localStorage.getItem("yetalk_daily_uv_" + todayStr) || "0", 10) || 0;
+        const cloudTodayUv = Number(window._cloudTodayUv || 0);
+        const totalUv = Math.max(localTodayUv, cloudTodayUv, totalViews > 0 ? 1 : 0);
         const tvEl = document.getElementById("todayViewCount");
-        if (tvEl) tvEl.innerText = `${Math.max(localTodayViews, cloudTodayViews)}회`;
+        if (tvEl) tvEl.innerHTML = `${totalViews}회 <span style="display:block; font-size:10.5px; color:#64748b; font-weight:800;">(${totalUv}명)</span>`;
 
         const countMemberEl = document.getElementById("countMember");
         if (countMemberEl) countMemberEl.innerText = `${members.length}명`;
@@ -1636,7 +1640,9 @@
             const todayIso = `${dNow.getFullYear()}-${String(dNow.getMonth()+1).padStart(2,"0")}-${String(dNow.getDate()).padStart(2,"0")}`;
             const vSnap = await getDoc(doc(db, "yetalk_global_config", "daily_views_stats"));
             if (vSnap && vSnap.exists()) {
-                window._cloudTodayViews = Number((vSnap.data() || {})[todayIso] || 0);
+                const vData = vSnap.data() || {};
+                window._cloudTodayViews = Number(vData[todayIso] || 0);
+                window._cloudTodayUv = Number(vData[todayIso + "_uv"] || 0);
                 if (typeof updateCounts === "function") updateCounts();
             }
         } catch(e) {}
