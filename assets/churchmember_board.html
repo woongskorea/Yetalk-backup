@@ -261,7 +261,8 @@
         .board-fullscreen-header {
             background: #ffffff;
             border-bottom: 1px solid #e2e8f0;
-            padding: max(calc(env(safe-area-inset-top, 0px) + 2px), 4px) 8px 4px 8px;
+            min-height: 54px;
+            padding: max(calc(env(safe-area-inset-top, 0px) + 8px), 10px) 10px 10px 10px;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -275,9 +276,9 @@
             background: #f1f5f9;
             border: 1px solid #cbd5e1;
             color: #1e293b;
-            font-size: 12.5px;
+            font-size: 13px;
             font-weight: 900;
-            padding: 5px 9px;
+            padding: 7px 11px;
             border-radius: 16px;
             cursor: pointer;
             flex-shrink: 0;
@@ -312,20 +313,22 @@
             background: #ffffff;
             border: 1.2px solid #94a3b8;
             border-radius: 14px;
-            font-size: 11.5px;
+            font-size: 12px;
             font-weight: 900;
             color: #0f172a;
-            padding: 4px 8px;
+            padding: 7px 10px;
             cursor: pointer;
+            line-height: 1;
         }
 
         .btn-header-lock {
             border-radius: 14px;
-            font-size: 11px;
+            font-size: 11.5px;
             font-weight: 850;
-            padding: 4px 8px;
+            padding: 7px 10px;
             cursor: pointer;
             transition: all 0.15s ease;
+            line-height: 1;
         }
         .btn-header-lock.public {
             background: #eff6ff;
@@ -859,7 +862,7 @@
             <div class="header-actions-right">
                 <button type="button" class="btn-header-leader" onclick="openLeaderModal()">👑 방장</button>
                 <button type="button" class="btn-header-lock public" id="btnRoomLockState" onclick="openLeaderModal()">입장(공개)</button>
-                <button type="button" onclick="location.href='index.html'" style="background:#dc2626; color:#ffffff; border:none; border-radius:14px; font-size:11px; font-weight:950; padding:4px 8px; cursor:pointer;">📺 예톡TV</button>
+                <button type="button" onclick="location.href='index.html'" style="background:#dc2626; color:#ffffff; border:none; border-radius:14px; font-size:11.5px; font-weight:950; padding:7px 10px; cursor:pointer; line-height:1;">📺 예톡TV</button>
             </div>
         </header>
 
@@ -1607,10 +1610,18 @@
         localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(postList));
     }
 
+    function isCurrentRoomLeaderOnly() {
+        if (!currentRoom) return false;
+        const myName = getCurrentUser();
+        const leader = (currentRoom.leader || "").trim();
+        if (!leader || !myName) return false;
+        return (leader === myName || leader.includes(myName) || myName.includes(leader));
+    }
+
     function toggleBoardPostPin(postId) {
         if (!currentRoom) return;
-        if (!isCurrentRoomLeaderOrAdmin()) {
-            alert("방장 또는 관리자만 고정글을 설정할 수 있습니다.");
+        if (!isCurrentRoomLeaderOnly()) {
+            alert("방장만 고정글을 설정할 수 있습니다.");
             return;
         }
         currentRoom.pinnedPostId = (currentRoom.pinnedPostId === postId) ? "" : postId;
@@ -1636,7 +1647,7 @@
         }
 
         const pinnedId = currentRoom ? (currentRoom.pinnedPostId || "") : "";
-        const canPin = isCurrentRoomLeaderOrAdmin();
+        const canPin = isCurrentRoomLeaderOnly();
         const orderedPosts = [...postList].sort((a, b) => {
             const aPin = (a.id === pinnedId) ? 1 : 0;
             const bPin = (b.id === pinnedId) ? 1 : 0;
