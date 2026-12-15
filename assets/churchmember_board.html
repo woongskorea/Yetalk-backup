@@ -1220,8 +1220,18 @@
         if (!r.pendingRequests || !Array.isArray(r.pendingRequests)) {
             r.pendingRequests = [];
         }
+        if (!r.kickedMembers || !Array.isArray(r.kickedMembers)) {
+            r.kickedMembers = [];
+        }
         r.isPrivate = !!r.isPrivate;
         return r;
+    }
+
+    function isCurrentRoomLeaderOrAdmin() {
+        if (!currentRoom) return isUserAdminOrSubAdmin();
+        if (isUserAdminOrSubAdmin()) return true;
+        const myName = getCurrentUser();
+        return Boolean(currentRoom.leader && (currentRoom.leader === myName || myName.includes("구역장") || myName.includes("회장") || myName.includes("방장")));
     }
 
     function initRoomAndBoard() {
@@ -1233,13 +1243,46 @@
         currentRoom = allRoomsList.find(r => r.id === activeRoomId);
         if (!currentRoom) {
             const defaultName = (activeCat === 'cell') ? "+ 1구역 목장 (사랑방)" : "+ 제1남선교회 (빈방)";
-            currentRoom = sanitizeRoom({ id: activeRoomId, name: defaultName, leader: "", isPrivate: false, members: [], pendingRequests: [] });
+            currentRoom = sanitizeRoom({ id: activeRoomId, name: defaultName, leader: "", isPrivate: false, members: [], pendingRequests: [], kickedMembers: [] });
             allRoomsList.push(currentRoom);
             saveRoomsListToStorage();
         }
 
+        const myName = getCurrentUser();
+        if (!isUserAdminOrSubAdmin() && Array.isArray(currentRoom.kickedMembers) && currentRoom.kickedMembers.includes(myName)) {
+            alert("⛔ 이 방에서 탈퇴 처리되어 입장할 수 없습니다.");
+            goToMemberLobby();
+            return;
+        }
+
         updateHeaderUI();
         loadRoomPosts();
+
+        // 참여자 자동 등록 및 입장 인사말 기록
+        if (myName && !currentRoom.members.includes(myName)) {
+            currentRoom.members.push(myName);
+            saveRoomsListToStorage();
+        }
+        const entryKey = `yetalk_member_entered_${activeRoomId}_${myName}`;
+        if (myName && !localStorage.getItem(entryKey)) {
+            localStorage.setItem(entryKey, "1");
+            const now = new Date();
+            const dateStr = `${now.getMonth()+1}.${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+            postList.unshift({
+                id: "entry_" + Date.now(),
+                title: `👋 ${myName}님이 방에 들어왔습니다.`,
+                text: `${myName}님이 소모임방에 입장하셨습니다. 환영합니다!`,
+                author: myName,
+                date: dateStr,
+                views: 1,
+                hearts: 0,
+                crosses: 0,
+                comments: [],
+                isSystemEntry: true
+            });
+            savePostsToStorage();
+        }
+
         renderCommunityBoard();
     }
 
@@ -1411,14 +1454,31 @@
                 row.style.cssText = "display:flex; justify-content:space-between; align-items:center; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; padding:6px 8px; font-size:12px;";
                 row.innerHTML = `
                     <div style="display:flex; align-items:center; gap:5px;">
-                        <span style="font-weight:850; color:#0f172a;">${escapeHtml(m)}</span>
-                        ${isLeader ? '<span style="font-size:10px; background:#eff6ff; color:#0284c7; border:1px solid #bfdbfe; border-radius:4px; padding:1px 4px; font-weight:900;">방장</span>' : ''}
+                        <span style="font-weight:850; color:#0f172a;">${isLeader ? '👑 ' : '👤 '}${escapeHtml(m)}</span>
                     </div>
-                    ${!isLeader ? `<button type="button" onclick="removeMemberByIndex(${idx})" style="background:#fee2e2; color:#dc2626; border:none; border-radius:4px; padding:2px 6px; font-size:10.5px; font-weight:800; cursor:pointer;">퇴장</button>` : ''}
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <label style="display:inline-flex; align-items:center; gap:3px; font-size:11px; font-weight:800; color:#b45309; cursor:pointer; background:#fef3c7; border:1px solid #fde68a; border-radius:4px; padding:2px 6px;">
+                            <input type="checkbox" ${isLeader ? 'checked' : ''} onchange="setMemberRoomLeaderByIndex(${idx})" style="margin:0; cursor:pointer;"> 방장
+                        </label>
+                        ${!isLeader ? `<button type="button" onclick="removeMemberByIndex(${idx})" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:4px; padding:2px 7px; font-size:11px; font-weight:850; cursor:pointer;">탈퇴</button>` : ''}
+                    </div>
                 `;
                 activeBox.appendChild(row);
             });
         }
+    }
+
+    function setMemberRoomLeaderByIndex(idx) {
+        if (!currentRoom || !currentRoom.members[idx]) return;
+        const memberName = currentRoom.members[idx];
+        currentRoom.leader = memberName;
+        const inpLeader = document.getElementById("inpLeaderUserTitle");
+        if (inpLeader) inpLeader.value = memberName;
+        saveRoomsListToStorage();
+        updateHeaderUI();
+        renderPendingAndMemberList();
+        renderCommunityBoard();
+        alert(`👑 [${memberName}]님이 이 방의 방장으로 지정되었습니다.`);
     }
 
     function approvePendingRequest(idx) {
@@ -1426,6 +1486,9 @@
         const applicant = currentRoom.pendingRequests.splice(idx, 1)[0];
         if (!currentRoom.members.includes(applicant)) {
             currentRoom.members.push(applicant);
+        }
+        if (Array.isArray(currentRoom.kickedMembers)) {
+            currentRoom.kickedMembers = currentRoom.kickedMembers.filter(n => n !== applicant);
         }
         saveRoomsListToStorage();
         renderPendingAndMemberList();
@@ -1443,6 +1506,9 @@
         if (!currentRoom || !currentRoom.pendingRequests || currentRoom.pendingRequests.length === 0) return;
         currentRoom.pendingRequests.forEach(req => {
             if (!currentRoom.members.includes(req)) currentRoom.members.push(req);
+            if (Array.isArray(currentRoom.kickedMembers)) {
+                currentRoom.kickedMembers = currentRoom.kickedMembers.filter(n => n !== req);
+            }
         });
         currentRoom.pendingRequests = [];
         saveRoomsListToStorage();
@@ -1454,6 +1520,9 @@
         const inp = document.getElementById("inpDirectAddMember");
         const val = inp.value.trim();
         if (!val) return;
+        if (Array.isArray(currentRoom.kickedMembers)) {
+            currentRoom.kickedMembers = currentRoom.kickedMembers.filter(n => n !== val);
+        }
         if (!currentRoom.members.includes(val)) {
             currentRoom.members.push(val);
             saveRoomsListToStorage();
@@ -1467,10 +1536,13 @@
     function removeMemberByIndex(idx) {
         if (!currentRoom || !currentRoom.members[idx]) return;
         const memberName = currentRoom.members[idx];
-        if (!confirm(`정말 [${memberName}] 성도님을 방에서 퇴장 처리하시겠습니까?`)) return;
+        if (!confirm(`정말 [${memberName}] 성도님을 방에서 탈퇴 처리하시겠습니까?\n탈퇴 처리되면 다시 입장할 수 없습니다.`)) return;
         currentRoom.members.splice(idx, 1);
+        if (!Array.isArray(currentRoom.kickedMembers)) currentRoom.kickedMembers = [];
+        if (!currentRoom.kickedMembers.includes(memberName)) currentRoom.kickedMembers.push(memberName);
         saveRoomsListToStorage();
         renderPendingAndMemberList();
+        alert(`⛔ [${memberName}] 성도님을 탈퇴 처리하였습니다.`);
     }
 
     function deleteCurrentMemberRoom() {
@@ -1535,6 +1607,17 @@
         localStorage.setItem(STORAGE_KEY_POSTS, JSON.stringify(postList));
     }
 
+    function toggleBoardPostPin(postId) {
+        if (!currentRoom) return;
+        if (!isCurrentRoomLeaderOrAdmin()) {
+            alert("방장 또는 관리자만 고정글을 설정할 수 있습니다.");
+            return;
+        }
+        currentRoom.pinnedPostId = (currentRoom.pinnedPostId === postId) ? "" : postId;
+        saveRoomsListToStorage();
+        renderCommunityBoard();
+    }
+
     // 🌟 커뮤니티 게시글 렌더링
     function renderCommunityBoard() {
         const container = document.getElementById("boardFeedListContainer");
@@ -1552,9 +1635,22 @@
             return;
         }
 
-        postList.forEach((post, idx) => {
+        const pinnedId = currentRoom ? (currentRoom.pinnedPostId || "") : "";
+        const canPin = isCurrentRoomLeaderOrAdmin();
+        const orderedPosts = [...postList].sort((a, b) => {
+            const aPin = (a.id === pinnedId) ? 1 : 0;
+            const bPin = (b.id === pinnedId) ? 1 : 0;
+            return bPin - aPin;
+        });
+
+        orderedPosts.forEach((post) => {
+            const isPinned = (post.id === pinnedId);
             const card = document.createElement("div");
             card.className = "board-fullscreen-card";
+            if (isPinned) {
+                card.style.borderColor = "#f59e0b";
+                card.style.background = "#fffbeb";
+            }
             card.onclick = () => openBoardPostDetailModal(post.id);
 
             const commentCount = (post.comments && Array.isArray(post.comments)) ? post.comments.length : 0;
@@ -1562,12 +1658,16 @@
             const crosses = post.crosses || 0;
 
             card.innerHTML = `
+                ${isPinned ? `<div style="margin-bottom:5px;"><span style="display:inline-block; background:#fef3c7; color:#b45309; border:1px solid #fde68a; border-radius:6px; padding:2px 7px; font-size:11px; font-weight:900;">📌 고정글</span></div>` : ''}
                 <h3 class="board-medigate-title">${escapeHtml(post.title)}</h3>
                 <p class="board-medigate-text">${escapeHtml(post.text)}</p>
-                <div class="board-medigate-meta-row">
-                    <span class="board-medigate-author">${escapeHtml(post.author || "성도")}</span>
-                    <span>•</span>
-                    <span>${escapeHtml(post.date || "오늘")}</span>
+                <div class="board-medigate-meta-row" style="justify-content:space-between;">
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span class="board-medigate-author">${escapeHtml(post.author || "성도")}</span>
+                        <span>•</span>
+                        <span>${escapeHtml(post.date || "오늘")}</span>
+                    </div>
+                    ${canPin ? `<button type="button" onclick="event.stopPropagation(); toggleBoardPostPin('${post.id}')" style="background:${isPinned ? '#fef3c7' : '#f1f5f9'}; color:${isPinned ? '#b45309' : '#475569'}; border:1px solid ${isPinned ? '#fde68a' : '#cbd5e1'}; border-radius:6px; padding:2px 7px; font-size:10.5px; font-weight:850; cursor:pointer;">${isPinned ? '고정해제' : '📌 고정'}</button>` : ''}
                 </div>
                 <div class="board-medigate-icons-row">
                     <span class="medigate-stat-item" style="color:#ef4444;">❤️ ${hearts}</span>

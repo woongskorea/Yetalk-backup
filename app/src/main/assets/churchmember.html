@@ -970,9 +970,10 @@
     }
 
     function canUserEnterRoom(room) {
+        const me = getCurrentUser();
+        if (!isUserAdminOrSubAdmin() && Array.isArray(room.kickedMembers) && room.kickedMembers.includes(me)) return false;
         if (!room.isPrivate) return true;
         if (isUserAdminOrSubAdmin()) return true;
-        const me = getCurrentUser();
         if (room.leader && (room.leader === me || me.includes("팀장") || me.includes("방장") || me.includes("구역장") || me.includes("순장") || me.includes("목자"))) return true;
         if (room.members && (room.members.includes(me) || room.members.includes("나") || room.members.some(m => me && m.includes(me)))) return true;
         return false;
@@ -1076,6 +1077,11 @@
     }
 
     function enterMemberChatRoom(room) {
+        const me = getCurrentUser();
+        if (!isUserAdminOrSubAdmin() && Array.isArray(room.kickedMembers) && room.kickedMembers.includes(me)) {
+            alert("⛔ 이 방에서 탈퇴 처리되어 입장할 수 없습니다.");
+            return;
+        }
         if (room.isPrivate && !canUserEnterRoom(room)) {
             if (isUserPending(room)) {
                 showToast("⏳ 방장의 참여 승인을 기다리고 있습니다.");
