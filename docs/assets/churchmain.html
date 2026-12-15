@@ -3218,6 +3218,10 @@
                     <div id="evoteCreateCard" style="background:#ffffff; border:1.5px solid #bae6fd; border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
                         <strong style="font-size:13.5px; font-weight:950; color:#0369a1;">➕ 새 전자투표 안건 만들기</strong>
                         <input type="text" id="inpEvoteTitle" placeholder="안건 제목 (예: 2026년 여름수련회 장소 결정의 건)" style="width:100%; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:9px; padding:9px 11px; font-size:13.5px; font-weight:800; outline:none;">
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <input type="text" id="inpEvotePastorViewer" placeholder="개표확인 1: 담임목사님 성함" style="flex:1; min-width:130px; box-sizing:border-box; border:1.2px solid #cbd5e1; border-radius:8px; padding:7px 9px; font-size:12px; font-weight:800; background:#f8fafc; outline:none;">
+                            <input type="text" id="inpEvoteSecretaryViewer" placeholder="개표확인 2: 서기 성함" style="flex:1; min-width:130px; box-sizing:border-box; border:1.2px solid #cbd5e1; border-radius:8px; padding:7px 9px; font-size:12px; font-weight:800; background:#f8fafc; outline:none;">
+                        </div>
                         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                             <select id="selEvoteQual" style="flex:1; min-width:130px; border:1.5px solid #cbd5e1; border-radius:8px; padding:7px 9px; font-size:12.5px; font-weight:850; background:#f8fafc;">
                                 <option value="all">전체 정회원</option>
@@ -3254,14 +3258,22 @@
         const inp = document.getElementById("inpEvoteTitle");
         const sel = document.getElementById("selEvoteQual");
         const chk = document.getElementById("chkEvoteStaff");
+        const inpV1 = document.getElementById("inpEvotePastorViewer");
+        const inpV2 = document.getElementById("inpEvoteSecretaryViewer");
         const title = (inp ? inp.value : "").trim();
+        const viewer1 = (inpV1 ? inpV1.value : "").trim();
+        const viewer2 = (inpV2 ? inpV2.value : "").trim();
         if (!title) { alert("투표 안건 제목을 입력해주세요."); return; }
+        if (!viewer1 || !viewer2) { alert("결과를 확인할 담임목사님과 서기 성함 두 분을 입력해주세요."); return; }
         const list = loadChurchEvotes();
         list.unshift({
             id: "ev_" + Date.now(),
             title,
             qual: sel ? sel.value : "all",
             includeStaff: chk ? chk.checked : true,
+            viewer1,
+            viewer2,
+            publicReleased: false,
             closed: false,
             createdAt: Date.now(),
             voters: [],
@@ -3275,6 +3287,16 @@
     }
     window.createChurchEvote = createChurchEvote;
 
+    function toggleChurchEvotePublicRelease(voteId) {
+        const list = loadChurchEvotes();
+        const vote = list.find(v => v && v.id === voteId);
+        if (!vote) return;
+        vote.publicReleased = !vote.publicReleased;
+        saveChurchEvotes(list);
+        renderChurchEvotes();
+    }
+    window.toggleChurchEvotePublicRelease = toggleChurchEvotePublicRelease;
+
     function castChurchEvote(voteId, choice) {
         const info = getEvoteUserInfo();
         const list = loadChurchEvotes();
@@ -3284,8 +3306,11 @@
         const elig = checkEvoteEligibility(vote, info);
         if (!elig.ok) { alert(elig.msg); return; }
         if (!Array.isArray(vote.voters)) vote.voters = [];
-        if (vote.voters.includes(info.uName)) {
-            alert("이미 투표에 참여하셨습니다. (1인 1표 비밀투표)");
+        const cleanVoter = info.uName.replace(/\s+/g, "");
+        const deviceVoteKey = "yetalk_evote_done_" + voteId;
+        const alreadyByName = vote.voters.some(n => String(n || "").replace(/\s+/g, "") === cleanVoter);
+        if (alreadyByName || localStorage.getItem(deviceVoteKey) === "1") {
+            alert("이미 투표에 참여하셨습니다. (딱 1인 1투표 비밀투표)");
             return;
         }
         vote.voters.push(info.uName);
@@ -3293,6 +3318,7 @@
         else vote.no = (vote.no || 0) + 1;
         if (!vote.myChoiceMap || typeof vote.myChoiceMap !== "object") vote.myChoiceMap = {};
         vote.myChoiceMap[info.uName] = choice;
+        try { localStorage.setItem(deviceVoteKey, "1"); } catch(e) {}
         saveChurchEvotes(list);
         renderChurchEvotes();
     }
@@ -3338,18 +3364,24 @@
             const hasVoted = voters.includes(info.uName);
             const elig = checkEvoteEligibility(v, info);
             const qText = (qualLabels[v.qual] || "전체 정회원") + (v.includeStaff ? " · 사역자 포함" : " · 사역자 제외");
+            const cleanU = info.uName.replace(/\s+/g, "");
+            const v1 = String(v.viewer1 || "").replace(/\s+/g, "");
+            const v2 = String(v.viewer2 || "").replace(/\s+/g, "");
+            const isDesignatedViewer = Boolean((v1 && (cleanU === v1 || cleanU.includes(v1) || v1.includes(cleanU))) || (v2 && (cleanU === v2 || cleanU.includes(v2) || v2.includes(cleanU))));
+            const canSeeResult = v.closed && (isDesignatedViewer || !!v.publicReleased);
             return `<div style="background:#ffffff; border:1.5px solid ${v.closed ? '#cbd5e1' : '#bfdbfe'}; border-radius:14px; padding:13px 14px; display:flex; flex-direction:column; gap:9px;">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
                     <div>
                         <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:4px;">
-                            <span style="font-size:10.5px; font-weight:950; padding:2px 7px; border-radius:999px; background:${v.closed ? '#f1f5f9' : '#dcfce7'}; color:${v.closed ? '#475569' : '#15803d'};">${v.closed ? '마감' : '진행중'}</span>
+                            <span style="font-size:10.5px; font-weight:950; padding:2px 7px; border-radius:999px; background:${v.closed ? '#f1f5f9' : '#dcfce7'}; color:${v.closed ? '#475569' : '#15803d'};">${v.closed ? '투표 마감' : '투표 진행중'}</span>
                             <span style="font-size:11px; font-weight:850; color:#0369a1; background:#e0f2fe; padding:2px 7px; border-radius:999px;">자격: ${esc(qText)}</span>
+                            ${(v.viewer1 || v.viewer2) ? `<span style="font-size:10.5px; font-weight:850; color:#7c2d12; background:#ffedd5; padding:2px 7px; border-radius:999px;">개표확인: ${esc(v.viewer1 || '')} · ${esc(v.viewer2 || '')}</span>` : ''}
                         </div>
                         <strong style="font-size:15px; font-weight:950; color:#0f172a;">${esc(v.title)}</strong>
                     </div>
-                    ${info.isManager ? `<div style="display:flex; gap:4px; flex-shrink:0;">
+                    ${(info.isManager || isDesignatedViewer) ? `<div style="display:flex; gap:4px; flex-shrink:0;">
                         <button type="button" onclick="toggleChurchEvoteClosed('${esc(v.id)}')" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; border-radius:6px; padding:3px 7px; font-size:11px; font-weight:850; cursor:pointer;">${v.closed ? '재개' : '마감'}</button>
-                        <button type="button" onclick="deleteChurchEvote('${esc(v.id)}')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:6px; padding:3px 7px; font-size:11px; font-weight:850; cursor:pointer;">삭제</button>
+                        ${info.isManager ? `<button type="button" onclick="deleteChurchEvote('${esc(v.id)}')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; border-radius:6px; padding:3px 7px; font-size:11px; font-weight:850; cursor:pointer;">삭제</button>` : ''}
                     </div>` : ''}
                 </div>
                 ${!v.closed && !hasVoted ? (elig.ok ? `
@@ -3359,19 +3391,28 @@
                     </div>
                 ` : `<div style="font-size:12px; color:#b45309; background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:7px 10px; font-weight:850;">${esc(elig.msg)}</div>`) : ''}
                 ${myChoice ? `<div style="font-size:12px; font-weight:900; color:#15803d; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:6px 10px;">✅ 내 투표(${esc(info.uName)}): <strong>${myChoice === 'yes' ? '⭕ 찬성' : '❌ 반대'}</strong> (다른 사람에게는 비밀)</div>` : ''}
-                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px;">
-                    <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:900; color:#0f172a;">
-                        <span>📊 총 참여자: ${total}명</span>
-                        <span><span style="color:#1d4ed8;">찬성 ${v.yes || 0}</span> · <span style="color:#dc2626;">반대 ${v.no || 0}</span></span>
+                ${canSeeResult ? `
+                    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px;">
+                        <div style="display:flex; justify-content:space-between; font-size:12.5px; font-weight:900; color:#0f172a;">
+                            <span>📊 총 참여자: ${total}명</span>
+                            <span><span style="color:#1d4ed8;">찬성 ${v.yes || 0}</span> · <span style="color:#dc2626;">반대 ${v.no || 0}</span></span>
+                        </div>
+                        <div style="display:flex; height:10px; border-radius:999px; overflow:hidden; background:#e2e8f0;">
+                            <div style="width:${yesPct}%; background:#2563eb;"></div>
+                            <div style="width:${noPct}%; background:#ef4444;"></div>
+                        </div>
+                        <div style="font-size:11.5px; color:#475569; font-weight:750; line-height:1.5;">
+                            <strong>투표자 명단 (${voters.length}명):</strong> ${voters.length > 0 ? voters.map(n => esc(n)).join(", ") : "아직 참여자 없음"}
+                        </div>
+                        ${isDesignatedViewer ? `<button type="button" onclick="toggleChurchEvotePublicRelease('${esc(v.id)}')" style="align-self:flex-end; background:${v.publicReleased ? '#f1f5f9' : '#0284c7'}; color:${v.publicReleased ? '#334155' : '#ffffff'}; border:none; border-radius:7px; padding:5px 10px; font-size:11.5px; font-weight:900; cursor:pointer;">${v.publicReleased ? '🔒 두명만 보기로 전환' : '📢 성도 전체에 결과 공개'}</button>` : ''}
                     </div>
-                    <div style="display:flex; height:10px; border-radius:999px; overflow:hidden; background:#e2e8f0;">
-                        <div style="width:${yesPct}%; background:#2563eb;"></div>
-                        <div style="width:${noPct}%; background:#ef4444;"></div>
+                ` : `
+                    <div style="background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; padding:10px; font-size:12px; color:#475569; font-weight:800; text-align:center;">
+                        ${!v.closed
+                            ? `🔒 현재 ${total}명 참여 중 · 투표 마감 후 지정된 담임목사님·서기 확인 뒤 결과가 공개됩니다.`
+                            : `🔒 투표가 마감되었습니다. 지정된 담임목사님(${esc(v.viewer1 || '-')})·서기(${esc(v.viewer2 || '-')}) 확인 후 결과가 공개됩니다.`}
                     </div>
-                    <div style="font-size:11.5px; color:#475569; font-weight:750; line-height:1.5;">
-                        <strong>투표자 명단 (${voters.length}명):</strong> ${voters.length > 0 ? voters.map(n => esc(n)).join(", ") : "아직 참여자 없음"}
-                    </div>
-                </div>
+                `}
             </div>`;
         }).join("");
     }
