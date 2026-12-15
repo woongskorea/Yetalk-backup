@@ -717,7 +717,7 @@ function renderChurchView() {
                         const mStyle = typeof getChurchMottoStyle === "function" ? getChurchMottoStyle() : "gold";
                         const mColors = typeof getChurchMottoColors === "function" ? getChurchMottoColors(mStyle) : { labelColor: "#fde047", textColor: "#ffffff" };
                         const yr = new Date().getFullYear();
-                        const showMotto = Boolean(motto && mStyle !== "none" && curIdx === 0);
+                        const showMotto = Boolean(motto && mStyle !== "none" && (currentSlideIndices[sec.id] || 0) === 0);
                         return `
                             <div id="churchHeroMottoBanner" style="display:${showMotto ? 'block' : 'none'}; margin-top:8px; margin-bottom:auto; padding:6px 12px; max-width:92%; text-align:center;">
                                 <div id="churchHeroMottoBadge" style="display:inline-block; font-size:11.5px; font-weight:950; letter-spacing:1.2px; color:${mColors.labelColor}; text-shadow:0 1px 6px rgba(0,0,0,0.85); margin-bottom:5px;">✨ ${yr} 올해의 표어</div>
