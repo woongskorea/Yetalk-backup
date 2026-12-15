@@ -784,7 +784,7 @@ function renderChurchView() {
                     })() : ''}
                     ${sec.id === 4 ? `
                         <div id="prayRoomEnterBanner_4" style="display:flex; justify-content:center; margin-top:26px; pointer-events:auto;">
-                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(4, 'churchpray.html');" style="background:linear-gradient(135deg, rgba(2,132,199,0.92), rgba(37,99,235,0.95)); border:2.5px solid #bae6fd; border-radius:16px; padding:14px 28px; color:#ffffff; font-size:24px; font-weight:950; letter-spacing:-0.5px; box-shadow:0 8px 24px rgba(2,132,199,0.45); cursor:pointer; display:inline-flex; align-items:center; gap:10px; text-shadow:0 2px 6px rgba(0,0,0,0.35);">
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(4, 'churchpray.html');" style="background:linear-gradient(135deg, rgba(2,132,199,0.92), rgba(37,99,235,0.95)); border:2px solid #bae6fd; border-radius:999px; padding:8px 20px; color:#ffffff; font-size:16px; font-weight:950; letter-spacing:-0.4px; box-shadow:0 4px 14px rgba(2,132,199,0.45); cursor:pointer; display:inline-flex; align-items:center; gap:7px; text-shadow:0 1px 4px rgba(0,0,0,0.35);">
                                 <span>🙏</span> <span>중보기도실 입장</span>
                             </button>
                         </div>
