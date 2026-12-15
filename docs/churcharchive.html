@@ -295,8 +295,16 @@
                 <div id="arcDetailGallery" style="display:none; flex-direction:column; gap:8px; margin-bottom:10px;"></div>
 
                 <img id="arcDetailImg" style="width:100%; border-radius:8px; display:none;" alt="첨부자료">
-                <div id="arcDetailFileBox" style="display:none; background:#f0f9ff; border:1px solid #bae6fd; padding:10px; border-radius:8px;">
-                    <a href="javascript:void(0)" id="arcDetailFileLink" style="font-size:12.5px; font-weight:900; color:#0284c7; text-decoration:underline;">첨부 문서 다운로드</a>
+                <div id="arcDetailSingleImgActions" style="display:none; gap:6px; justify-content:flex-end; margin-top:6px;">
+                    <button type="button" onclick="copyArchiveImage(document.getElementById('arcDetailImg').src)" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#0f172a; border-radius:7px; padding:5px 10px; font-size:11.5px; font-weight:900; cursor:pointer;">📋 그림 복사</button>
+                    <button type="button" onclick="downloadArchiveImage(document.getElementById('arcDetailImg').src, '보물창고_이미지')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:7px; padding:5px 10px; font-size:11.5px; font-weight:900; cursor:pointer;">💾 이미지 저장</button>
+                </div>
+                <div id="arcDetailFileBox" style="display:none; background:#f0f9ff; border:1.5px solid #bae6fd; padding:10px 12px; border-radius:10px; flex-direction:column; gap:8px;">
+                    <div id="arcDetailFileNameLabel" style="font-size:13px; font-weight:950; color:#0369a1; word-break:break-all;">📄 첨부 문서</div>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" id="arcDetailFileLink" style="flex:1; min-width:110px; background:#0284c7; color:#ffffff; border:none; border-radius:8px; padding:8px 10px; font-size:12px; font-weight:950; cursor:pointer;">💾 파일 다운로드</button>
+                        <button type="button" id="arcDetailFilePrintBtn" style="flex:1; min-width:110px; background:#ffffff; color:#0f172a; border:1.5px solid #93c5fd; border-radius:8px; padding:8px 10px; font-size:12px; font-weight:950; cursor:pointer;">🖨️ 파일 인쇄</button>
+                    </div>
                 </div>
                 <div style="font-size:14px; line-height:1.8; color:#1e293b; white-space:pre-line;" id="arcDetailContent"></div>
 
@@ -603,20 +611,30 @@
         }
 
         const imgEl = document.getElementById("arcDetailImg");
+        const singleImgActions = document.getElementById("arcDetailSingleImgActions");
         const galleryBox = document.getElementById("arcDetailGallery");
         const fileBox = document.getElementById("arcDetailFileBox");
+        const fileNameLabel = document.getElementById("arcDetailFileNameLabel");
         const fileLink = document.getElementById("arcDetailFileLink");
+        const filePrintBtn = document.getElementById("arcDetailFilePrintBtn");
 
         if (galleryBox) galleryBox.innerHTML = "";
 
         if (item.images && Array.isArray(item.images) && item.images.length > 1 && !videoId) {
             imgEl.style.display = "none";
+            if (singleImgActions) singleImgActions.style.display = "none";
             if (galleryBox) {
                 galleryBox.style.display = "flex";
                 galleryBox.innerHTML = item.images.map((imgSrc, idx) => `
                     <div style="margin-bottom:8px;">
                         <img src="${imgSrc}" style="width:100%; border-radius:8px; display:block; border:1px solid #e2e8f0; cursor:pointer;" onclick="window.open(this.src)">
-                        <div style="font-size:11px; color:#64748b; margin-top:2px; text-align:right;">사진 ${idx + 1} / ${item.images.length}</div>
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px; gap:6px;">
+                            <span style="font-size:11px; color:#64748b;">사진 ${idx + 1} / ${item.images.length}</span>
+                            <div style="display:flex; gap:5px;">
+                                <button type="button" onclick="copyArchiveImage(this.closest('div').parentElement.previousElementSibling.src)" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#0f172a; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:900; cursor:pointer;">📋 그림 복사</button>
+                                <button type="button" onclick="downloadArchiveImage(this.closest('div').parentElement.previousElementSibling.src, '보물창고_사진_${idx + 1}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:6px; padding:3px 8px; font-size:11px; font-weight:900; cursor:pointer;">💾 저장</button>
+                            </div>
+                        </div>
                     </div>
                 `).join("");
             }
@@ -625,24 +643,93 @@
             imgEl.src = item.img || item.images[0];
             imgEl.style.display = "block";
             imgEl.onclick = () => window.open(imgEl.src);
+            if (singleImgActions) singleImgActions.style.display = "flex";
         } else {
             if (galleryBox) galleryBox.style.display = "none";
             imgEl.style.display = "none";
+            if (singleImgActions) singleImgActions.style.display = "none";
         }
 
         if (item.fileName && item.fileData) {
-            fileBox.style.display = "block";
-            fileLink.innerText = `📄 ${item.fileName} 다운로드`;
-            fileLink.onclick = () => {
-                const a = document.createElement("a");
-                a.href = item.fileData; a.download = item.fileName;
-                document.body.appendChild(a); a.click(); document.body.removeChild(a);
-            };
+            fileBox.style.display = "flex";
+            if (fileNameLabel) fileNameLabel.innerText = `📄 ${item.fileName}`;
+            if (fileLink) {
+                fileLink.onclick = () => downloadArchiveDataUrl(item.fileData, item.fileName);
+            }
+            if (filePrintBtn) {
+                filePrintBtn.onclick = () => printArchiveFileData(item.fileData, item.fileName);
+            }
         } else {
             fileBox.style.display = "none";
         }
 
         document.getElementById("modalArchiveDetail").classList.add("open");
+    }
+
+    function downloadArchiveDataUrl(dataUrl, fileName) {
+        if (!dataUrl) return;
+        try {
+            const a = document.createElement("a");
+            a.href = dataUrl;
+            a.download = fileName || "보물창고_자료";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        } catch(e) {
+            window.open(dataUrl, "_blank");
+        }
+    }
+
+    function printArchiveFileData(dataUrl, fileName) {
+        if (!dataUrl) { window.print(); return; }
+        const lower = (fileName || "").toLowerCase();
+        if (dataUrl.startsWith("data:image/") || /\.(png|jpe?g|gif|webp|bmp)$/i.test(lower)) {
+            const w = window.open("", "_blank");
+            if (w) {
+                w.document.write(`<html><head><title>${fileName}</title></head><body style="margin:0;text-align:center;"><img src="${dataUrl}" style="max-width:100%;height:auto;" onload="window.print();"></body></html>`);
+                w.document.close();
+                return;
+            }
+        } else if (dataUrl.startsWith("data:application/pdf") || lower.endsWith(".pdf")) {
+            const w = window.open(dataUrl, "_blank");
+            if (w) {
+                setTimeout(() => { try { w.print(); } catch(e) {} }, 600);
+                return;
+            }
+        }
+        downloadArchiveDataUrl(dataUrl, fileName);
+        alert("📄 한글(HWP)·워드·문서 파일은 다운로드 후 열어서 바로 인쇄하실 수 있습니다.");
+    }
+
+    function downloadArchiveImage(src, baseName) {
+        if (!src) return;
+        downloadArchiveDataUrl(src, (baseName || "보물창고_이미지") + ".png");
+    }
+
+    async function copyArchiveImage(src) {
+        if (!src) return;
+        try {
+            if (!navigator.clipboard || typeof ClipboardItem === "undefined") {
+                throw new Error("clipboard unsupported");
+            }
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            await new Promise((res, rej) => {
+                img.onload = res;
+                img.onerror = rej;
+                img.src = src;
+            });
+            const canvas = document.createElement("canvas");
+            canvas.width = img.naturalWidth || img.width;
+            canvas.height = img.naturalHeight || img.height;
+            canvas.getContext("2d").drawImage(img, 0, 0);
+            const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+            await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+            alert("📋 그림(이미지)이 클립보드에 복사되었습니다! 카톡이나 문서에 바로 붙여넣기 하세요.");
+        } catch(e) {
+            downloadArchiveImage(src, "보물창고_그림");
+            alert("이 기기/브라우저에서는 그림 직접 복사가 제한되어 이미지 파일로 저장했습니다.");
+        }
     }
 
     // 🌟 [사용자 요청] 보물창고 자료 삭제 기능
