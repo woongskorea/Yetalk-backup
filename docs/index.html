@@ -25334,6 +25334,27 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.yetalkFs = { doc, getDoc, setDoc, onSnapshot, serverTimestamp };
     console.log("Yetalk Index Firebase Firestore module initialized.");
 
+    // 🌟 오늘 하루 조회수 집계 (회원가입 안 한 비회원 방문자 포함, 세션당 1회)
+    (async () => {
+        try {
+            const dNow = new Date();
+            const todayIso = `${dNow.getFullYear()}-${String(dNow.getMonth()+1).padStart(2,"0")}-${String(dNow.getDate()).padStart(2,"0")}`;
+            const sessKey = "yetalk_daily_view_counted_" + todayIso;
+            if (sessionStorage.getItem(sessKey)) return;
+            sessionStorage.setItem(sessKey, "1");
+            const localKey = "yetalk_daily_views_" + todayIso;
+            const nextLocal = (parseInt(localStorage.getItem(localKey) || "0", 10) || 0) + 1;
+            localStorage.setItem(localKey, String(nextLocal));
+
+            const statsRef = doc(db, "yetalk_global_config", "daily_views_stats");
+            const snap = await getDoc(statsRef);
+            const curVal = (snap && snap.exists() && snap.data()) ? (Number(snap.data()[todayIso]) || 0) : 0;
+            const nextCloud = Math.max(curVal + 1, nextLocal);
+            await setDoc(statsRef, { [todayIso]: nextCloud, updatedAt: Date.now() }, { merge: true });
+            localStorage.setItem(localKey, String(nextCloud));
+        } catch(e) {}
+    })();
+
     // 🌟 [Firebase Firestore] 전국 교우 실시간 클라우드 동기화 (기기 간 교우 명단 공유)
     async function syncMemberToCloud(churchKey, memberObj) {
         if (!db || !doc || !setDoc || !churchKey || !memberObj) return;
