@@ -713,13 +713,11 @@ function renderChurchView() {
                     `;
                     })() : ''}
                     ${sec.id === 7 ? `
-                        <div onclick="event.stopPropagation(); goToDetailPage(7, 'churchmember.html');" style="margin-top:12px; display:flex; flex-wrap:wrap; justify-content:center; gap:6px; pointer-events:auto; cursor:pointer; max-width:340px;">
-                            <span style="background:rgba(15,23,42,0.78); color:#fde047; border:1px solid rgba(253,224,71,0.45); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">✝️ 사역자방</span>
-                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">🙏 시무장로방</span>
-                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">🏠 목장</span>
-                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">🌿 마을</span>
-                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">✨ 셀</span>
-                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">🤝 남여선교회</span>
+                        <div style="margin-top:12px; display:flex; flex-direction:column; align-items:stretch; gap:8px; pointer-events:auto; width:220px; max-width:82%;">
+                            <button type="button" onclick="event.stopPropagation(); if(typeof openChurchStaffBoardModal==='function'){openChurchStaffBoardModal('ministry');}" style="background:rgba(15,23,42,0.82); color:#fde047; border:1px solid rgba(253,224,71,0.55); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">✝️ 사역자방</button>
+                            <button type="button" onclick="event.stopPropagation(); if(typeof openChurchStaffBoardModal==='function'){openChurchStaffBoardModal('elder');}" style="background:rgba(15,23,42,0.82); color:#ffffff; border:1px solid rgba(255,255,255,0.42); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">🙏 시무장로방</button>
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(7, 'churchmember.html?tab=cell');" style="background:rgba(15,23,42,0.82); color:#ffffff; border:1px solid rgba(255,255,255,0.42); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">🏠 목장·마을·셀</button>
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(7, 'churchmember.html?tab=group');" style="background:rgba(15,23,42,0.82); color:#ffffff; border:1px solid rgba(255,255,255,0.42); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">🤝 남여선교회</button>
                         </div>
                     ` : ''}
                     ${sec.id === 2 ? (() => {

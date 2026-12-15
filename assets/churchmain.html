@@ -985,12 +985,18 @@
                 </p>
             </div>
 
-            <!-- 채팅 메시지 목록 & 입력창 (권한 충족 시 표출) -->
-            <div id="pcChurchChatOpenBox" style="display:flex; flex-direction:column; flex:1; min-height:0; gap:8px;">
-                <div id="pcChurchChatMsgList" style="flex:1; min-height:0; overflow-y:auto; background:#dce8f5; border:1px solid #c3d6eb; border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:6px;"></div>
-                <div style="display:flex; gap:6px; flex-shrink:0;">
-                    <input type="text" id="inpPcChurchChatMsg" placeholder="사역 전달 내용 입력..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendPcChurchChatMsg(); }" style="flex:1; min-width:0; height:36px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:12.5px; font-weight:750; background:#ffffff; outline:none;">
-                    <button type="button" onclick="sendPcChurchChatMsg()" style="height:36px; padding:0 12px; background:#0284c7; color:#ffffff; border:none; border-radius:8px; font-size:12.5px; font-weight:950; cursor:pointer; white-space:nowrap;">전송</button>
+            <!-- 채팅/글 목록 & 입력창 (권한 충족 시 표출 - 사진첨부/수정/삭제/댓글 지원) -->
+            <div id="pcChurchChatOpenBox" style="display:flex; flex-direction:column; flex:1; min-height:0; gap:6px;">
+                <div id="pcChurchChatMsgList" style="flex:1; min-height:0; overflow-y:auto; background:#dce8f5; border:1px solid #c3d6eb; border-radius:10px; padding:8px; display:flex; flex-direction:column; gap:7px;"></div>
+                <div id="pcChurchChatImgPreviewWrap" style="display:none; align-items:center; justify-content:space-between; background:#ffffff; border:1px solid #cbd5e1; border-radius:8px; padding:4px 8px;">
+                    <img id="pcChurchChatImgPreview" src="" alt="첨부 미리보기" style="height:36px; border-radius:4px; object-fit:cover;">
+                    <button type="button" onclick="clearStaffBoardImg('pc')" style="background:#fee2e2; color:#dc2626; border:none; border-radius:6px; padding:2px 7px; font-size:11px; font-weight:900; cursor:pointer;">삭제</button>
+                </div>
+                <div style="display:flex; gap:5px; flex-shrink:0; align-items:center;">
+                    <input type="file" id="inpPcChurchChatImgFile" accept="image/*" style="display:none;" onchange="handleStaffBoardImgSelected(event, 'pc')">
+                    <button type="button" onclick="document.getElementById('inpPcChurchChatImgFile').click()" title="사진 올리기" style="height:36px; width:36px; background:#ffffff; border:1.5px solid #cbd5e1; border-radius:8px; font-size:17px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">📷</button>
+                    <input type="text" id="inpPcChurchChatMsg" placeholder="글이나 전달 내용 입력..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendPcChurchChatMsg('pc'); }" style="flex:1; min-width:0; height:36px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:12.5px; font-weight:750; background:#ffffff; outline:none;">
+                    <button type="button" onclick="sendPcChurchChatMsg('pc')" style="height:36px; padding:0 12px; background:#0284c7; color:#ffffff; border:none; border-radius:8px; font-size:12.5px; font-weight:950; cursor:pointer; white-space:nowrap;">올리기</button>
                 </div>
             </div>
         </div>
@@ -2496,43 +2502,391 @@
         const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         listEl.innerHTML = msgs.map(m => {
             const isMine = m.sender === acc.uName;
-            return `<div style="padding:7px 9px; border-radius:9px; background:${isMine ? '#fef08a' : '#ffffff'}; border:1px solid ${isMine ? '#fde047' : '#e2e8f0'};">
-                <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:900; color:${isMine ? '#854d0e' : '#0369a1'}; margin-bottom:2px;">
-                    <span>${esc(m.sender)}${m.role ? ' (' + esc(m.role) + ')' : ''}</span>
-                    <span style="color:#94a3b8;">${esc(m.time || '')}</span>
+            const canManage = acc.roleLabel === "총관리자" || isMine;
+            const repCount = Array.isArray(m.replies) ? m.replies.length : 0;
+            const pid = m.id || "";
+            const tStr = formatStaffPostTime(m.createdAt, m.time);
+            return `<div onclick="${pid ? `openChurchStaffDetailModal('${esc(pid)}')` : ''}" style="padding:8px 10px; border-radius:10px; background:${isMine ? '#fefce8' : '#ffffff'}; border:1px solid ${isMine ? '#fde047' : '#cbd5e1'}; cursor:${pid ? 'pointer' : 'default'};">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; font-weight:900; color:${isMine ? '#854d0e' : '#0369a1'}; margin-bottom:3px; gap:4px;">
+                    <span>${esc(m.sender)}${m.role ? ' (' + esc(m.role) + ')' : ''} · <span style="color:#64748b; font-weight:750;">${esc(tStr)}</span></span>
+                    <span style="display:inline-flex; align-items:center; gap:3px;" onclick="event.stopPropagation()">
+                        ${pid ? `<span style="background:#f1f5f9; color:#334155; border-radius:999px; padding:1px 6px; font-size:10.5px;">💬${repCount}</span>` : ''}
+                        ${pid && canManage ? `<button type="button" onclick="editChurchStaffPost('${esc(pid)}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:10px; font-weight:900; border-radius:5px; padding:1px 5px; cursor:pointer;">수정</button><button type="button" onclick="deleteChurchStaffPost('${esc(pid)}')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; font-size:10px; font-weight:900; border-radius:5px; padding:1px 5px; cursor:pointer;">삭제</button>` : ''}
+                    </span>
                 </div>
-                <div style="font-size:12.5px; color:#0f172a; font-weight:750; line-height:1.45; word-break:break-word;">${esc(m.text)}</div>
+                <div style="font-size:12.5px; color:#0f172a; font-weight:750; line-height:1.45; word-break:break-word; white-space:pre-wrap;">${esc(m.text)}</div>
+                ${m.img ? `<img src="${m.img}" alt="첨부 사진" style="width:100%; max-height:130px; object-fit:cover; border-radius:6px; margin-top:4px;">` : ''}
             </div>`;
         }).join("");
         listEl.scrollTop = listEl.scrollHeight;
     }
 
-    function sendPcChurchChatMsg() {
+    function sendPcChurchChatMsg(source) {
         const acc = getPcChurchChatAccess(currentPcChurchChatRoom);
         if (!acc.allowed) {
             alert(acc.reason);
             return;
         }
-        const inp = document.getElementById("inpPcChurchChatMsg");
+        const isModal = (source === "modal");
+        const inp = document.getElementById(isModal ? "inpStaffModalPostText" : "inpPcChurchChatMsg");
         const text = (inp ? inp.value : "").trim();
-        if (!text) return;
+        const imgData = isModal ? _staffBoardPendingImgModal : _staffBoardPendingImgPc;
+        if (!text && !imgData) return;
         const key = getPcChurchChatStorageKey(currentPcChurchChatRoom, acc.curChurch);
         let msgs = [];
         try { msgs = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) { msgs = []; }
         if (!Array.isArray(msgs)) msgs = [];
         msgs.push({
+            id: "sp_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
             sender: acc.uName,
             role: acc.roleLabel,
-            text: text,
-            time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+            text: text || (imgData ? "📷 사진" : ""),
+            img: imgData || "",
+            createdAt: Date.now(),
+            time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }),
+            replies: []
         });
         if (msgs.length > 100) msgs = msgs.slice(-100);
         localStorage.setItem(key, JSON.stringify(msgs));
         if (inp) inp.value = "";
+        clearStaffBoardImg(isModal ? "modal" : "pc");
         renderPcChurchChatRoom();
+        renderStaffBoardModalContent();
     }
     window.sendPcChurchChatMsg = sendPcChurchChatMsg;
     setTimeout(() => renderPcChurchChatRoom(), 250);
+
+    // 🌟 [사용자 요청] 사역자방 · 시무장로방 전체화면 게시판/댓글 모달 (예수님과 톡 스타일: 체크 없음, 예수님 자동댓글 없음, 수정·삭제·사진기·작성시간 포함)
+    let _staffBoardPendingImgPc = "";
+    let _staffBoardPendingImgModal = "";
+    let _activeStaffDetailPostId = null;
+
+    function formatStaffPostTime(ts, fallback) {
+        if (!ts && fallback) return fallback;
+        const d = new Date(Number(ts) || Date.now());
+        if (isNaN(d.getTime())) return fallback || "";
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mi = String(d.getMinutes()).padStart(2, "0");
+        return `${mm}.${dd} ${hh}:${mi}`;
+    }
+
+    function handleStaffBoardImgSelected(event, target) {
+        const file = event && event.target && event.target.files ? event.target.files[0] : null;
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            const dataUrl = ev.target.result;
+            if (target === "pc") {
+                _staffBoardPendingImgPc = dataUrl;
+                const wrap = document.getElementById("pcChurchChatImgPreviewWrap");
+                const img = document.getElementById("pcChurchChatImgPreview");
+                if (img) img.src = dataUrl;
+                if (wrap) wrap.style.display = "flex";
+            } else {
+                _staffBoardPendingImgModal = dataUrl;
+                const wrap = document.getElementById("staffModalImgPreviewWrap");
+                const img = document.getElementById("staffModalImgPreview");
+                if (img) img.src = dataUrl;
+                if (wrap) wrap.style.display = "flex";
+            }
+        };
+        reader.readAsDataURL(file);
+        event.target.value = "";
+    }
+    window.handleStaffBoardImgSelected = handleStaffBoardImgSelected;
+
+    function clearStaffBoardImg(target) {
+        if (target === "pc") {
+            _staffBoardPendingImgPc = "";
+            const wrap = document.getElementById("pcChurchChatImgPreviewWrap");
+            if (wrap) wrap.style.display = "none";
+        } else {
+            _staffBoardPendingImgModal = "";
+            const wrap = document.getElementById("staffModalImgPreviewWrap");
+            if (wrap) wrap.style.display = "none";
+        }
+    }
+    window.clearStaffBoardImg = clearStaffBoardImg;
+
+    function ensureStaffBoardModals() {
+        if (!document.getElementById("modalChurchStaffBoard")) {
+            const m = document.createElement("div");
+            m.id = "modalChurchStaffBoard";
+            m.style.cssText = "display:none; position:fixed; inset:0; z-index:99995; background:#f8fafc; flex-direction:column; width:100vw; height:100dvh;";
+            m.innerHTML = `
+                <div style="width:100%; max-width:680px; margin:0 auto; height:100%; display:flex; flex-direction:column; background:#f8fafc;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:max(18px, calc(env(safe-area-inset-top, 0px) + 8px)) 16px 12px 16px; background:#ffffff; border-bottom:1px solid #e2e8f0; flex-shrink:0;">
+                        <div>
+                            <strong id="staffBoardModalTitle" style="font-size:17px; font-weight:950; color:#0f172a;">✝️ 사역자방</strong>
+                            <div id="staffBoardModalSub" style="font-size:11.5px; color:#64748b; font-weight:750;">담임목사 · 부목사 · 전도사</div>
+                        </div>
+                        <button type="button" onclick="closeChurchStaffBoardModal()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; width:34px; height:34px; border-radius:50%; font-size:16px; font-weight:900; cursor:pointer;">✕</button>
+                    </div>
+                    <div id="staffBoardLockedBox" style="display:none; flex:1; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; gap:10px;">
+                        <div style="font-size:36px;">🔒</div>
+                        <strong style="font-size:16px; color:#0f172a;">입장 권한이 필요합니다</strong>
+                        <p id="staffBoardLockedMsg" style="margin:0; font-size:13.5px; color:#64748b; line-height:1.6;"></p>
+                    </div>
+                    <div id="staffBoardOpenBody" style="display:flex; flex-direction:column; flex:1; min-height:0;">
+                        <div style="padding:10px 14px; background:#ffffff; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; gap:7px; flex-shrink:0;">
+                            <div id="staffModalImgPreviewWrap" style="display:none; align-items:center; justify-content:space-between; background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:5px 10px;">
+                                <img id="staffModalImgPreview" src="" alt="첨부 미리보기" style="height:46px; border-radius:6px; object-fit:cover;">
+                                <button type="button" onclick="clearStaffBoardImg('modal')" style="background:#fee2e2; color:#dc2626; border:none; border-radius:6px; padding:4px 9px; font-size:12px; font-weight:900; cursor:pointer;">삭제</button>
+                            </div>
+                            <div style="display:flex; gap:7px; align-items:flex-end;">
+                                <input type="file" id="inpStaffModalImgFile" accept="image/*" style="display:none;" onchange="handleStaffBoardImgSelected(event, 'modal')">
+                                <button type="button" onclick="document.getElementById('inpStaffModalImgFile').click()" title="사진 올리기" style="height:46px; width:46px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; font-size:20px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">📷</button>
+                                <textarea id="inpStaffModalPostText" rows="2" maxlength="800" placeholder="글을 작성해 주세요..." style="flex:1; min-height:46px; max-height:100px; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 11px; font-size:14px; font-weight:700; color:#0f172a; background:#f8fafc; outline:none; resize:none;"></textarea>
+                                <button type="button" onclick="sendPcChurchChatMsg('modal')" style="height:46px; padding:0 14px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">올리기</button>
+                            </div>
+                        </div>
+                        <div id="staffBoardPostList" style="flex:1; min-height:0; overflow-y:auto; padding:12px 14px 28px 14px; display:flex; flex-direction:column; gap:8px;"></div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(m);
+        }
+        if (!document.getElementById("modalChurchStaffDetail")) {
+            const d = document.createElement("div");
+            d.id = "modalChurchStaffDetail";
+            d.style.cssText = "display:none; position:fixed; inset:0; z-index:99996; background:#ffffff; flex-direction:column; width:100vw; height:100dvh;";
+            d.innerHTML = `
+                <div style="width:100%; max-width:680px; margin:0 auto; height:100%; display:flex; flex-direction:column; background:#ffffff;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:max(18px, calc(env(safe-area-inset-top, 0px) + 8px)) 14px 12px 14px; background:#ffffff; border-bottom:1px solid #e2e8f0; flex-shrink:0;">
+                        <button type="button" onclick="closeChurchStaffDetailModal()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; font-size:13.5px; font-weight:900; padding:6px 12px; border-radius:9px; cursor:pointer;">← 목록</button>
+                        <strong id="staffDetailHeaderTitle" style="font-size:16px; font-weight:950; color:#0f172a;">✝️ 사역자방</strong>
+                        <button type="button" onclick="closeChurchStaffDetailModal()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#334155; width:34px; height:34px; border-radius:50%; font-size:16px; font-weight:900; cursor:pointer;">✕</button>
+                    </div>
+                    <div style="flex:1; min-height:0; overflow-y:auto; padding:14px 16px 28px 16px; display:flex; flex-direction:column; gap:14px;">
+                        <div id="staffDetailPostBox"></div>
+                        <div style="border-top:1px solid #e2e8f0; padding-top:12px;">
+                            <div style="display:flex; gap:7px; align-items:flex-end; margin-bottom:12px;">
+                                <textarea id="inpStaffDetailReply" rows="2" maxlength="300" placeholder="댓글을 남겨주세요." style="flex:1; min-height:42px; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 10px; font-size:13.5px; font-weight:700; outline:none; resize:none;"></textarea>
+                                <button type="button" onclick="submitStaffBoardReply()" style="height:42px; padding:0 14px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap;">등록</button>
+                            </div>
+                            <div id="staffDetailRepliesBox" style="display:flex; flex-direction:column; gap:8px;"></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(d);
+        }
+    }
+
+    function openChurchStaffBoardModal(room) {
+        ensureStaffBoardModals();
+        switchPcChurchChatRoom(room === "elder" ? "elder" : "ministry");
+        const modal = document.getElementById("modalChurchStaffBoard");
+        if (modal) modal.style.display = "flex";
+        renderStaffBoardModalContent();
+    }
+    window.openChurchStaffBoardModal = openChurchStaffBoardModal;
+
+    function closeChurchStaffBoardModal() {
+        const modal = document.getElementById("modalChurchStaffBoard");
+        if (modal) modal.style.display = "none";
+    }
+    window.closeChurchStaffBoardModal = closeChurchStaffBoardModal;
+
+    function renderStaffBoardModalContent() {
+        const modal = document.getElementById("modalChurchStaffBoard");
+        if (!modal || modal.style.display === "none") return;
+        const titleEl = document.getElementById("staffBoardModalTitle");
+        const subEl = document.getElementById("staffBoardModalSub");
+        const lockedBox = document.getElementById("staffBoardLockedBox");
+        const lockedMsg = document.getElementById("staffBoardLockedMsg");
+        const openBody = document.getElementById("staffBoardOpenBody");
+        const listEl = document.getElementById("staffBoardPostList");
+
+        if (currentPcChurchChatRoom === "ministry") {
+            if (titleEl) titleEl.innerText = "✝️ 사역자방";
+            if (subEl) subEl.innerText = "담임목사 · 부목사 · 전도사";
+        } else {
+            if (titleEl) titleEl.innerText = "🙏 시무장로방";
+            if (subEl) subEl.innerText = "사역자 · 시무장로";
+        }
+        const acc = getPcChurchChatAccess(currentPcChurchChatRoom);
+        if (!acc.allowed) {
+            if (lockedBox) lockedBox.style.display = "flex";
+            if (openBody) openBody.style.display = "none";
+            if (lockedMsg) lockedMsg.innerText = acc.reason;
+            return;
+        }
+        if (lockedBox) lockedBox.style.display = "none";
+        if (openBody) openBody.style.display = "flex";
+
+        let msgs = [];
+        try { msgs = JSON.parse(localStorage.getItem(getPcChurchChatStorageKey(currentPcChurchChatRoom, acc.curChurch)) || "[]"); } catch(e) { msgs = []; }
+        if (!Array.isArray(msgs)) msgs = [];
+        const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        if (listEl) {
+            if (msgs.length === 0) {
+                listEl.innerHTML = `<div style="text-align:center; padding:30px 12px; color:#94a3b8; font-size:13.5px; font-weight:750;">첫 글을 남겨보세요.</div>`;
+            } else {
+                listEl.innerHTML = msgs.slice().reverse().map((m, rIdx) => {
+                    const pid = m.id || ("p_" + rIdx);
+                    const canManage = acc.roleLabel === "총관리자" || m.sender === acc.uName;
+                    const repCount = Array.isArray(m.replies) ? m.replies.length : 0;
+                    const tStr = formatStaffPostTime(m.createdAt, m.time);
+                    return `<div onclick="openChurchStaffDetailModal('${esc(pid)}')" style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:12px 13px; cursor:pointer; display:flex; flex-direction:column; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.04);">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                            <div style="display:flex; align-items:center; gap:6px;">
+                                <strong style="font-size:13.5px; color:#1d4ed8; font-weight:950;">${esc(m.sender)}${m.role ? ' (' + esc(m.role) + ')' : ''}</strong>
+                                <span style="font-size:11.5px; color:#64748b; font-weight:750;">${esc(tStr)}</span>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:4px;" onclick="event.stopPropagation()">
+                                <span style="font-size:12px; color:#475569; background:#f1f5f9; border:1px solid #cbd5e1; border-radius:999px; padding:2px 8px; font-weight:850;">💬 ${repCount}</span>
+                                ${canManage ? `<button type="button" onclick="editChurchStaffPost('${esc(pid)}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:11.5px; font-weight:900; border-radius:6px; padding:2px 7px; cursor:pointer;">수정</button><button type="button" onclick="deleteChurchStaffPost('${esc(pid)}')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; font-size:11.5px; font-weight:900; border-radius:6px; padding:2px 7px; cursor:pointer;">삭제</button>` : ''}
+                            </div>
+                        </div>
+                        <div style="font-size:14.5px; color:#0f172a; font-weight:750; line-height:1.5; white-space:pre-wrap; word-break:break-word;">${esc(m.text)}</div>
+                        ${m.img ? `<img src="${m.img}" alt="첨부 사진" style="width:100%; max-height:200px; object-fit:cover; border-radius:8px; margin-top:2px;">` : ''}
+                    </div>`;
+                }).join("");
+            }
+        }
+    }
+
+    function openChurchStaffDetailModal(postId) {
+        ensureStaffBoardModals();
+        _activeStaffDetailPostId = postId;
+        const modal = document.getElementById("modalChurchStaffDetail");
+        if (modal) modal.style.display = "flex";
+        renderStaffDetailModal();
+    }
+    window.openChurchStaffDetailModal = openChurchStaffDetailModal;
+
+    function closeChurchStaffDetailModal() {
+        const modal = document.getElementById("modalChurchStaffDetail");
+        if (modal) modal.style.display = "none";
+        _activeStaffDetailPostId = null;
+    }
+    window.closeChurchStaffDetailModal = closeChurchStaffDetailModal;
+
+    function renderStaffDetailModal() {
+        const acc = getPcChurchChatAccess(currentPcChurchChatRoom);
+        const key = getPcChurchChatStorageKey(currentPcChurchChatRoom, acc.curChurch);
+        let msgs = [];
+        try { msgs = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) { msgs = []; }
+        const post = msgs.find(m => m && m.id === _activeStaffDetailPostId);
+        if (!post) { closeChurchStaffDetailModal(); return; }
+
+        const hdr = document.getElementById("staffDetailHeaderTitle");
+        if (hdr) hdr.innerText = currentPcChurchChatRoom === "ministry" ? "✝️ 사역자방" : "🙏 시무장로방";
+
+        const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        const canManage = acc.roleLabel === "총관리자" || post.sender === acc.uName;
+        const tStr = formatStaffPostTime(post.createdAt, post.time);
+        const postBox = document.getElementById("staffDetailPostBox");
+        if (postBox) {
+            postBox.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+                    <div>
+                        <strong style="font-size:14.5px; color:#1d4ed8; font-weight:950;">${esc(post.sender)}${post.role ? ' (' + esc(post.role) + ')' : ''}</strong>
+                        <div style="font-size:11.5px; color:#64748b; font-weight:750;">${esc(tStr)}</div>
+                    </div>
+                    ${canManage ? `<div style="display:flex; gap:6px;"><button type="button" onclick="editChurchStaffPost('${esc(post.id)}')" style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; font-size:12px; font-weight:900; border-radius:7px; padding:4px 10px; cursor:pointer;">수정</button><button type="button" onclick="deleteChurchStaffPost('${esc(post.id)}')" style="background:#fee2e2; border:1px solid #fca5a5; color:#dc2626; font-size:12px; font-weight:900; border-radius:7px; padding:4px 10px; cursor:pointer;">삭제</button></div>` : ''}
+                </div>
+                <div style="font-size:15.5px; color:#0f172a; font-weight:750; line-height:1.65; white-space:pre-wrap; word-break:break-word;">${esc(post.text)}</div>
+                ${post.img ? `<img src="${post.img}" alt="첨부 사진" style="width:100%; max-height:360px; object-fit:contain; border-radius:10px; margin-top:10px; background:#f8fafc;">` : ''}
+            `;
+        }
+        const repBox = document.getElementById("staffDetailRepliesBox");
+        const replies = Array.isArray(post.replies) ? post.replies : [];
+        if (repBox) {
+            if (replies.length === 0) {
+                repBox.innerHTML = `<div style="font-size:12.5px; color:#94a3b8; text-align:center; padding:14px;">아직 댓글이 없습니다.</div>`;
+            } else {
+                repBox.innerHTML = replies.map(r => {
+                    const rCanDel = acc.roleLabel === "총관리자" || r.sender === acc.uName;
+                    return `<div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                            <span style="font-size:12.5px; font-weight:900; color:#0f172a;">${esc(r.sender)} <small style="color:#64748b; font-weight:700;">${esc(formatStaffPostTime(r.createdAt, r.time))}</small></span>
+                            ${rCanDel ? `<button type="button" onclick="deleteStaffBoardReply('${esc(post.id)}', '${esc(r.id)}')" style="background:#ffffff; border:1px solid #cbd5e1; color:#64748b; font-size:11px; font-weight:800; border-radius:6px; padding:2px 7px; cursor:pointer;">삭제</button>` : ''}
+                        </div>
+                        <div style="font-size:14px; color:#1e293b; font-weight:700; line-height:1.5; white-space:pre-wrap;">${esc(r.text)}</div>
+                    </div>`;
+                }).join("");
+            }
+        }
+    }
+
+    function submitStaffBoardReply() {
+        const acc = getPcChurchChatAccess(currentPcChurchChatRoom);
+        if (!acc.allowed || !_activeStaffDetailPostId) return;
+        const inp = document.getElementById("inpStaffDetailReply");
+        const text = (inp ? inp.value : "").trim();
+        if (!text) return;
+        const key = getPcChurchChatStorageKey(currentPcChurchChatRoom, acc.curChurch);
+        let msgs = [];
+        try { msgs = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) { msgs = []; }
+        const post = msgs.find(m => m && m.id === _activeStaffDetailPostId);
+        if (!post) return;
+        if (!Array.isArray(post.replies)) post.replies = [];
+        post.replies.push({
+            id: "sr_" + Date.now(),
+            sender: acc.uName,
+            text: text,
+            createdAt: Date.now(),
+            time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })
+        });
+        localStorage.setItem(key, JSON.stringify(msgs));
+        if (inp) inp.value = "";
+        renderStaffDetailModal();
+        renderPcChurchChatRoom();
+        renderStaffBoardModalContent();
+    }
+    window.submitStaffBoardReply = submitStaffBoardReply;
+
+    function deleteStaffBoardReply(postId, replyId) {
+        const acc = getPcChurchChatAccess(currentPcChurchChatRoom);
+        const key = getPcChurchChatStorageKey(currentPcChurchChatRoom, acc.curChurch);
+        let msgs = [];
+        try { msgs = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) { msgs = []; }
+        const post = msgs.find(m => m && m.id === postId);
+        if (!post || !Array.isArray(post.replies)) return;
+        post.replies = post.replies.filter(r => r && r.id !== replyId);
+        localStorage.setItem(key, JSON.stringify(msgs));
+        renderStaffDetailModal();
+        renderPcChurchChatRoom();
+        renderStaffBoardModalContent();
+    }
+    window.deleteStaffBoardReply = deleteStaffBoardReply;
+
+    function editChurchStaffPost(postId) {
+        const acc = getPcChurchChatAccess(currentPcChurchChatRoom);
+        const key = getPcChurchChatStorageKey(currentPcChurchChatRoom, acc.curChurch);
+        let msgs = [];
+        try { msgs = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) { msgs = []; }
+        const post = msgs.find(m => m && m.id === postId);
+        if (!post) return;
+        const nextText = prompt("글 내용을 수정하세요:", post.text || "");
+        if (nextText === null) return;
+        const trimmed = nextText.trim();
+        if (!trimmed) return;
+        post.text = trimmed;
+        localStorage.setItem(key, JSON.stringify(msgs));
+        renderPcChurchChatRoom();
+        renderStaffBoardModalContent();
+        if (_activeStaffDetailPostId === postId) renderStaffDetailModal();
+    }
+    window.editChurchStaffPost = editChurchStaffPost;
+
+    function deleteChurchStaffPost(postId) {
+        if (!confirm("이 글을 삭제하시겠습니까?")) return;
+        const acc = getPcChurchChatAccess(currentPcChurchChatRoom);
+        const key = getPcChurchChatStorageKey(currentPcChurchChatRoom, acc.curChurch);
+        let msgs = [];
+        try { msgs = JSON.parse(localStorage.getItem(key) || "[]"); } catch(e) { msgs = []; }
+        msgs = msgs.filter(m => m && m.id !== postId);
+        localStorage.setItem(key, JSON.stringify(msgs));
+        if (_activeStaffDetailPostId === postId) closeChurchStaffDetailModal();
+        renderPcChurchChatRoom();
+        renderStaffBoardModalContent();
+    }
+    window.deleteChurchStaffPost = deleteChurchStaffPost;
 </script>
 <script src="churchmain.js?v=20261213"></script>
 </body>
