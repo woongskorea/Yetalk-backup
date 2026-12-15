@@ -3218,10 +3218,7 @@
                     <div id="evoteCreateCard" style="background:#ffffff; border:2px solid #bae6fd; border-radius:18px; padding:16px; display:flex; flex-direction:column; gap:11px; box-shadow:0 4px 16px rgba(2,132,199,0.08);">
                         <strong style="font-size:17px; font-weight:1000; color:#0369a1;">➕ 새 전자투표 안건 만들기</strong>
                         <input type="text" id="inpEvoteTitle" placeholder="안건 제목 (예: 2026년 여름수련회 장소 결정)" style="width:100%; box-sizing:border-box; border:1.8px solid #cbd5e1; border-radius:12px; padding:12px 14px; font-size:16px; font-weight:900; outline:none;">
-                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                            <input type="text" id="inpEvotePastorViewer" placeholder="확인자 1: 담당자(등록자)" style="flex:1; min-width:140px; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 12px; font-size:14.5px; font-weight:850; background:#f8fafc; outline:none;">
-                            <input type="text" id="inpEvoteSecretaryViewer" placeholder="확인자 2: 담임목사(선택)" style="flex:1; min-width:140px; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 12px; font-size:14.5px; font-weight:850; background:#f8fafc; outline:none;">
-                        </div>
+                        <input type="text" id="inpEvotePastorViewer" placeholder="제안자 (안건 올린 분 성함)" style="width:100%; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:10px; padding:10px 12px; font-size:15px; font-weight:850; background:#f8fafc; outline:none;">
                         <div style="display:flex; flex-direction:column; gap:7px; background:#f8fafc; border:1.5px solid #e2e8f0; border-radius:12px; padding:11px 12px;">
                             <span style="font-size:14px; font-weight:950; color:#0f172a;">⏱️ 투표 제한 시간 (종료 시 자동 개표)</span>
                             <div style="display:grid; grid-template-columns:1fr 1fr; gap:7px;">
@@ -3241,7 +3238,7 @@
                                 <option value="elder">장로 이상</option>
                             </select>
                             <label style="display:inline-flex; align-items:center; gap:6px; font-size:14.5px; font-weight:950; color:#0f172a; background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:9px 13px; cursor:pointer;">
-                                <input type="checkbox" id="chkEvoteStaff" checked style="accent-color:#16a34a; width:16px; height:16px;"> 사역자 포함
+                                <input type="checkbox" id="chkEvoteStaff" style="accent-color:#16a34a; width:16px; height:16px;"> 사역자 포함
                             </label>
                         </div>
                         <button type="button" onclick="createChurchEvote()" style="width:100%; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:none; border-radius:12px; padding:13px; font-size:16.5px; font-weight:1000; cursor:pointer; box-shadow:0 4px 12px rgba(37,99,235,0.25);">🗳️ 전자투표 안건 올리기</button>
@@ -3273,9 +3270,7 @@
         if (modal) modal.style.display = "flex";
         const info = getEvoteUserInfo();
         const inpV1 = document.getElementById("inpEvotePastorViewer");
-        const inpV2 = document.getElementById("inpEvoteSecretaryViewer");
         if (inpV1 && !inpV1.value) inpV1.value = info.uName;
-        if (inpV2 && !inpV2.value) inpV2.value = (localStorage.getItem("yetalk_pastor_name") || "").trim();
         renderChurchEvotes();
         if (_evoteTicker) clearInterval(_evoteTicker);
         _evoteTicker = setInterval(() => {
@@ -3302,11 +3297,9 @@
         const sel = document.getElementById("selEvoteQual");
         const chk = document.getElementById("chkEvoteStaff");
         const inpV1 = document.getElementById("inpEvotePastorViewer");
-        const inpV2 = document.getElementById("inpEvoteSecretaryViewer");
         const radMin = document.querySelector("input[name='radEvoteMinutes']:checked");
         const title = (inp ? inp.value : "").trim();
-        const viewer1 = (inpV1 ? inpV1.value : "").trim() || info.uName;
-        const viewer2 = (inpV2 ? inpV2.value : "").trim();
+        const proposer = (inpV1 ? inpV1.value : "").trim() || info.uName;
         const mins = Math.max(1, parseInt(radMin ? radMin.value : "3", 10) || 3);
         if (!title) { alert("투표 안건 제목을 입력해주세요."); return; }
         const now = Date.now();
@@ -3315,10 +3308,10 @@
             id: "ev_" + now,
             title,
             qual: sel ? sel.value : "all",
-            includeStaff: chk ? chk.checked : true,
-            createdBy: info.uName,
-            viewer1,
-            viewer2,
+            includeStaff: chk ? chk.checked : false,
+            createdBy: proposer,
+            viewer1: proposer,
+            viewer2: "",
             durationMins: mins,
             endsAt: now + mins * 60 * 1000,
             publicReleased: false,
@@ -3436,7 +3429,7 @@
                             <span style="font-size:13px; font-weight:950; padding:3px 10px; border-radius:999px; background:${v.closed ? '#f1f5f9' : '#dcfce7'}; color:${v.closed ? '#475569' : '#15803d'};">${v.closed ? '투표 마감' : '투표 진행중'}</span>
                             ${!v.closed && v.endsAt ? `<span style="font-size:15px; font-weight:1000; color:#dc2626; background:#fef2f2; border:1.5px solid #fca5a5; padding:3px 11px; border-radius:999px;">⏱️ 남은 시간 ${formatEvoteRemain(remainMs)}</span>` : ''}
                             <span style="font-size:12.5px; font-weight:900; color:#0369a1; background:#e0f2fe; padding:3px 9px; border-radius:999px;">자격: ${esc(qText)}</span>
-                            <span style="font-size:12px; font-weight:850; color:#7c2d12; background:#ffedd5; padding:3px 9px; border-radius:999px;">확인1: ${esc(v.viewer1 || '-')}${v.viewer2 ? ' · 확인2: ' + esc(v.viewer2) : ''}</span>
+                            <span style="font-size:12px; font-weight:850; color:#7c2d12; background:#ffedd5; padding:3px 9px; border-radius:999px;">제안자: ${esc(v.createdBy || v.viewer1 || '-')}</span>
                         </div>
                         <strong style="font-size:22px; font-weight:1000; color:#0f172a; line-height:1.4; display:block; margin-top:4px;">${esc(v.title)}</strong>
                     </div>
@@ -3458,11 +3451,13 @@
                         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                             <div style="background:#eff6ff; border:2px solid #93c5fd; border-radius:12px; padding:12px; text-align:center;">
                                 <div style="font-size:16px; font-weight:950; color:#1d4ed8;">⭕ 찬성</div>
-                                <div style="font-size:28px; font-weight:1000; color:#1e40af; margin-top:2px;">${v.yes || 0}표 <span style="font-size:15px;">(${yesPct}%)</span></div>
+                                <div style="font-size:28px; font-weight:1000; color:#1e40af; margin-top:2px;">${v.yes || 0}표</div>
+                                <div style="font-size:14.5px; font-weight:950; color:#2563eb; margin-top:2px;">찬성 비율 ${yesPct}%</div>
                             </div>
                             <div style="background:#fef2f2; border:2px solid #fca5a5; border-radius:12px; padding:12px; text-align:center;">
                                 <div style="font-size:16px; font-weight:950; color:#dc2626;">❌ 반대</div>
-                                <div style="font-size:28px; font-weight:1000; color:#b91c1c; margin-top:2px;">${v.no || 0}표 <span style="font-size:15px;">(${noPct}%)</span></div>
+                                <div style="font-size:28px; font-weight:1000; color:#b91c1c; margin-top:2px;">${v.no || 0}표</div>
+                                <div style="font-size:14.5px; font-weight:950; color:#dc2626; margin-top:2px;">반대 비율 ${noPct}%</div>
                             </div>
                         </div>
                         <div style="display:flex; height:14px; border-radius:999px; overflow:hidden; background:#e2e8f0;">
