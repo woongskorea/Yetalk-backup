@@ -7445,7 +7445,10 @@
     <div class="modal-overlay" id="modalWordToJesus" style="display:none; position:fixed !important; inset:0 !important; width:100vw !important; height:100vh !important; max-width:100vw !important; max-height:100vh !important; background:#f8fafc !important; z-index:99999 !important; flex-direction:column !important; padding:0 !important; margin:0 !important; box-sizing:border-box !important; overflow:hidden !important; backdrop-filter:none !important;" onclick="closeWordToJesusModal()">
         <div style="width:100%; height:100%; max-width:680px; margin:0 auto; background:#f8fafc; display:flex; flex-direction:column; overflow:hidden; box-sizing:border-box;" onclick="event.stopPropagation()">
             <div style="display:flex; justify-content:space-between; align-items:center; padding-top:max(20px, calc(env(safe-area-inset-top) + 8px)); padding-bottom:12px; padding-left:18px; padding-right:18px; background:#ffffff; border-bottom:1px solid #e2e8f0; flex-shrink:0;">
-                <div style="font-size:19px; font-weight:1000; letter-spacing:-0.4px;">✝️ <span style="color:#dc2626;">예</span><span style="color:#2563eb;">수</span><span style="color:#16a34a;">님</span><span style="color:#9333ea;">과</span> <span style="color:#dc2626;">톡</span></div>
+                <div style="font-size:19px; font-weight:1000; letter-spacing:-0.4px; display:flex; align-items:center; gap:6px;">
+                    <span>✝️ <span style="color:#dc2626;">예</span><span style="color:#2563eb;">수</span><span style="color:#16a34a;">님</span><span style="color:#9333ea;">과</span> <span style="color:#dc2626;">톡</span></span>
+                    <span id="wordToJesusChurchBadge" style="display:none; font-size:11.5px; font-weight:900; color:#0369a1; background:#e0f2fe; border:1px solid #bae6fd; border-radius:999px; padding:2px 8px;"></span>
+                </div>
                 <button type="button" onclick="closeWordToJesusModal()" style="background:#f1f5f9; border:1px solid #cbd5e1; color:#475569; font-size:16px; font-weight:900; width:34px; height:34px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center;" title="닫기">✕</button>
             </div>
 
@@ -24023,6 +24026,28 @@ window.openLiveWorshipView = openLiveWorshipView;
     /* ==================================================
        🌟 [사용자 요청] 예수님께 한마디 — 성+직분(김집사, 최권사) 한줄 댓글, 하얀 창 일렬 나열
     ================================================== */
+    function getWordToJesusScope() {
+        const p = new URLSearchParams(location.search);
+        const openParam = p.get("open") || "";
+        const cParam = (p.get("churchName") || "").trim();
+        if (openParam === "jesustalk" || cParam) {
+            const cName = cParam || (localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || "우리교회").trim();
+            const safeKey = cName.replace(/[^a-zA-Z0-9가-힣]/g, "_");
+            return {
+                isChurch: true,
+                churchName: cName,
+                cacheKey: "yetalk_word_to_jesus_church_" + safeKey,
+                docId: "word_to_jesus_church_" + safeKey
+            };
+        }
+        return {
+            isChurch: false,
+            churchName: "",
+            cacheKey: "yetalk_word_to_jesus_cache_v1",
+            docId: "word_to_jesus"
+        };
+    }
+
     const WORD_TO_JESUS_CACHE_KEY = "yetalk_word_to_jesus_cache_v1";
     const MY_WORD_TO_JESUS_IDS_KEY = "yetalk_my_word_to_jesus_ids_v1";
     let _wordToJesusUnsub = null;
@@ -24047,14 +24072,14 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     function getCachedWordToJesusList() {
         try {
-            const raw = localStorage.getItem(WORD_TO_JESUS_CACHE_KEY);
+            const raw = localStorage.getItem(getWordToJesusScope().cacheKey);
             const arr = raw ? JSON.parse(raw) : [];
             return Array.isArray(arr) ? arr : [];
         } catch(e) { return []; }
     }
 
     function saveCachedWordToJesusList(list) {
-        try { localStorage.setItem(WORD_TO_JESUS_CACHE_KEY, JSON.stringify((list || []).slice(0, 150))); } catch(e) {}
+        try { localStorage.setItem(getWordToJesusScope().cacheKey, JSON.stringify((list || []).slice(0, 150))); } catch(e) {}
     }
 
     function getMyWordToJesusIds() {
@@ -24359,7 +24384,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 const snap = await getDoc(ref);
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const cPost = cloudItems.find(it => it && it.id === postId);
@@ -24387,7 +24412,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 const snap = await getDoc(ref);
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const cPost = cloudItems.find(it => it && it.id === postId);
@@ -24418,7 +24443,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 const snap = await getDoc(ref);
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const cPost = cloudItems.find(it => it && it.id === postId);
@@ -24493,7 +24518,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 const snap = await getDoc(ref);
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const cloudTarget = cloudItems.find(it => it && it.id === _activeWordToJesusId);
@@ -24534,7 +24559,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 const snap = await getDoc(ref);
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const cloudTarget = cloudItems.find(it => it && it.id === postId);
@@ -24850,6 +24875,16 @@ window.openLiveWorshipView = openLiveWorshipView;
     function openWordToJesusModal() {
         const modal = document.getElementById("modalWordToJesus");
         if (!modal) return;
+        const scope = getWordToJesusScope();
+        const badge = document.getElementById("wordToJesusChurchBadge");
+        if (badge) {
+            if (scope.isChurch) {
+                badge.innerText = scope.churchName;
+                badge.style.display = "inline-block";
+            } else {
+                badge.style.display = "none";
+            }
+        }
         switchWjMoodPage(1);
         renderWordToJesusList(getCachedWordToJesusList());
         const inp = document.getElementById("inpWordToJesus");
@@ -24869,7 +24904,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs && !_wordToJesusUnsub) {
             try {
                 const { doc, onSnapshot } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 _wordToJesusUnsub = onSnapshot(ref, (snap) => {
                     if (snap && snap.exists()) {
                         const arr = Array.isArray(snap.data()?.items) ? snap.data().items : [];
@@ -24883,6 +24918,11 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.openWordToJesusModal = openWordToJesusModal;
 
     function closeWordToJesusModal() {
+        const scope = getWordToJesusScope();
+        if (scope.isChurch && new URLSearchParams(location.search).get("open") === "jesustalk") {
+            location.href = "churchmain.html?churchName=" + encodeURIComponent(scope.churchName) + "&card=6";
+            return;
+        }
         const modal = document.getElementById("modalWordToJesus");
         if (modal) {
             modal.style.display = "none";
@@ -24938,7 +24978,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 const snap = await getDoc(ref);
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const cTarget = cloudItems.find(it => it && it.id === id);
@@ -24995,7 +25035,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 const snap = await getDoc(ref);
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const map = new Map();
@@ -25025,7 +25065,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (window.yetalkDb && window.yetalkFs) {
             try {
                 const { doc, getDoc, setDoc } = window.yetalkFs;
-                const ref = doc(window.yetalkDb, "yetalk_global_config", "word_to_jesus");
+                const ref = doc(window.yetalkDb, "yetalk_global_config", getWordToJesusScope().docId);
                 const snap = await getDoc(ref);
                 const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
                 const finalArr = cloudItems.filter(it => it && it.id !== id);
