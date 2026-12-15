@@ -712,6 +712,16 @@ function renderChurchView() {
                         </div>
                     `;
                     })() : ''}
+                    ${sec.id === 7 ? `
+                        <div onclick="event.stopPropagation(); goToDetailPage(7, 'churchmember.html');" style="margin-top:12px; display:flex; flex-wrap:wrap; justify-content:center; gap:6px; pointer-events:auto; cursor:pointer; max-width:340px;">
+                            <span style="background:rgba(15,23,42,0.78); color:#fde047; border:1px solid rgba(253,224,71,0.45); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">✝️ 사역자방</span>
+                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">🙏 시무장로방</span>
+                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">🏠 목장</span>
+                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">🌿 마을</span>
+                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">✨ 셀</span>
+                            <span style="background:rgba(15,23,42,0.78); color:#ffffff; border:1px solid rgba(255,255,255,0.35); border-radius:999px; padding:4px 10px; font-size:12px; font-weight:900;">🤝 남여선교회</span>
+                        </div>
+                    ` : ''}
                     ${sec.id === 2 ? (() => {
                         const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "부산제일감리교회")).trim();
                         const qrUrl = `https://yetalk.cc/churchmain.html?churchName=${encodeURIComponent(cName)}&from=qr`;
