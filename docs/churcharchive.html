@@ -97,7 +97,7 @@
         .archive-scroll-viewport {
             flex: 1; overflow-y: auto;
             -webkit-overflow-scrolling: touch;
-            padding: 12px 14px 100px 14px;
+            padding: 12px 14px calc(130px + env(safe-area-inset-bottom, 0px)) 14px;
             display: flex; flex-direction: column; justify-content: flex-start;
         }
 
@@ -159,13 +159,13 @@
         .modal-overlay {
             display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8);
             z-index: 9000; align-items: flex-start; justify-content: center;
-            padding: max(12px, env(safe-area-inset-top, 12px)) 10px 116px 10px; box-sizing: border-box;
+            padding: max(10px, env(safe-area-inset-top, 10px)) 10px calc(120px + env(safe-area-inset-bottom, 0px)) 10px; box-sizing: border-box;
         }
         .modal-overlay.open { display: flex; }
         .modal-card {
             background: #ffffff; width: 100%; max-width: 490px;
-            height: calc(100dvh - 134px); max-height: 760px; box-sizing: border-box;
-            border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+            height: calc(100dvh - 160px - env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 160px - env(safe-area-inset-bottom, 0px)); box-sizing: border-box;
+            border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;
         }
         .modal-body-scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 
@@ -354,7 +354,6 @@
                     <select id="inpArcUploadCat" onchange="handleArchiveCatChange()" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid #cbd5e1; font-size:12px; font-weight:750; background:#f8fafc;">
                         <option value="주일예배">주일예배 (영상 보관)</option>
                         <option value="주보">주간 주보 (인쇄 / 사진 / 파일)</option>
-                        <option value="예수동행">예수동행 (은혜 나눔)</option>
                         <option value="마을(셀,목장)나눔지" selected>마을(소모임) 나눔지</option>
                         <option value="가정예배문">가정예배문</option>
                         <option value="행사사진첩">행사사진첩 (다중 사진)</option>
@@ -430,8 +429,7 @@
         { id: "a4", category: "수요예배", title: "수요 성경 강해: 믿음의 반석 위에 서라", content: "비가 내리고 바람이 불어도 결코 무너지지 않는 든든한 반석 위에 집을 지은 지혜로운 성도가 됩시다.", date: "2026-09-16", img: null },
         { id: "a5", category: "금요기도회", title: "성령의 불길로 타오르는 심야 치유 기도회", content: "상한 마음을 치유하시고 육신의 연약함을 만지시는 주님의 강력한 손길을 사모합시다.", date: "2026-09-14", img: null },
         { id: "a6", category: "특별예배", title: "온세대 연합 찬양 축제 및 헌신예배", content: "어린아이부터 어르신까지 온 세대가 한목소리로 찬양하며 하나님께 영광을 돌립니다.", date: "2026-09-12", img: null },
-        { id: "a7", category: "행사사진첩", title: "가을맞이 성도 체육대회 및 교제 한마당", content: "맑고 푸른 하늘 아래 온 성도가 하나 되어 기쁨과 웃음으로 사랑을 나누었습니다.", date: "2026-09-10", img: null },
-        { id: "a8", category: "예수동행", title: "오늘 하루, 주님과 함께 걷는 감사 일기", content: "“내가 너희를 고아와 같이 버려두지 아니하고 너희에게로 오리라 (요 14:18)” 늘 곁에 계신 주님을 의식하며 걸읍시다.", date: "2026-09-08", img: null }
+        { id: "a7", category: "행사사진첩", title: "가을맞이 성도 체육대회 및 교제 한마당", content: "맑고 푸른 하늘 아래 온 성도가 하나 되어 기쁨과 웃음으로 사랑을 나누었습니다.", date: "2026-09-10", img: null }
     ];
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -449,14 +447,11 @@
             stored = JSON.parse(localStorage.getItem(ARCHIVE_STORAGE_KEY)) || [];
         } catch(e) { stored = []; }
 
-        // 🌟 [사용자 요청] 테스트로 입력되었던 한 글자('가') 및 빈 제목 자료 자동 필터링 & 정리, 테스트 유튜브 영상 최신 설교 영상으로 자동 승격
-        stored = stored.filter(item => item && item.title && item.title.trim() !== "가" && item.title.trim() !== "");
+        // 🌟 [사용자 요청] 테스트로 입력되었던 한 글자('가'), 빈 제목, [예수동행] 자료 필터링 & 정리
+        stored = stored.filter(item => item && item.title && item.title.trim() !== "가" && item.title.trim() !== "" && item.category !== "예수동행" && !String(item.title || "").includes("[예수동행]"));
         stored.forEach(item => {
             if (item && item.yt && item.yt.includes("M7lc1UVf-VE")) {
                 item.yt = "https://www.youtube.com/watch?v=92oktJl3-Fo";
-            }
-            if (item && (item.category === "목사님의 예수동행" || item.category === "목사님 말씀")) {
-                item.category = "예수동행";
             }
         });
         try { localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(stored)); } catch(e){}
@@ -573,7 +568,7 @@
 
     function extractYoutubeVideoId(url) {
         if (!url) return null;
-        const regExp = /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/;
+        const regExp = /(?:youtu\.be\/|youtube\.com\/(?:embed\/|live\/|shorts\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/;
         const match = url.match(regExp);
         return match ? match[1] : null;
     }
@@ -598,7 +593,8 @@
 
         if (videoId) {
             ytBox.style.display = "block";
-            ytBox.style.height = "56vh";
+            ytBox.style.height = "38vh";
+            ytBox.style.minHeight = "210px";
             ytBox.innerHTML = `<iframe id="arcDetailIframe" width="100%" height="100%" src="https://www.youtube.com/embed/${videoId}?autoplay=1&enablejsapi=1&playsinline=1" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen style="width:100%; height:100%; border-radius:12px; border:none;"></iframe>`;
             // 🌟 [사용자 요청] 영상 예배는 본문 텍스트 숨김 (영상만 꽉 채움)
             contentEl.style.display = "none";
