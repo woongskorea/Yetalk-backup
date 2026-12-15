@@ -712,13 +712,13 @@ function renderChurchView() {
                         </div>
                     `;
                     })() : ''}
-                    ${sec.id === 1 ? (() => {
+                    ${sec.id === 0 ? (() => {
                         const motto = typeof getChurchMottoText === "function" ? getChurchMottoText() : "주님과 함께 일어나 빛을 발하라";
                         const yr = new Date().getFullYear();
                         return motto ? `
-                            <div id="churchHeroMottoBanner" style="margin-top:18px; padding:14px 20px; max-width:90%; width:fit-content; background:linear-gradient(135deg, rgba(15,23,42,0.74), rgba(30,41,59,0.58)); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); border:1.5px solid rgba(253,224,71,0.6); border-radius:18px; box-shadow:0 8px 26px rgba(0,0,0,0.34); text-align:center;">
-                                <div style="display:inline-block; font-size:11px; font-weight:950; letter-spacing:1.2px; color:#fde047; background:rgba(253,224,71,0.14); border:1px solid rgba(253,224,71,0.42); border-radius:999px; padding:2px 10px; margin-bottom:7px;">✨ ${yr} 올해의 표어</div>
-                                <div id="churchHeroMottoText" style="font-size:19px; font-weight:1000; color:#ffffff; letter-spacing:-0.4px; line-height:1.38; text-shadow:0 2px 10px rgba(0,0,0,0.55); word-break:keep-all;">${motto}</div>
+                            <div id="churchHeroMottoBanner" style="margin-top:8px; margin-bottom:auto; padding:6px 12px; max-width:92%; text-align:center;">
+                                <div style="display:inline-block; font-size:11.5px; font-weight:950; letter-spacing:1.2px; color:#fde047; text-shadow:0 1px 6px rgba(0,0,0,0.85); margin-bottom:5px;">✨ ${yr} 올해의 표어</div>
+                                <div id="churchHeroMottoText" style="font-size:21px; font-weight:1000; color:#ffffff; letter-spacing:-0.5px; line-height:1.35; text-shadow:0 2px 12px rgba(0,0,0,0.85), 0 1px 3px rgba(0,0,0,0.95); word-break:keep-all;">${motto}</div>
                             </div>
                         ` : '';
                     })() : ''}
