@@ -1272,6 +1272,22 @@
     function getDirectoryItems(category) {
         if (category === 'member') {
             let list = [];
+            const formatAdminJoinDate = (raw) => {
+                if (!raw) return "";
+                if (typeof raw === "number" || /^\d{12,13}$/.test(String(raw).trim())) {
+                    const d = new Date(Number(raw));
+                    if (!isNaN(d.getTime())) {
+                        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                    }
+                }
+                const s = String(raw).trim();
+                const m = s.match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+                if (m) {
+                    return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+                }
+                return s;
+            };
+
             const addMember = (mObj) => {
                 const nm = (mObj.name || "").trim();
                 if (!nm || isFakeMemberName(nm)) return;
@@ -1293,7 +1309,7 @@
                             role: r.role || "예톡 정회원",
                             phone: r.phone || "",
                             region: r.region || "",
-                            date: (r.date || "").slice(0, 10)
+                            date: formatAdminJoinDate(r.date || r.joinedAt || r.createdAt)
                         });
                     });
                 }
@@ -1306,7 +1322,7 @@
                 (chObj.members || []).forEach(cm => {
                     const cmName = typeof cm === 'string' ? cm : (cm.nameOrId || cm.name || '');
                     const cmRole = (typeof cm === 'object' && cm.role) ? cm.role : '정회원';
-                    const jd = (typeof cm === 'object' && cm.joinedAt) ? String(cm.joinedAt).slice(0, 10) : '';
+                    const jd = (typeof cm === 'object') ? formatAdminJoinDate(cm.joinedAt || cm.date || cm.createdAt || cm.registeredAt || chObj.updatedAt) : '';
                     addMember({
                         name: cmName,
                         id: cmName,
@@ -1460,7 +1476,7 @@
             alert("총관리자 계정은 강퇴할 수 없습니다.");
             return;
         }
-        if (!confirm(`⚠️ [${name}] 회원을 강퇴(영구 삭제)하시겠습니까?\n전체 회원 명단과 교회 명단에서 즉시 제외됩니다.`)) return;
+        if (!confirm(`⚠️ [${name}] 회원을 삭제(강퇴)하시겠습니까?\n가짜/테스터 계정도 명단과 클라우드에서 영구 삭제됩니다.`)) return;
         let kicked = getModerationList("yetalk_admin_kicked_members");
         if (!kicked.includes(clean)) kicked.push(clean);
         saveModerationList("yetalk_admin_kicked_members", kicked);
@@ -1487,17 +1503,27 @@
         if (Array.isArray(window._cloudChurchesCache)) {
             window._cloudChurchesCache.forEach(ch => {
                 if (Array.isArray(ch.members)) {
+                    const beforeLen = ch.members.length;
                     ch.members = ch.members.filter(cm => {
                         const nm = typeof cm === "string" ? cm : (cm.nameOrId || cm.name || "");
                         return nm.replace(/\s+/g, "") !== clean;
                     });
+                    if (ch.members.length !== beforeLen && ch.churchKey && window._adminDb && window._adminDoc && window._adminSetDoc) {
+                        try {
+                            window._adminSetDoc(window._adminDoc(window._adminDb, "yetalk_church_members", ch.churchKey), {
+                                members: ch.members,
+                                updatedAt: Date.now()
+                            }, { merge: true }).catch(() => {});
+                        } catch(e) {}
+                    }
                 }
             });
+            try { sessionStorage.setItem("yetalk_admin_cloud_churches", JSON.stringify(window._cloudChurchesCache)); } catch(e) {}
         }
         syncModerationToCloud();
         if (typeof updateCounts === "function") updateCounts();
         renderDirectoryItems((document.getElementById("dirSearchInput")?.value || "").trim().toLowerCase());
-        alert(`🚫 [${name}] 회원이 강퇴 처리되었습니다.`);
+        alert(`🗑️ [${name}] 회원이 완전히 삭제(강퇴)되었습니다.`);
     }
 
     function renderDirectoryItems(query) {
@@ -1552,7 +1578,7 @@
                     ${isSuper ? `<span style="font-size:11px; color:#0284c7; font-weight:900; white-space:nowrap;">👑 총관리자</span>` : `
                     <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
                         <button type="button" onclick="toggleSuspendMember('${safeArg}')" style="background:${isSusp ? '#dcfce7' : '#fef3c7'}; color:${isSusp ? '#15803d' : '#b45309'}; border:1px solid ${isSusp ? '#86efac' : '#fcd34d'}; border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap;">${isSusp ? '해제' : '중지'}</button>
-                        <button type="button" onclick="kickMemberFromAdmin('${safeArg}')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap;">강퇴</button>
+                        <button type="button" onclick="kickMemberFromAdmin('${safeArg}')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap;">삭제·강퇴</button>
                     </div>`}
                 </div>`;
             }).join("");
