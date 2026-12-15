@@ -1275,6 +1275,8 @@
             const addMember = (mObj) => {
                 const nm = (mObj.name || "").trim();
                 if (!nm || isFakeMemberName(nm)) return;
+                const kickedSet = getModerationList("yetalk_admin_kicked_members");
+                if (kickedSet.includes(nm.replace(/\s+/g, ""))) return;
                 if (!list.some(m => m.name === nm)) {
                     list.push(mObj);
                 }
@@ -1412,6 +1414,92 @@
         }
     }
 
+    function getModerationList(key) {
+        try {
+            const arr = JSON.parse(localStorage.getItem(key) || "[]");
+            return Array.isArray(arr) ? arr : [];
+        } catch(e) { return []; }
+    }
+    function saveModerationList(key, arr) {
+        try { localStorage.setItem(key, JSON.stringify(arr || [])); } catch(e) {}
+    }
+    async function syncModerationToCloud() {
+        if (!window._adminDb || !window._adminDoc || !window._adminSetDoc) return;
+        try {
+            await window._adminSetDoc(window._adminDoc(window._adminDb, "yetalk_global_config", "member_moderation"), {
+                suspended: getModerationList("yetalk_admin_suspended_members"),
+                kicked: getModerationList("yetalk_admin_kicked_members"),
+                updatedAt: Date.now()
+            }, { merge: true });
+        } catch(e) {}
+    }
+    function toggleSuspendMember(name) {
+        const clean = String(name || "").replace(/\s+/g, "");
+        if (!clean) return;
+        if (clean === "최베드로" || clean === "최웅식") {
+            alert("총관리자 계정은 중지할 수 없습니다.");
+            return;
+        }
+        let arr = getModerationList("yetalk_admin_suspended_members");
+        if (arr.includes(clean)) {
+            arr = arr.filter(x => x !== clean);
+            alert(`✅ [${name}] 회원의 이용중지가 해제되었습니다.`);
+        } else {
+            if (!confirm(`[${name}] 회원을 이용중지 하시겠습니까?`)) return;
+            arr.push(clean);
+            alert(`⛔ [${name}] 회원이 이용중지 처리되었습니다.`);
+        }
+        saveModerationList("yetalk_admin_suspended_members", arr);
+        syncModerationToCloud();
+        renderDirectoryItems((document.getElementById("dirSearchInput")?.value || "").trim().toLowerCase());
+    }
+    function kickMemberFromAdmin(name) {
+        const clean = String(name || "").replace(/\s+/g, "");
+        if (!clean) return;
+        if (clean === "최베드로" || clean === "최웅식") {
+            alert("총관리자 계정은 강퇴할 수 없습니다.");
+            return;
+        }
+        if (!confirm(`⚠️ [${name}] 회원을 강퇴(영구 삭제)하시겠습니까?\n전체 회원 명단과 교회 명단에서 즉시 제외됩니다.`)) return;
+        let kicked = getModerationList("yetalk_admin_kicked_members");
+        if (!kicked.includes(clean)) kicked.push(clean);
+        saveModerationList("yetalk_admin_kicked_members", kicked);
+
+        // 로컬 전체회원 및 교회 명단에서도 제거
+        try {
+            const reg = JSON.parse(localStorage.getItem("yetalk_registered_members") || "[]");
+            if (Array.isArray(reg)) {
+                localStorage.setItem("yetalk_registered_members", JSON.stringify(reg.filter(r => String(r.name || r.nameOrId || "").replace(/\s+/g, "") !== clean)));
+            }
+        } catch(e) {}
+        try {
+            const chs = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+            Object.keys(chs).forEach(k => {
+                if (chs[k] && Array.isArray(chs[k].members)) {
+                    chs[k].members = chs[k].members.filter(cm => {
+                        const nm = typeof cm === "string" ? cm : (cm.nameOrId || cm.name || "");
+                        return nm.replace(/\s+/g, "") !== clean;
+                    });
+                }
+            });
+            localStorage.setItem("yetalk_registered_churches", JSON.stringify(chs));
+        } catch(e) {}
+        if (Array.isArray(window._cloudChurchesCache)) {
+            window._cloudChurchesCache.forEach(ch => {
+                if (Array.isArray(ch.members)) {
+                    ch.members = ch.members.filter(cm => {
+                        const nm = typeof cm === "string" ? cm : (cm.nameOrId || cm.name || "");
+                        return nm.replace(/\s+/g, "") !== clean;
+                    });
+                }
+            });
+        }
+        syncModerationToCloud();
+        if (typeof updateCounts === "function") updateCounts();
+        renderDirectoryItems((document.getElementById("dirSearchInput")?.value || "").trim().toLowerCase());
+        alert(`🚫 [${name}] 회원이 강퇴 처리되었습니다.`);
+    }
+
     function renderDirectoryItems(query) {
         const contentEl = document.getElementById("storeListContent");
         const badgeEl = document.getElementById("storeListCountBadge");
@@ -1443,20 +1531,31 @@
         }
 
         if (currentDirCategory === 'member') {
-            contentEl.innerHTML = filtered.map(m => `
-                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding:10px 4px; gap:8px;">
-                    <div style="min-width:0;">
-                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                            <strong style="color:#0f172a; font-size:14.5px; font-weight:900;">${escapeHtmlAdmin(m.name)}</strong>
+            const suspendedArr = getModerationList("yetalk_admin_suspended_members");
+            contentEl.innerHTML = filtered.map(m => {
+                const cleanNm = String(m.name || "").replace(/\s+/g, "");
+                const isSusp = suspendedArr.includes(cleanNm);
+                const isSuper = (cleanNm === "최베드로" || cleanNm === "최웅식");
+                const safeArg = escapeHtmlAdmin(m.name).replace(/'/g, "\\'");
+                return `
+                <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding:10px 4px; gap:8px; ${isSusp ? 'background:#fef2f2;' : ''}">
+                    <div style="min-width:0; flex:1;">
+                        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                            <strong style="color:${isSusp ? '#dc2626' : '#0f172a'}; font-size:14.5px; font-weight:900;">${escapeHtmlAdmin(m.name)}</strong>
                             <span style="font-size:11px; background:#e0f2fe; color:#0369a1; padding:1px 7px; border-radius:999px; font-weight:800;">${escapeHtmlAdmin(m.role || '정회원')}</span>
+                            ${isSusp ? `<span style="font-size:10.5px; background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; padding:1px 6px; border-radius:999px; font-weight:900;">⛔ 이용중지</span>` : ''}
                         </div>
                         <div style="font-size:12px; color:#64748b; margin-top:2px;">
                             ${m.region ? `지역: ${escapeHtmlAdmin(m.region)} · ` : ''}${m.phone ? `연락처: ${escapeHtmlAdmin(m.phone)} · ` : ''}${m.date ? `가입: ${escapeHtmlAdmin(m.date)}` : '등록 완료'}
                         </div>
                     </div>
-                    <span style="font-size:11.5px; color:#059669; font-weight:900; white-space:nowrap;">✓ 실제회원</span>
-                </div>
-            `).join("");
+                    ${isSuper ? `<span style="font-size:11px; color:#0284c7; font-weight:900; white-space:nowrap;">👑 총관리자</span>` : `
+                    <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                        <button type="button" onclick="toggleSuspendMember('${safeArg}')" style="background:${isSusp ? '#dcfce7' : '#fef3c7'}; color:${isSusp ? '#15803d' : '#b45309'}; border:1px solid ${isSusp ? '#86efac' : '#fcd34d'}; border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap;">${isSusp ? '해제' : '중지'}</button>
+                        <button type="button" onclick="kickMemberFromAdmin('${safeArg}')" style="background:#fee2e2; color:#dc2626; border:1px solid #fca5a5; border-radius:6px; padding:4px 8px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap;">강퇴</button>
+                    </div>`}
+                </div>`;
+            }).join("");
         } else {
             contentEl.innerHTML = filtered.map(item => `
                 <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #e2e8f0; padding:10px 4px; gap:8px;">
@@ -1631,6 +1730,17 @@
                 if ((cleanName === "최베드로" || cleanName === "최웅식") && localPw && localPw !== "7777" && typeof syncAdminPasswordHashToCloud === "function") {
                     await syncAdminPasswordHashToCloud(localPw);
                 }
+            }
+        } catch(e) {}
+
+        // 🌟 회원 중지/강퇴 목록 클라우드 불러오기
+        try {
+            const mSnap = await getDoc(doc(db, "yetalk_global_config", "member_moderation"));
+            if (mSnap && mSnap.exists()) {
+                const md = mSnap.data() || {};
+                if (Array.isArray(md.suspended)) saveModerationList("yetalk_admin_suspended_members", md.suspended);
+                if (Array.isArray(md.kicked)) saveModerationList("yetalk_admin_kicked_members", md.kicked);
+                if (typeof updateCounts === "function") updateCounts();
             }
         } catch(e) {}
 

@@ -25538,6 +25538,27 @@ window.openLiveWorshipView = openLiveWorshipView;
         } catch(e) {}
     })();
 
+    // 🌟 총관리자 회원 이용중지/강퇴 실시간 반영 체크
+    (async () => {
+        try {
+            const uName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").replace(/\s+/g, "");
+            if (!uName || uName === "최베드로" || uName === "최웅식") return;
+            const modSnap = await getDoc(doc(db, "yetalk_global_config", "member_moderation"));
+            if (!modSnap || !modSnap.exists()) return;
+            const md = modSnap.data() || {};
+            const kicked = Array.isArray(md.kicked) ? md.kicked : [];
+            const suspended = Array.isArray(md.suspended) ? md.suspended : [];
+            if (kicked.includes(uName) || suspended.includes(uName)) {
+                const msg = kicked.includes(uName)
+                    ? "⛔ 관리자에 의해 강퇴 처리된 계정입니다."
+                    : "⛔ 관리자에 의해 이용이 일시 중지된 계정입니다.";
+                ["yetalk_user_name", "yetalkUserName", "yetalkUserId", "yetalk_church_name", "yetalkChurchName", "yetalk_registered_home_church", "yetalk_church_role", "yetalkUserRole"].forEach(k => localStorage.removeItem(k));
+                alert(msg);
+                location.reload();
+            }
+        } catch(e) {}
+    })();
+
     // 🌟 [Firebase Firestore] 전국 교우 실시간 클라우드 동기화 (기기 간 교우 명단 공유)
     async function syncMemberToCloud(churchKey, memberObj) {
         if (!db || !doc || !setDoc || !churchKey || !memberObj) return;
