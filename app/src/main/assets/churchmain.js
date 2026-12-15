@@ -720,6 +720,14 @@ function renderChurchView() {
                             <button type="button" onclick="event.stopPropagation(); goToDetailPage(7, 'churchmember.html?tab=group');" style="background:rgba(15,23,42,0.82); color:#ffffff; border:1px solid rgba(255,255,255,0.42); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">🤝 남여선교회</button>
                         </div>
                     ` : ''}
+                    ${sec.id === 8 ? `
+                        <div style="margin-top:12px; display:flex; flex-direction:column; align-items:stretch; gap:8px; pointer-events:auto; width:220px; max-width:82%;">
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(8, 'churchnextgen.html?tab=youth');" style="background:rgba(15,23,42,0.82); color:#86efac; border:1px solid rgba(134,239,172,0.55); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">🌱 청년교회</button>
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(8, 'churchnextgen.html?tab=teen');" style="background:rgba(15,23,42,0.82); color:#ffffff; border:1px solid rgba(255,255,255,0.42); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">🌿 청소년교회</button>
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(8, 'churchnextgen.html?tab=kids');" style="background:rgba(15,23,42,0.82); color:#ffffff; border:1px solid rgba(255,255,255,0.42); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">🎈 어린이부</button>
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(8, 'churchnextgen.html?tab=infant');" style="background:rgba(15,23,42,0.82); color:#ffffff; border:1px solid rgba(255,255,255,0.42); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">🐣 유치부</button>
+                        </div>
+                    ` : ''}
                     ${sec.id === 2 ? (() => {
                         const cName = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalkChurchName") || "부산제일감리교회")).trim();
                         const qrUrl = `https://yetalk.cc/churchmain.html?churchName=${encodeURIComponent(cName)}&from=qr`;
