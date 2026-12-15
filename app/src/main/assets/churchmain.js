@@ -14,7 +14,7 @@ const MENU_DEFINITIONS = [
     { id: 3, cat: "공지알림", link: "churchnotice.html" },
     { id: 4, cat: "기도모임", link: "churchpray.html" },
     { id: 5, cat: "교회초청", link: "churchinvite.html" },
-    { id: 6, cat: "예수동행", link: "churchjesuswalking.html" },
+    { id: 6, cat: "예수동행", link: "index.html?open=jesustalk" },
     { id: 7, cat: "소모임방", link: "churchmember.html" },
     { id: 8, cat: "다음세대", link: "churchnextgen.html" },
     { id: 9, cat: "선교전도", link: "churchmission.html" },
@@ -712,6 +712,11 @@ function renderChurchView() {
                         </div>
                     `;
                     })() : ''}
+                    ${sec.id === 6 ? `
+                        <div style="margin-top:12px; display:flex; flex-direction:column; align-items:stretch; gap:8px; pointer-events:auto; width:220px; max-width:82%;">
+                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(6, 'index.html?open=jesustalk');" style="background:rgba(15,23,42,0.82); color:#fde047; border:1px solid rgba(253,224,71,0.55); border-radius:999px; padding:10px 16px; min-height:40px; font-size:14.5px; font-weight:950; cursor:pointer;">✝️ 예수님과 함께</button>
+                        </div>
+                    ` : ''}
                     ${sec.id === 7 ? `
                         <div style="margin-top:12px; display:flex; flex-direction:column; align-items:stretch; gap:8px; pointer-events:auto; width:220px; max-width:82%;">
                             <button type="button" onclick="event.stopPropagation(); if(typeof openChurchStaffBoardModal==='function'){openChurchStaffBoardModal('ministry');}" style="background:rgba(15,23,42,0.82); color:#fde047; border:1px solid rgba(253,224,71,0.55); border-radius:999px; padding:8px 14px; min-height:36px; font-size:13.5px; font-weight:950; cursor:pointer;">✝️ 사역자방</button>
@@ -772,13 +777,6 @@ function renderChurchView() {
                 <div class="card-bottom-content">
                     <div class="card-verse-highlight" id="slide_verse_${sec.id}">${cur.verse}</div>
                     <div class="card-body-text" id="slide_body_${sec.id}">${cur.body}</div>
-                    ${sec.id === 6 ? `
-                        <div style="margin-top:6px;">
-                            <button type="button" onclick="event.stopPropagation(); goToDetailPage(6, 'churchjesuswalking.html');" style="background:linear-gradient(135deg, #0284c7, #2563eb); border:1.5px solid #38bdf8; border-radius:24px; padding:6px 14px; color:#ffffff; font-size:12.5px; font-weight:950; box-shadow:0 4px 14px rgba(2,132,199,0.5); cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
-                                <span>🕊️</span> <span>담임목사님과 함께 (콕 누르세요 👆)</span>
-                            </button>
-                        </div>
-                    ` : ''}
 
                     <!-- 🌟 [사용자 요청] 이미지 바탕 맨 아래에 포함된 한줄 5대 메뉴 (예톡홈, 복음, 구원, 오시는길, 헌금) -->
                     <div class="card-embedded-quick-nav">

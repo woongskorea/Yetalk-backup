@@ -7478,7 +7478,7 @@
                 <div style="display:flex; gap:6px; align-items:flex-end;">
                     <input type="file" id="inpWordToJesusImgFile" accept="image/*" style="display:none;" onchange="handleWordToJesusImgSelected(event)">
                     <button type="button" onclick="document.getElementById('inpWordToJesusImgFile').click()" title="사진 올리기" style="height:52px; width:46px; background:#f8fafc; border:1.5px solid #cbd5e1; border-radius:10px; font-size:20px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">📷</button>
-                    <textarea id="inpWordToJesus" rows="2" maxlength="500" placeholder="예수님께 한마디를 남겨주세요" style="flex:1; min-height:52px; max-height:110px; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:14.5px; font-weight:700; color:#0f172a; background:#f8fafc; outline:none; resize:none; line-height:1.4;"></textarea>
+                    <textarea id="inpWordToJesus" rows="3" maxlength="500" placeholder="예수님께 한마디를 남겨주세요" style="flex:1; min-height:76px; max-height:130px; box-sizing:border-box; border:1.5px solid #cbd5e1; border-radius:10px; padding:8px 12px; font-size:14.5px; font-weight:700; color:#0f172a; background:#f8fafc; outline:none; resize:none; line-height:1.45;"></textarea>
                     <button type="button" onclick="submitWordToJesus()" style="height:52px; padding:0 14px; background:#2563eb; color:#ffffff; border:none; border-radius:10px; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">올리기</button>
                 </div>
             </div>
@@ -18567,34 +18567,7 @@ const BIBLICAL_TIME_SLOTS = [
             const isTodayUpdated = (storedWord && (storedWord.date === todayStr || storedWord.date === now.toISOString().slice(0, 10)));
 
             const churchDailyWordList = [];
-
-            // 🌟 [사용자 요청] 예수동행: 예톡홈 공지부분에 매일 항상 올라옴!
-            let sScripture = "오직 여호와를 앙망하는 자는 새 힘을 얻으리니 독수리가 날개치며 올라감 같을 것이요 달음박질하여도 곤비하지 아니하겠고 걸어가도 피곤하지 아니하리로다 (이사야 40:31)";
-            let sMeditation = "성도 여러분, 오늘도 주님과 손잡고 걸어가는 복된 하루 되시기를 축복합니다.\n마음의 무거운 짐을 주님께 모두 맡겨드리고, 약속의 말씀을 굳게 붙잡아 평안과 감사가 넘치시기를 소망합니다.";
-            if (storedWord && storedWord.scripture) {
-                sScripture = storedWord.scripture;
-                if (storedWord.meditation) sMeditation = storedWord.meditation;
-            }
-
-            let noticeSender = isTodayUpdated 
-                ? (effectivePastor.includes("행복한") ? effectivePastor : `[${effectivePastor}의 행복한 예수동행]`)
-                : (churchName ? `[${churchName}] 행복한 예수동행` : "[우리교회] 행복한 예수동행");
-            let noticeTitle = isTodayUpdated 
-                ? ("🕊️ [" + effectivePastor + "의 행복한 예수동행] " + sScripture.slice(0, 24) + "...")
-                : ("🕊️ [" + (churchName || "우리교회") + " 행복한 예수동행] " + sScripture.slice(0, 24) + "...");
-            let medHeader = isTodayUpdated ? "🕊️ 담임목사 권면 묵상:" : "🕊️ 오늘의 은혜 묵상:";
-            const noticeGuide = "\n\n────────────────────\n\n💡 안내: 담임목사님께서 교회앱 [예수동행] 메뉴에서 10시 이전 당일의 새글을 수정하시면 담임목사님 이름으로 발송되며, 수정이 없을 시 교회 이름으로 매일 은혜의 말씀이 자동 등록됩니다.";
-
-            churchDailyWordList.push({
-                id: dailyNoticeId,
-                tagType: "church",
-                tagText: "행복한 예수동행",
-                sender: noticeSender,
-                title: noticeTitle,
-                content: "“" + sScripture + "”\n\n" + medHeader + "\n" + sMeditation + noticeGuide,
-                dateText: isTodayUpdated ? "오늘" : "오늘 10:00",
-                targetUrl: "churchnotice.html?noticeId=" + dailyNoticeId
-            });
+            // 🌟 [사용자 요청] 행복한 예수동행 자동 공지는 예톡홈으로 발송하지 않음 (다른 공지만 예톡으로 이동)
 
             // 🌟 [사용자 요청] 가짜 샘플 공지(notice_worship_/notice_comm_/notice_prayer_) 완전 제거
             const cleanedCustomNotices = Array.isArray(customNotices)
@@ -24760,10 +24733,10 @@ window.openLiveWorshipView = openLiveWorshipView;
         base = base.split(closing).join("").replace(/\s+\n/g, "\n").trim();
 
         const parts = [];
-        if (base) parts.push(base);
+        parts.push(base || "");
         if (checkedMoods.length > 0) parts.push(checkedMoods.join(" "));
         if (addClosing) parts.push(closing);
-        inp.value = parts.join("\n");
+        inp.value = base ? parts.join("\n") : ("\n\n" + parts.slice(1).join("\n"));
     }
     window.syncWordToJesusMoodText = syncWordToJesusMoodText;
 
@@ -24775,10 +24748,15 @@ window.openLiveWorshipView = openLiveWorshipView;
         const chkClose = document.getElementById("chkWjLordHappy");
         if (chkClose) chkClose.checked = true;
         if (inp && !inp.value.trim()) {
-            inp.value = "그래도 주님으로 인해 행복해요";
+            inp.value = "\n\n그래도 주님으로 인해 행복해요";
         }
         modal.style.display = "flex";
         modal.classList.add("show");
+        if (inp) {
+            setTimeout(() => {
+                try { inp.focus(); inp.setSelectionRange(0, 0); } catch(e) {}
+            }, 60);
+        }
 
         if (window.yetalkDb && window.yetalkFs && !_wordToJesusUnsub) {
             try {
@@ -24828,6 +24806,12 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (wrap) wrap.style.display = "none";
     }
     window.clearWordToJesusImg = clearWordToJesusImg;
+
+    if (new URLSearchParams(location.search).get("open") === "jesustalk") {
+        setTimeout(() => {
+            if (typeof openWordToJesusModal === "function") openWordToJesusModal();
+        }, 250);
+    }
 
     async function editWordToJesus(id) {
         if (!id) return;
