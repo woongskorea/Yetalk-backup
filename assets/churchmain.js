@@ -1105,6 +1105,7 @@ let programmaticTimer = null;
 function isCurrentChurchRegularMember() {
     const churchName = sessionStorage.getItem("yetalk_viewing_church") || localStorage.getItem("yetalkChurchName") || "예톡행복한교회";
     const uName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+    if (churchName === "예톡우리교회" && (uName.includes("최베드로") || uName.includes("최웅식"))) return true;
     const myHomeChurch = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "부산제일감리교회").trim();
     return Boolean(uName && myHomeChurch && (myHomeChurch === churchName || localStorage.getItem("yetalk_is_regular_member_" + churchName) === "true"));
 }
@@ -1141,17 +1142,17 @@ function scrollToCard(index) {
         vp.style.scrollSnapType = "none";
 
         const targetTop = target.offsetTop;
-        vp.scrollTo({ top: targetTop, behavior: "smooth" });
+        vp.scrollTop = targetTop;
 
         programmaticTimer = setTimeout(() => {
             vp.scrollTop = targetTop;
             vp.style.scrollSnapType = "y mandatory";
             setTimeout(() => {
                 isProgrammaticChurchScroll = false;
-            }, 150);
-        }, 850);
+            }, 80);
+        }, 120);
     } else if (target) {
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        target.scrollIntoView({ behavior: "auto", block: "start" });
     }
 }
 

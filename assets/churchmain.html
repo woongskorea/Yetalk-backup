@@ -2415,6 +2415,8 @@
         const myChurch = (localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || localStorage.getItem("yetalk_registered_home_church") || "").trim();
         const curChurch = (typeof getCleanChurchName === "function" ? getCleanChurchName() : myChurch).trim();
         const myPastor = (localStorage.getItem("yetalk_pastor_name") || "").trim();
+        const isSuperOwner = (uName.includes("최베드로") || uName.includes("최웅식"));
+        const isModelChurch = (curChurch === "예톡우리교회");
 
         const roleAll = [
             localStorage.getItem("yetalkUserRole") || "",
@@ -2424,9 +2426,10 @@
             localStorage.getItem("yetalkUserJobType") || ""
         ].join(" ");
 
-        const sameChurch = !!myChurch && !!curChurch && myChurch.replace(/\s+/g, "") === curChurch.replace(/\s+/g, "");
-        const samePastor = !!myPastor;
-        const isMinistry = /담임목사|부목사|전도사|목사|사모/.test(roleAll);
+        const modelSuperPass = isModelChurch && isSuperOwner;
+        const sameChurch = modelSuperPass || (!!myChurch && !!curChurch && myChurch.replace(/\s+/g, "") === curChurch.replace(/\s+/g, ""));
+        const samePastor = modelSuperPass || !!myPastor;
+        const isMinistry = modelSuperPass || /담임목사|부목사|전도사|목사|사모/.test(roleAll);
         const isElder = /시무장로/.test(roleAll);
 
         let allowed = false;
@@ -2444,14 +2447,14 @@
         }
 
         const kickedList = getStaffKickedList(room, curChurch);
-        if (uName && kickedList.includes(uName)) {
+        if (!modelSuperPass && uName && kickedList.includes(uName)) {
             return { allowed: false, reason: "🚫 방장에 의해 탈퇴 처리되어 이 방에 입장할 수 없습니다.", curChurch, uName, roleLabel: "제한됨", isSuperAdmin: false, isLeader: false };
         }
 
-        const roleLabel = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "성도").trim();
+        const roleLabel = modelSuperPass ? "총관리자(담임)" : (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "성도").trim();
         const leaderName = getStaffRoomLeader(room, curChurch);
-        const isLeader = (uName && leaderName && uName === leaderName) || /담임목사/.test(roleAll) || (room === "elder" && /시무장로/.test(roleAll));
-        return { allowed, reason, curChurch, uName: uName || "사역자", roleLabel, isSuperAdmin: false, isLeader };
+        const isLeader = modelSuperPass || (uName && leaderName && uName === leaderName) || /담임목사/.test(roleAll) || (room === "elder" && /시무장로/.test(roleAll));
+        return { allowed, reason, curChurch, uName: uName || "사역자", roleLabel, isSuperAdmin: modelSuperPass, isLeader };
     }
 
     function getStaffMembersKey(room, churchName) {
@@ -3147,6 +3150,6 @@
     }
     window.kickStaffRoomMember = kickStaffRoomMember;
 </script>
-<script src="churchmain.js?v=20261215f"></script>
+<script src="churchmain.js?v=20261215g"></script>
 </body>
 </html>
