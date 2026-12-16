@@ -315,10 +315,11 @@
                 <input type="radio" name="churchAdminLinkMode" id="rdChurchAdminLinkExternal" value="external" style="width:17px; height:17px; accent-color:#0284c7;"> 🌐 기존 교회 홈페이지 사용
             </label>
         </div>
-        <input type="url" id="inpChurchAdminHomepageUrl" class="m-input" placeholder="기존 교회 홈페이지 주소 (예: https://church.or.kr)" style="font-size:14px; font-weight:750; color:#0f172a; padding:10px 12px; border-radius:10px;">
+        <input type="text" inputmode="url" id="inpChurchAdminHomepageUrl" class="m-input" placeholder="기존 교회 홈페이지 주소 (예: www.jesuslord.co.kr)" style="font-size:14px; font-weight:750; color:#0f172a; padding:10px 12px; border-radius:10px;">
         <button type="button" class="btn-save-music" style="background:linear-gradient(135deg, #0284c7, #2563eb); border-radius:12px; font-size:14.5px; font-weight:950;" onclick="saveChurchAdminHomepageConfig()">
             💾 연결 설정 저장하기
         </button>
+        <div id="churchAdminLinkSaveStatus" style="display:none; font-size:12.5px; font-weight:900; color:#15803d; background:#f0fdf4; border:1px solid #86efac; border-radius:8px; padding:8px 10px; text-align:center;"></div>
     </section>
 
     <!-- 2.6 🌟 우리교회 팝업 공지 설정 (깔끔하게) -->
@@ -984,27 +985,46 @@
         } catch(e) {}
     }
     function saveChurchAdminHomepageConfig() {
-        const url = (document.getElementById("inpChurchAdminHomepageUrl")?.value || "").trim();
+        let url = (document.getElementById("inpChurchAdminHomepageUrl")?.value || "").trim();
         const mode = document.querySelector('input[name="churchAdminLinkMode"]:checked')?.value || "yetalk";
         if (mode === "external" && !url) {
             alert("기존 교회 홈페이지 주소를 먼저 입력해 주세요.");
             document.getElementById("inpChurchAdminHomepageUrl")?.focus();
             return;
         }
+        if (url && !/^https?:\/\//i.test(url)) {
+            url = "https://" + url;
+            const inp = document.getElementById("inpChurchAdminHomepageUrl");
+            if (inp) inp.value = url;
+        }
         localStorage.setItem("yetalk_existing_church_url", url);
         localStorage.setItem("yetalk_church_link_mode", mode);
         try {
-            const cKey = localStorage.getItem("yetalk_church_key");
+            const cKey = localStorage.getItem("yetalk_church_key") || localStorage.getItem("yetalk_church_name") || "";
             if (cKey) {
                 const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
-                if (cMap[cKey]) {
-                    cMap[cKey].homepageUrl = url;
-                    cMap[cKey].linkMode = mode;
-                    localStorage.setItem("yetalk_registered_churches", JSON.stringify(cMap));
+                if (!cMap[cKey]) {
+                    cMap[cKey] = {
+                        key: cKey,
+                        name: localStorage.getItem("yetalk_church_name") || cKey,
+                        pastor: localStorage.getItem("yetalk_pastor_name") || "",
+                        members: []
+                    };
                 }
+                cMap[cKey].homepageUrl = url;
+                cMap[cKey].linkMode = mode;
+                localStorage.setItem("yetalk_registered_churches", JSON.stringify(cMap));
             }
         } catch(e) {}
-        alert(`✅ 저장되었습니다!\n연결 방식: ${mode === "external" ? "🌐 기존 교회 홈페이지" : "📱 예톡 교회앱"}`);
+        const statusEl = document.getElementById("churchAdminLinkSaveStatus");
+        if (statusEl) {
+            statusEl.innerText = `✅ 저장 완료: ${mode === "external" ? "🌐 기존 교회 홈페이지 (" + url + ")" : "📱 예톡 교회앱"}`;
+            statusEl.style.display = "block";
+        }
+        if (typeof showToast === "function") {
+            showToast("✅ 연결 설정이 저장되었습니다!");
+        }
+        try { alert(`✅ 저장되었습니다!\n연결 방식: ${mode === "external" ? "🌐 기존 교회 홈페이지" : "📱 예톡 교회앱"}`); } catch(e) {}
     }
     initChurchAdminHomepageConfig();
 </script>
