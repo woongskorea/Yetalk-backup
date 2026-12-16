@@ -26616,7 +26616,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.togglePrayerVideoPin = togglePrayerVideoPin;
 
     function applyPrayerDarkModeUI() {
-        const isDark = localStorage.getItem("yetalk_prayer_dark_mode") === "true";
+        const isDark = localStorage.getItem("yetalk_prayer_dark_mode") !== "false";
         const modal = document.getElementById("dailyRepentVictoryModal");
         const btn = document.getElementById("btnPrayerDarkModeToggle");
         const crossBox = document.getElementById("prayerDarkCrossBox");
@@ -26674,13 +26674,16 @@ window.openLiveWorshipView = openLiveWorshipView;
     let _livePrayerReplayTimer = null;
     let _lastLivePrayerSlotKey = "";
     function checkLivePrayerSlotTransition() {
-        if (!isLivePrayerVideoOpen) return;
+        const modal = document.getElementById("dailyRepentVictoryModal");
+        const isModalOpen = modal && modal.style.display !== "none";
+        if (!isModalOpen && !isLivePrayerVideoOpen) return;
         const now = new Date();
         const h = now.getHours();
         const m = now.getMinutes();
-        // 라이브 시작(23:50) 및 2시간 주기 짝수시 10분전 재방 시작(01:50, 03:50, ..., 21:50)
+        // 밤 11시 50분(23:50): 검은색 기도창이 열려 있으면 라이브 유튜브 자동 오픈
         const isLiveTrigger = (h === 23 && m === 50);
-        const isEvenReplayTrigger = (h % 2 === 1 && m === 50 && h !== 23);
+        // 이미 라이브 창이 열려 있을 때 2시간 주기 짝수시 10분전 재방 시작(01:50, 03:50, ..., 21:50)
+        const isEvenReplayTrigger = isLivePrayerVideoOpen && (h % 2 === 1 && m === 50 && h !== 23);
         const slotKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${h}-${m}`;
         if ((isLiveTrigger || isEvenReplayTrigger) && _lastLivePrayerSlotKey !== slotKey) {
             _lastLivePrayerSlotKey = slotKey;
@@ -27098,14 +27101,148 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (hint) hint.style.display = show ? "inline-flex" : "none";
     }
 
+    // 🌟 내장 Web Audio 기도음악 엔진 (안드로이드 WebView/모바일 웹에서 유튜브 자동재생 차단 시에도 100% 즉시 소리 재생)
+    let _prayerWebAudioCtx = null;
+    let _prayerWebAudioTimer = null;
+    let _prayerWebAudioMaster = null;
+    let _activeDarkPrayerMode = "";
+
+    function stopBuiltinPrayerPad() {
+        if (_prayerWebAudioTimer) {
+            clearInterval(_prayerWebAudioTimer);
+            _prayerWebAudioTimer = null;
+        }
+        if (_prayerWebAudioMaster && _prayerWebAudioCtx) {
+            try {
+                _prayerWebAudioMaster.gain.setTargetAtTime(0.0001, _prayerWebAudioCtx.currentTime, 0.08);
+            } catch(e) {}
+        }
+    }
+
+    function startBuiltinPrayerPad(mode) {
+        stopBuiltinPrayerPad();
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return false;
+            if (!_prayerWebAudioCtx) {
+                _prayerWebAudioCtx = new AudioCtx();
+            }
+            if (_prayerWebAudioCtx.state === "suspended") {
+                _prayerWebAudioCtx.resume().catch(() => {});
+            }
+            const ctx = _prayerWebAudioCtx;
+            const master = ctx.createGain();
+            master.gain.value = (mode === "fervent") ? 0.16 : (mode === "meditate" ? 0.13 : 0.11);
+            master.connect(ctx.destination);
+            _prayerWebAudioMaster = master;
+
+            const chordsQuiet = [
+                [261.63, 329.63, 392.00, 493.88], // Cmaj7
+                [174.61, 220.00, 261.63, 329.63], // Fmaj7
+                [220.00, 261.63, 329.63, 392.00], // Am7
+                [196.00, 246.94, 293.66, 392.00]  // G6
+            ];
+            const chordsMeditate = [
+                [293.66, 349.23, 440.00, 523.25], // Dm7
+                [196.00, 246.94, 293.66, 349.23], // G7
+                [261.63, 329.63, 392.00, 493.88], // Cmaj7
+                [220.00, 261.63, 329.63, 440.00]  // Am
+            ];
+            const chordsFervent = [
+                [196.00, 246.94, 293.66, 392.00, 493.88], // G
+                [164.81, 196.00, 246.94, 329.63, 392.00], // Em7
+                [130.81, 196.00, 261.63, 329.63, 392.00], // C
+                [146.83, 220.00, 293.66, 369.99, 440.00]  // D
+            ];
+            const chords = (mode === "fervent") ? chordsFervent : (mode === "meditate" ? chordsMeditate : chordsQuiet);
+            const stepMs = (mode === "fervent") ? 2800 : (mode === "meditate" ? 3400 : 4200);
+            let stepIdx = 0;
+
+            const playChord = () => {
+                if (!_prayerWebAudioMaster || _prayerWebAudioMaster !== master) return;
+                const notes = chords[stepIdx % chords.length];
+                stepIdx++;
+                const now = ctx.currentTime;
+                const dur = stepMs / 1000 + 0.8;
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const g = ctx.createGain();
+                    osc.type = (mode === "fervent") ? (i === 0 ? "triangle" : "sine") : "sine";
+                    osc.frequency.setValueAtTime(freq, now);
+                    const delay = (mode === "meditate") ? i * 0.28 : i * 0.05;
+                    g.gain.setValueAtTime(0.0001, now + delay);
+                    g.gain.linearRampToValueAtTime(0.22 / notes.length, now + delay + 0.55);
+                    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+                    osc.connect(g);
+                    g.connect(master);
+                    osc.start(now + delay);
+                    osc.stop(now + dur + 0.1);
+                });
+            };
+            playChord();
+            _prayerWebAudioTimer = setInterval(playChord, stepMs);
+            return true;
+        } catch(e) {
+            return false;
+        }
+    }
+
+    function updateDarkPrayerModeButtonsUI() {
+        const map = {
+            quiet: document.getElementById("btnDarkPrayQuiet"),
+            meditate: document.getElementById("btnDarkPrayMeditate"),
+            fervent: document.getElementById("btnDarkPrayFervent")
+        };
+        Object.keys(map).forEach(k => {
+            const b = map[k];
+            if (!b) return;
+            if (_activeDarkPrayerMode === k && isDailyRepentPlaying) {
+                b.style.background = "#0284c7";
+                b.style.color = "#ffffff";
+                b.style.borderColor = "#38bdf8";
+                b.style.boxShadow = "0 2px 10px rgba(56,189,248,0.4)";
+            } else {
+                b.style.background = "#1e293b";
+                b.style.color = "#e2e8f0";
+                b.style.borderColor = "#475569";
+                b.style.boxShadow = "none";
+            }
+        });
+    }
+
+    function selectDarkPrayerMode(mode) {
+        if (isLivePrayerVideoOpen) stopLivePrayerVideo();
+        if (isDailyRepentPlaying && _activeDarkPrayerMode === mode) {
+            _activeDarkPrayerMode = "";
+            stopDailyRepentPrayerAudio();
+            updateDarkPrayerModeButtonsUI();
+            if (typeof showBibleToast === "function") showBibleToast("🔇 무음기도로 전환되었습니다.");
+            return;
+        }
+        _activeDarkPrayerMode = mode;
+        const trackNum = (mode === "fervent") ? 2 : (mode === "meditate" ? 1 : 3);
+        selectedPrayerTrack = trackNum;
+        localStorage.setItem("yetalk_selected_prayer_track", trackNum);
+        stopDailyRepentPrayerAudio(true);
+        startBuiltinPrayerPad(mode);
+        isDailyRepentPlaying = true;
+        setPrayerDarkUnlockHint(false);
+        updatePrayerMusicButtonsUI();
+        updateDarkPrayerModeButtonsUI();
+    }
+    window.selectDarkPrayerMode = selectDarkPrayerMode;
+
     function playPrayerMusicDirect(trackNum, fromTap) {
         stopDailyRepentPrayerAudio(true);
+        const modeForTrack = (trackNum === 2) ? "fervent" : ((trackNum === 1 || trackNum === 4) ? "meditate" : "quiet");
+        _activeDarkPrayerMode = modeForTrack;
+        startBuiltinPrayerPad(modeForTrack);
         const musicUrl = getActivePrayerMusicUrl(trackNum);
         const ytId = extractYouTubeVideoId(musicUrl);
         const isInApp = !!window.AndroidBridge;
         const isUserGesture = !!fromTap || !!(window.event && window.event.isTrusted);
 
-        if (ytId) {
+        if (ytId && !document.getElementById("dailyRepentVictoryModal")?.classList.contains("prayer-dark-mode")) {
             const inlineBox = document.getElementById("prayerDarkInlineYtBox");
             const isDarkOpen = document.getElementById("dailyRepentVictoryModal")?.classList.contains("prayer-dark-mode");
             if (!isInApp && isDarkOpen && inlineBox) {
@@ -27241,6 +27378,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.toggleDailyRepentPrayerAudio = toggleDailyRepentPrayerAudio;
 
     function stopDailyRepentPrayerAudio(isSwitching) {
+        stopBuiltinPrayerPad();
         if (dailyRepentPrayerAudio) {
             try {
                 dailyRepentPrayerAudio.pause();
@@ -27250,11 +27388,13 @@ window.openLiveWorshipView = openLiveWorshipView;
         const ytHost = document.getElementById("dailyRepentYtHost");
         if (ytHost) ytHost.innerHTML = "";
         if (!isSwitching) {
+            _activeDarkPrayerMode = "";
             const inlineBox = document.getElementById("prayerDarkInlineYtBox");
             if (inlineBox) inlineBox.innerHTML = "";
             setPrayerDarkUnlockHint(false);
             isDailyRepentPlaying = false;
             updatePrayerMusicButtonsUI();
+            if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
         }
     }
     window.stopDailyRepentPrayerAudio = stopDailyRepentPrayerAudio;
@@ -28787,6 +28927,9 @@ window.openLiveWorshipView = openLiveWorshipView;
             #dailyRepentVictoryModal.prayer-dark-mode #prayerDarkBottomRow {
                 display: flex !important;
             }
+            #dailyRepentVictoryModal.prayer-dark-mode #prayerDarkMusicPillRow {
+                display: grid !important;
+            }
         </style>
         <div id="prayerRoomInnerBox" style="width:100%; height:100%; max-width:680px; margin:0 auto; background:#ffffff; display:flex; flex-direction:column; overflow:hidden; box-sizing:border-box;">
             
@@ -28854,9 +28997,9 @@ window.openLiveWorshipView = openLiveWorshipView;
                     </div>
                 </div>
 
-                <!-- 🌟 [사용자 요청] 골방기도실: 십자가 중앙 상단 여유 배치 -->
+                <!-- 🌟 [사용자 요청] 골방기도실: 십자가 중앙 상단 여유 배치 (20% 확대) -->
                 <div id="prayerDarkCrossBox" style="display:none; flex:1; width:100%; min-height:280px; margin:8px 0; padding-bottom:12px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box;">
-                    <svg viewBox="0 0 100 150" style="width:130px; height:195px; margin-bottom:10px; filter:drop-shadow(0 0 18px rgba(250,204,21,0.55));">
+                    <svg viewBox="0 0 100 150" style="width:156px; height:234px; margin-bottom:10px; filter:drop-shadow(0 0 20px rgba(250,204,21,0.58));">
                         <path d="M 41,4 L 59,4 L 59,42 L 92,42 L 92,60 L 59,60 L 59,146 L 41,146 L 41,60 L 8,60 L 8,42 L 41,42 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.5" />
                     </svg>
                     <div id="prayerDarkTapToPlayHint" style="display:none; flex-direction:column; align-items:center; gap:6px; margin-top:4px;">
@@ -28949,10 +29092,17 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
 
                 <!-- 🌟 [사용자 요청] 골방기도실 하단 1줄: [☀️ 밝은 화면] · [0분] · [💬 초청] (아멘 버튼 아래, 애드몹 안 겹침) -->
-                <div id="prayerDarkBottomRow" style="display:none; width:100%; max-width:340px; margin:6px auto 10px auto; align-items:center; justify-content:space-between; gap:8px; box-sizing:border-box;">
+                <div id="prayerDarkBottomRow" style="display:none; width:100%; max-width:340px; margin:6px auto 8px auto; align-items:center; justify-content:space-between; gap:8px; box-sizing:border-box;">
                     <button type="button" onclick="event.stopPropagation(); togglePrayerDarkMode();" style="background:#1e293b; color:#fef08a; border:1.5px solid #475569; border-radius:999px; padding:7px 12px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">☀️ 밝은 화면</button>
                     <span id="dispPrayerDarkMinutes" style="font-size:15px; font-weight:1000; color:#dc2626; background:#fff1f2; border:1.5px solid #fecaca; padding:5px 12px; border-radius:999px; white-space:nowrap; line-height:1.15;">0분</span>
                     <button type="button" id="btnPrayerDarkKakaoInvite" onclick="event.stopPropagation(); sharePrayerDarkRoomKakao();" style="background:#fee500; color:#3c1e1e; border:1px solid #eab308; border-radius:999px; padding:7px 14px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45); white-space:nowrap;">💬 초청</button>
+                </div>
+
+                <!-- 🌟 [사용자 요청] 골방기도실 하단 동그라미 3버튼: [조용한 기도] · [묵상 기도] · [뜨거운 기도] -->
+                <div id="prayerDarkMusicPillRow" style="display:none; width:100%; max-width:340px; margin:0 auto 12px auto; grid-template-columns:repeat(3, 1fr); gap:8px; box-sizing:border-box;">
+                    <button type="button" id="btnDarkPrayQuiet" onclick="event.stopPropagation(); selectDarkPrayerMode('quiet')" style="background:#1e293b; color:#e2e8f0; border:1.5px solid #475569; border-radius:999px; padding:9px 6px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">조용한 기도</button>
+                    <button type="button" id="btnDarkPrayMeditate" onclick="event.stopPropagation(); selectDarkPrayerMode('meditate')" style="background:#1e293b; color:#e2e8f0; border:1.5px solid #475569; border-radius:999px; padding:9px 6px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">묵상 기도</button>
+                    <button type="button" id="btnDarkPrayFervent" onclick="event.stopPropagation(); selectDarkPrayerMode('fervent')" style="background:#1e293b; color:#e2e8f0; border:1.5px solid #475569; border-radius:999px; padding:9px 6px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">뜨거운 기도</button>
                 </div>
 
             </div>
