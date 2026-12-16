@@ -1673,8 +1673,8 @@
                 </div>
                 <div style="display:flex; align-items:center; gap:6px;">
                     <button type="button" onclick="inviteToThisClinic()" title="고객초청하기" style="width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#e0f2fe,#bae6fd); border:1.5px solid #38bdf8; color:#0369a1; font-size:9.5px; font-weight:950; cursor:pointer; display:inline-flex; flex-direction:column; align-items:center; justify-content:center; flex-shrink:0; padding:0; line-height:1.1;"><span>고객</span><span>초청</span></button>
-                    <a href="tel:051-633-2478" id="linkClinicPhone" onclick="event.stopPropagation();" style="font-size:11.5px; font-weight:900; color:#0284c7; text-decoration:none; display:inline-flex; align-items:center; gap:2px; white-space:nowrap;">
-                        <span>📞</span> <span id="dispClinicPhone">051-633-2478</span>
+                    <a href="tel:02-1234-5678" id="linkClinicPhone" onclick="event.stopPropagation();" style="font-size:11.5px; font-weight:900; color:#0284c7; text-decoration:none; display:inline-flex; align-items:center; gap:2px; white-space:nowrap;">
+                        <span>📞</span> <span id="dispClinicPhone">02-1234-5678</span>
                     </a>
                 </div>
             </div>
@@ -1757,8 +1757,8 @@
                 <div style="font-size:12px; font-weight:800; color:#0284c7; margin-bottom:4px;">🏥 부산 예톡의원</div>
                 <div style="display:flex; flex-direction:column; gap:4px;">
                     <h2 style="font-size:22px; font-weight:950; color:#0f172a; margin:0; white-space:nowrap; letter-spacing:-0.5px;">📝 시술 및 예약 문의</h2>
-                    <a href="tel:051-633-2478" style="font-size:17px; font-weight:950; color:#0284c7; text-decoration:none; display:inline-flex; align-items:center; gap:5px; margin-top:2px;">
-                        <span>📞</span> <span>051-633-2478</span>
+                    <a href="tel:02-1234-5678" style="font-size:17px; font-weight:950; color:#0284c7; text-decoration:none; display:inline-flex; align-items:center; gap:5px; margin-top:2px;">
+                        <span>📞</span> <span>02-1234-5678</span>
                     </a>
                 </div>
             </div>
@@ -2862,7 +2862,7 @@ const DEFAULT_INTRO_PAGES = [
     {
         title: "📍 의원 약도 및 오시는 길",
         img: "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=800&q=80",
-        desc: "🚇 지하철: 1호선 범일역 1번 출구 도보 3분\n🚌 버스: 범일역·국민은행 정류장 하차\n📍 주소: 부산광역시 동구 조방로 진료센터 3층\n🚗 주차: 건물 내 지하주차장 무료 주차 지원\n📞 진료예약 및 안내: 051-633-2478"
+        desc: "🚇 지하철: 가까운 지하철역 도보 3분\n🚌 버스: 의원 앞 정류장 하차\n📍 주소: 우리 동네 진료센터 3층\n🚗 주차: 건물 내 주차장 지원\n📞 진료예약 및 안내: 02-1234-5678"
     }
 ];
 
@@ -3712,6 +3712,19 @@ function addNewPageFromModal() {
 /* =========================================================================
    🌟 [사용자 요청] 의원 이름 변경도 관리자 실에서 교체 가능 & 상단 브랜딩 연동
    ========================================================================= */
+function getActiveClinicPhone() {
+    try {
+        const p = new URLSearchParams(window.location.search).get("phone");
+        if (p && p.trim()) return p.trim();
+    } catch(e) {}
+    const scopedPhone = localStorage.getItem(getClinicScopedKey("yetalkShopPhone"));
+    if (scopedPhone && scopedPhone.trim()) return scopedPhone.trim();
+    if (isOwnChoiClinic()) {
+        return (localStorage.getItem("yetalkShopPhone") || "051-633-2478").trim();
+    }
+    return "02-1234-5678";
+}
+
 function updateClinicBrandDisplay() {
     const adminBtn = document.getElementById("btnClinicAdminHub");
     if (adminBtn) {
@@ -3721,7 +3734,7 @@ function updateClinicBrandDisplay() {
     try { urlClinic = (new URLSearchParams(window.location.search).get("clinic") || "").trim(); } catch(e) {}
     let name = urlClinic || localStorage.getItem("yetalkDoctorName") || "예톡사랑받는의원";
     if (name.replace(/\s+/g, "") === "사랑받는의원") name = "예톡사랑받는의원";
-    const phone = localStorage.getItem("yetalkShopPhone") || "051-633-2478";
+    const phone = getActiveClinicPhone();
     const titleEl = document.getElementById("dispClinicTitle");
     if (titleEl) titleEl.innerText = name;
     const phoneEl = document.getElementById("dispClinicPhone");
@@ -3793,7 +3806,10 @@ function promptChangeClinicInfo() {
     const trimmedPhone = (newPhone !== null && newPhone.trim()) ? newPhone.trim() : curPhone;
 
     localStorage.setItem("yetalkDoctorName", trimmedName);
-    localStorage.setItem("yetalkShopPhone", trimmedPhone);
+    localStorage.setItem(getClinicScopedKey("yetalkShopPhone"), trimmedPhone);
+    if (isOwnChoiClinic()) {
+        localStorage.setItem("yetalkShopPhone", trimmedPhone);
+    }
 
     updateClinicBrandDisplay();
     renderIntroSection();
@@ -3806,7 +3822,7 @@ function promptChangeClinicInfo() {
    ========================================================================= */
 const CLINIC_MEMBERS_STORAGE_KEY = "yetalk_clinic_members_v2";
 const DEFAULT_CLINIC_MEMBERS = [
-    { id: "m_1", name: "김원장", phone: "051-633-2478", role: "관리자", joinDate: "2026.01.01", note: "원장", isWarning: false },
+    { id: "m_1", name: "김원장", phone: "02-1234-5678", role: "관리자", joinDate: "2026.01.01", note: "원장", isWarning: false },
     { id: "m_2", name: "이수진", phone: "010-9876-5432", role: "부관리자", joinDate: "2026.02.15", note: "원내 실장", isWarning: false },
     { id: "m_3", name: "박미경", phone: "010-5544-3322", role: "직원", joinDate: "2026.03.10", note: "간호팀장", isWarning: false },
     { id: "m_4", name: "홍길동", phone: "010-1234-5678", role: "정회원", joinDate: "2026.11.20", note: "환자", isWarning: false },
@@ -3855,7 +3871,10 @@ function saveClinicInfoFromMgmt() {
     }
 
     localStorage.setItem("yetalkDoctorName", trimmedName);
-    localStorage.setItem("yetalkShopPhone", trimmedPhone);
+    localStorage.setItem(getClinicScopedKey("yetalkShopPhone"), trimmedPhone);
+    if (isOwnChoiClinic()) {
+        localStorage.setItem("yetalkShopPhone", trimmedPhone);
+    }
 
     updateClinicBrandDisplay();
     renderIntroSection();
@@ -9353,11 +9372,7 @@ function initDoctorMainApp() {
             toggleStaffWorkMode(true);
         }
 
-        // 🌟 의원 명칭 및 전화번호 (관리자실에서 교체 가능 및 유지)
-        let savedClinic = localStorage.getItem("yetalkDoctorName") || "부산 예톡의원";
-        let savedPhone = localStorage.getItem("yetalkShopPhone") || "051-633-2478";
-        localStorage.setItem("yetalkDoctorName", savedClinic);
-        localStorage.setItem("yetalkShopPhone", savedPhone);
+        // 🌟 의원 명칭 및 전화번호 (의원별 분리 표시)
         updateClinicBrandDisplay();
 
         // PC 의원 공지 팝업 상태 점검
