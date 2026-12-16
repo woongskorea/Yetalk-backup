@@ -401,14 +401,16 @@
             flex: 1;
             background: #f1f5f9;
             border: 1.5px solid #cbd5e1;
-            font-size: 14px;
-            font-weight: 850;
+            font-size: 16px;
+            font-weight: 900;
             color: #475569;
-            padding: 9px 12px;
-            border-radius: 12px;
+            padding: 8px 10px;
+            border-radius: 11px;
             cursor: pointer;
             transition: all 0.15s ease;
             text-align: center;
+            white-space: nowrap;
+            line-height: 1.2;
         }
         .btn-clean-tab.active {
             background: #0284c7;
@@ -1239,22 +1241,23 @@
         <div class="favorite-clinic-list-panel" id="favoriteClinicListPanel" style="display:block;">
             <div class="view-mode-tabs-clean">
                 <button type="button" class="btn-clean-tab active" id="tabViewList" onclick="switchClinicViewMode('list')">
-                    📋 리스트 보기 (기본)
+                    단골의원
                 </button>
                 <button type="button" class="btn-clean-tab" id="tabViewDept" onclick="switchClinicViewMode('dept')">
-                    🩺 진료과별 보기
+                    과별 단골보기
                 </button>
             </div>
 
-            <!-- 진료과별 보기 선택 시 노출되는 진료과 칩 바 -->
-            <div class="dept-chips-scroll-bar" id="deptChipsBar" style="display:none;">
+            <!-- 진료과별 보기 선택 시 노출되는 진료과 칩 바 (가로 한 줄 스크롤) -->
+            <div class="dept-chips-scroll-bar" id="deptChipsBar" style="display:none; flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch;">
                 <button type="button" class="dept-chip active" onclick="filterByDept('all')">전체</button>
-                <button type="button" class="dept-chip" onclick="filterByDept('피부·성형')">피부·성형</button>
-                <button type="button" class="dept-chip" onclick="filterByDept('내과·검진')">내과·검진</button>
-                <button type="button" class="dept-chip" onclick="filterByDept('정형외과')">정형외과</button>
-                <button type="button" class="dept-chip" onclick="filterByDept('이비인후과')">이비인후과</button>
-                <button type="button" class="dept-chip" onclick="filterByDept('안과')">안과</button>
+                <button type="button" class="dept-chip" onclick="filterByDept('내과')">내과</button>
+                <button type="button" class="dept-chip" onclick="filterByDept('피부성형')">피부성형</button>
+                <button type="button" class="dept-chip" onclick="filterByDept('정형')">정형</button>
+                <button type="button" class="dept-chip" onclick="filterByDept('통증')">통증</button>
+                <button type="button" class="dept-chip" onclick="filterByDept('기타전문과목')">기타전문과목</button>
                 <button type="button" class="dept-chip" onclick="filterByDept('치과')">치과</button>
+                <button type="button" class="dept-chip" onclick="filterByDept('한의원')">한의원</button>
             </div>
 
             <!-- 🌟 [사용자 요청] 없는 단골의원명 입력 후 검색·확인만 누르면 자동 의원 개설(환자 선등록 준회원 자격) -->
@@ -2212,7 +2215,8 @@
     function filterByDept(dept) {
         currentDeptFilter = dept;
         document.querySelectorAll(".dept-chip").forEach(chip => {
-            if (chip.innerText.includes(dept) || (dept === 'all' && chip.innerText === '전체')) {
+            const txt = chip.innerText.trim();
+            if ((dept === 'all' && txt === '전체') || txt === dept) {
                 chip.classList.add("active");
             } else {
                 chip.classList.remove("active");
@@ -2229,7 +2233,15 @@
         let filtered = getAllClinics();
 
         if (currentViewMode === 'dept' && currentDeptFilter !== 'all') {
-            filtered = filtered.filter(c => (c.dept || "").includes(currentDeptFilter));
+            filtered = filtered.filter(c => {
+                const d = (c.dept || "").replace(/·/g, "");
+                if (currentDeptFilter === "기타전문과목") {
+                    return !d.includes("내과") && !d.includes("피부") && !d.includes("성형") && !d.includes("정형") && !d.includes("통증") && !d.includes("치과") && !d.includes("한의");
+                }
+                if (currentDeptFilter === "피부성형") return d.includes("피부") || d.includes("성형");
+                if (currentDeptFilter === "한의원") return d.includes("한의");
+                return d.includes(currentDeptFilter);
+            });
         }
         if (currentClinicSearchQuery) {
             const q = currentClinicSearchQuery.replace(/\s+/g, "").toLowerCase();
