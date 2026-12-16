@@ -3718,7 +3718,10 @@ function updateClinicBrandDisplay() {
     if (adminBtn) {
         adminBtn.style.display = isClinicStaffOrAdmin() ? "inline-flex" : "none";
     }
-    const name = localStorage.getItem("yetalkDoctorName") || "부산 예톡의원";
+    let urlClinic = "";
+    try { urlClinic = (new URLSearchParams(window.location.search).get("clinic") || "").trim(); } catch(e) {}
+    let name = urlClinic || localStorage.getItem("yetalkDoctorName") || "예톡사랑받는의원";
+    if (name.replace(/\s+/g, "") === "사랑받는의원") name = "예톡사랑받는의원";
     const phone = localStorage.getItem("yetalkShopPhone") || "051-633-2478";
     const titleEl = document.getElementById("dispClinicTitle");
     if (titleEl) titleEl.innerText = name;
@@ -6842,6 +6845,44 @@ function loadClinicInquiryList() {
         clinicInquiryList = deduped;
         try { localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(clinicInquiryList)); } catch(e) {}
     }
+    if (clinicInquiryList.length === 0 && typeof isModelTemplateClinic === "function" && isModelTemplateClinic()) {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        clinicInquiryList = [
+            {
+                id: "model_live_1",
+                name: "김민수",
+                phone: "010-2345-6789",
+                date: todayStr,
+                time: "방금 전",
+                part: "지금 접수 (약 10분 후)",
+                memo: "약 10분 후 방문 예정 · 일반 감기/목 따가움",
+                status: "대기중",
+                isDone: false
+            },
+            {
+                id: "model_live_2",
+                name: "이서연",
+                phone: "010-3456-7890",
+                date: todayStr,
+                time: "3분 전",
+                part: "의원 도착 확인",
+                memo: "도착 후 의원 도착 확인 완료 · 대기실 대기중",
+                status: "대기중",
+                isDone: false
+            },
+            {
+                id: "model_live_3",
+                name: "박준호",
+                phone: "010-4567-8901",
+                date: todayStr,
+                time: "10분 전",
+                part: "오늘 16시 30분 예약 희망",
+                memo: "보톡스·피부 맞춤 상담 희망",
+                status: "대기중",
+                isDone: false
+            }
+        ];
+    }
 }
 
 function saveClinicInquiryList(skipCloud) {
@@ -8979,6 +9020,7 @@ function pushToNurseLiveList(name, type, memo, timeText) {
                 isDone: false
             });
             if (typeof saveClinicInquiryList === "function") saveClinicInquiryList();
+            if (typeof renderClinicInquiryList === "function") renderClinicInquiryList();
             if (typeof renderPcNurseLiveList === "function") renderPcNurseLiveList(true);
         }
     } catch(e) {}
