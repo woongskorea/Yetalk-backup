@@ -27115,20 +27115,32 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
     window.clickPrayerMusicTrack = clickPrayerMusicTrack;
 
+    let _prayerMusicNeedsUnlock = false;
+    function setPrayerDarkUnlockHint(show) {
+        _prayerMusicNeedsUnlock = !!show;
+        const hint = document.getElementById("prayerDarkTapToPlayHint");
+        if (hint) hint.style.display = show ? "inline-flex" : "none";
+    }
+
     function playPrayerMusicDirect(trackNum) {
         stopDailyRepentPrayerAudio(true);
         const musicUrl = getActivePrayerMusicUrl(trackNum);
         const ytId = extractYouTubeVideoId(musicUrl);
+        const isUserGesture = !!(window.event && window.event.isTrusted);
 
         if (ytId) {
             let ytHost = document.getElementById("dailyRepentYtHost");
             if (!ytHost) {
                 ytHost = document.createElement("div");
                 ytHost.id = "dailyRepentYtHost";
-                ytHost.style.cssText = "display:none; width:1px; height:1px; position:absolute; left:-9999px;";
+                ytHost.style.cssText = "width:2px; height:2px; opacity:0.001; pointer-events:none; position:fixed; right:0; bottom:0; overflow:hidden;";
                 document.body.appendChild(ytHost);
+            } else {
+                ytHost.style.cssText = "width:2px; height:2px; opacity:0.001; pointer-events:none; position:fixed; right:0; bottom:0; overflow:hidden;";
             }
             ytHost.innerHTML = `<iframe id="dailyYtIframe" width="200" height="200" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1" frameborder="0" allow="autoplay; encrypted-media"></iframe>`;
+            isDailyRepentPlaying = true;
+            setPrayerDarkUnlockHint(!isUserGesture);
         } else {
             if (!dailyRepentPrayerAudio) {
                 dailyRepentPrayerAudio = new Audio(musicUrl);
@@ -27137,10 +27149,22 @@ window.openLiveWorshipView = openLiveWorshipView;
                 dailyRepentPrayerAudio.src = musicUrl;
                 dailyRepentPrayerAudio.loop = true;
             }
-            dailyRepentPrayerAudio.play().catch(e => console.warn(e));
+            const playProm = dailyRepentPrayerAudio.play();
+            if (playProm && typeof playProm.then === "function") {
+                playProm.then(() => {
+                    isDailyRepentPlaying = true;
+                    setPrayerDarkUnlockHint(false);
+                    updatePrayerMusicButtonsUI();
+                }).catch(e => {
+                    console.warn("Autoplay blocked, waiting for tap:", e);
+                    isDailyRepentPlaying = false;
+                    setPrayerDarkUnlockHint(true);
+                    updatePrayerMusicButtonsUI();
+                });
+            }
+            isDailyRepentPlaying = true;
         }
 
-        isDailyRepentPlaying = true;
         updatePrayerMusicButtonsUI();
         try {
             if ('mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
@@ -28758,10 +28782,11 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
 
                 <!-- 🌟 [사용자 요청] 골방기도실: 십자가를 조금 더 올려 여유있게 배치 + 하단 1줄(밝은화면 · 기도시간 · 카톡 초청) -->
-                <div id="prayerDarkCrossBox" onclick="if(!isDailyRepentPlaying){playPrayerMusicDirect((selectedPrayerTrack===2||selectedPrayerTrack===3)?selectedPrayerTrack:3);}" style="display:none; flex:1; width:100%; min-height:300px; margin:8px 0; padding-bottom:58px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box;">
-                    <svg viewBox="0 0 100 150" style="width:140px; height:210px; margin-bottom:14px; filter:drop-shadow(0 0 18px rgba(250,204,21,0.55));">
+                <div id="prayerDarkCrossBox" onclick="if(_prayerMusicNeedsUnlock || !isDailyRepentPlaying){setPrayerDarkUnlockHint(false); playPrayerMusicDirect((selectedPrayerTrack===2||selectedPrayerTrack===3)?selectedPrayerTrack:3);}" style="display:none; flex:1; width:100%; min-height:300px; margin:8px 0; padding-bottom:58px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box;">
+                    <svg viewBox="0 0 100 150" style="width:140px; height:210px; margin-bottom:10px; filter:drop-shadow(0 0 18px rgba(250,204,21,0.55));">
                         <path d="M 41,4 L 59,4 L 59,42 L 92,42 L 92,60 L 59,60 L 59,146 L 41,146 L 41,60 L 8,60 L 8,42 L 41,42 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.5" />
                     </svg>
+                    <div id="prayerDarkTapToPlayHint" style="display:none; align-items:center; gap:6px; background:rgba(254,240,138,0.16); border:1px solid rgba(254,240,138,0.55); color:#fef08a; font-size:13px; font-weight:900; padding:6px 14px; border-radius:999px; cursor:pointer; margin-top:4px;">🔊 화면을 터치하면 기도음악이 재생됩니다</div>
                     <div style="position:absolute; left:0; right:0; bottom:4px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; box-sizing:border-box;">
                         <button type="button" onclick="event.stopPropagation(); togglePrayerDarkMode();" style="background:#1e293b; color:#fef08a; border:1.5px solid #475569; border-radius:999px; padding:7px 12px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">☀️ 밝은 화면</button>
                         <span id="dispPrayerDarkMinutes" style="font-size:15px; font-weight:1000; color:#dc2626; background:#fff1f2; border:1.5px solid #fecaca; padding:5px 12px; border-radius:999px; white-space:nowrap; line-height:1.15;">0분</span>
