@@ -4773,7 +4773,7 @@ let currentNoticeCategory = "clinic";
 const DEFAULT_NOTICES = [
     {
         id: 200, cat: "clinic", title: "📱 QR 바로 접수 안내 (방문·대기 없이 간편 접수)",
-        content: "의원 방문 시 안내 데스크에 비치된 QR코드를 스마트폰 카메라로 스캔하시면, 별도 종이 작성 없이 바로 방문 접수 및 단골의원 등록이 완료됩니다.\n\n1. 원내 데스크 또는 대기실의 [QR코드]를 스마트폰 카메라로 비춰주세요.\n2. 화면 상단 안내를 눌러 예톡 앱으로 이동하면 자동으로 단골의원 등록 및 접수가 진행됩니다.\n3. 접수 후 [고객접수] 및 [공지사항]에서 안내를 편리하게 확인하실 수 있습니다.",
+        content: "의원 방문 시 안내 데스크에 비치된 QR코드를 스마트폰 카메라로 스캔하시면, 별도 종이 작성 없이 바로 방문 접수 및 단골의원 등록이 완료됩니다.\n\n1회 접수후(QR포함)부터는 단골의원으로 저장되며 그후 본의원 앱에서 버튼 클릭 한번으로 바로 접수됩니다.\n\n1. 원내 데스크 또는 대기실의 [QR코드]를 스마트폰 카메라로 비춰주세요.\n2. 화면 상단 안내를 눌러 예톡 앱으로 이동하면 자동으로 단골의원 등록 및 접수가 진행됩니다.\n3. 접수 후 [고객접수] 및 [공지사항]에서 안내를 편리하게 확인하실 수 있습니다.",
         author: "전체 안내", time: "필독"
     },
     {
@@ -4817,6 +4817,14 @@ function getNoticePosts() {
             try { localStorage.setItem("yetalk_doctor_notices_board_v18", JSON.stringify(list)); } catch(e) {}
         }
         try { localStorage.setItem("yetalk_qr_notice_seeded_v1", "1"); } catch(e) {}
+    }
+    if (!localStorage.getItem("yetalk_qr_notice_v2_updated")) {
+        const idx200 = list.findIndex(p => Number(p.id) === 200);
+        if (idx200 >= 0 && !(list[idx200].content || "").includes("1회 접수후")) {
+            list[idx200].content = DEFAULT_NOTICES[0].content;
+            try { localStorage.setItem("yetalk_doctor_notices_board_v18", JSON.stringify(list)); } catch(e) {}
+        }
+        try { localStorage.setItem("yetalk_qr_notice_v2_updated", "1"); } catch(e) {}
     }
     return list;
 }
@@ -4939,7 +4947,7 @@ function openClinicNoticeDetail(id) {
                 ${escapeHtml(post.time || '최신')}
             </div>
             ${post.img ? `<div style="margin-bottom:16px;"><img src="${post.img}" style="width:100%; height:auto; border-radius:10px; display:block;"></div>` : ''}
-            <div style="font-size:15.5px; font-weight:700; color:#1e293b; line-height:1.75; white-space:pre-wrap; word-break:break-word;">${escapeHtml(post.content || post.body || '')}</div>
+            <div style="font-size:15.5px; font-weight:700; color:#1e293b; line-height:1.75; white-space:pre-wrap; word-break:break-word;">${escapeHtml(post.content || post.body || '').replace("1회 접수후(QR포함)부터는 단골의원으로 저장되며 그후 본의원 앱에서 버튼 클릭 한번으로 바로 접수됩니다.", '<span style="display:block; font-size:17.5px; font-weight:950; color:#0f172a; line-height:1.6;">1회 접수후(QR포함)부터는 단골의원으로 저장되며 그후 본의원 앱에서 버튼 클릭 한번으로 바로 접수됩니다.</span>')}</div>
 
             <!-- 충분한 빈 공간 -->
             <div style="min-height:160px; flex-shrink:0;"></div>
