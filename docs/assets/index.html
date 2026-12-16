@@ -27126,20 +27126,31 @@ window.openLiveWorshipView = openLiveWorshipView;
         stopDailyRepentPrayerAudio(true);
         const musicUrl = getActivePrayerMusicUrl(trackNum);
         const ytId = extractYouTubeVideoId(musicUrl);
+        const isInApp = !!window.AndroidBridge;
         const isUserGesture = !!fromTap || !!(window.event && window.event.isTrusted);
 
         if (ytId) {
-            let ytHost = document.getElementById("dailyRepentYtHost");
-            if (!ytHost) {
-                ytHost = document.createElement("div");
-                ytHost.id = "dailyRepentYtHost";
-                document.body.appendChild(ytHost);
+            const inlineBox = document.getElementById("prayerDarkInlineYtBox");
+            const isDarkOpen = document.getElementById("dailyRepentVictoryModal")?.classList.contains("prayer-dark-mode");
+            if (!isInApp && isDarkOpen && inlineBox) {
+                // 카톡 인앱 브라우저 등 모바일 웹에서는 유튜브 iframe 내부 ▶ 직접 터치가 100% 재생 보장
+                let ytHost = document.getElementById("dailyRepentYtHost");
+                if (ytHost) ytHost.innerHTML = "";
+                inlineBox.innerHTML = `<iframe id="dailyYtIframe" width="260" height="146" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1" style="width:260px; height:146px; border:0; border-radius:10px; display:block;" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+                setPrayerDarkUnlockHint(true);
+            } else {
+                if (inlineBox) inlineBox.innerHTML = "";
+                let ytHost = document.getElementById("dailyRepentYtHost");
+                if (!ytHost) {
+                    ytHost = document.createElement("div");
+                    ytHost.id = "dailyRepentYtHost";
+                    document.body.appendChild(ytHost);
+                }
+                ytHost.style.cssText = "display:block; width:240px; height:135px; opacity:0.01; pointer-events:none; position:fixed; right:0; bottom:0; z-index:1; overflow:hidden;";
+                ytHost.innerHTML = `<iframe id="dailyYtIframe" width="240" height="135" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
+                setPrayerDarkUnlockHint(!isInApp && !isUserGesture);
             }
-            // 브라우저가 비가시적(0~2px) 영상으로 판단해 자동재생 차단하지 않도록 정상 크기 + 투명 배경 배치
-            ytHost.style.cssText = "display:block; width:240px; height:135px; opacity:0.01; pointer-events:none; position:fixed; right:0; bottom:0; z-index:1; overflow:hidden;";
-            ytHost.innerHTML = `<iframe id="dailyYtIframe" width="240" height="135" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
             isDailyRepentPlaying = true;
-            setPrayerDarkUnlockHint(!isUserGesture);
             const sendPlayCmd = () => {
                 try {
                     const ifr = document.getElementById("dailyYtIframe");
@@ -28810,11 +28821,14 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
 
                 <!-- 🌟 [사용자 요청] 골방기도실: 십자가 중앙 상단 여유 배치 -->
-                <div id="prayerDarkCrossBox" onclick="setPrayerDarkUnlockHint(false); playPrayerMusicDirect((selectedPrayerTrack===2||selectedPrayerTrack===3)?selectedPrayerTrack:3, true);" style="display:none; flex:1; width:100%; min-height:280px; margin:8px 0; padding-bottom:12px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box; cursor:pointer;">
-                    <svg viewBox="0 0 100 150" style="width:140px; height:210px; margin-bottom:10px; filter:drop-shadow(0 0 18px rgba(250,204,21,0.55));">
+                <div id="prayerDarkCrossBox" style="display:none; flex:1; width:100%; min-height:280px; margin:8px 0; padding-bottom:12px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box;">
+                    <svg viewBox="0 0 100 150" style="width:130px; height:195px; margin-bottom:10px; filter:drop-shadow(0 0 18px rgba(250,204,21,0.55));">
                         <path d="M 41,4 L 59,4 L 59,42 L 92,42 L 92,60 L 59,60 L 59,146 L 41,146 L 41,60 L 8,60 L 8,42 L 41,42 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.5" />
                     </svg>
-                    <div id="prayerDarkTapToPlayHint" style="display:none; align-items:center; gap:6px; background:rgba(254,240,138,0.16); border:1px solid rgba(254,240,138,0.55); color:#fef08a; font-size:13px; font-weight:900; padding:6px 14px; border-radius:999px; cursor:pointer; margin-top:4px;">🔊 화면을 터치하면 기도음악이 재생됩니다</div>
+                    <div id="prayerDarkTapToPlayHint" style="display:none; flex-direction:column; align-items:center; gap:6px; margin-top:4px;">
+                        <span style="color:#fef08a; font-size:12.5px; font-weight:900;">🔊 아래 ▶ 버튼을 누르면 조용한 기도음악이 재생됩니다</span>
+                        <div id="prayerDarkInlineYtBox" style="border:1.5px solid rgba(254,240,138,0.45); border-radius:11px; overflow:hidden; background:#0f172a;"></div>
+                    </div>
                 </div>
 
                 <!-- 🌟 [사용자 요청] 라이브 기도 선택 시 기도제목 영역에 열리는 유튜브 영상 화면 (365 기도 운동 BRCM + 화면 고정 버튼) -->
