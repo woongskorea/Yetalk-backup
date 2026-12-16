@@ -5871,13 +5871,12 @@
             <div class="goodnews-text" id="gnText" style="padding:2px 2px 4px 2px; margin-top:2px; line-height:1.68; font-size:18px;">
                 “두려워하지 말라 내가 너와 함께 함이라 놀라지 말라 나는 네 하나님이 됨이라”
             </div>
-            <!-- 🌟 [사용자 요청] 말씀이 끝나고 세로폭 여유와 단정한 여백 배치 -->
-            <div style="display:flex; justify-content:center; margin-top:4px; margin-bottom:2px;">
-                <button type="button" class="btn-verse-circle" id="btnGoodnewsVerseAction" onclick="openGoodnewsMeditationModal()" title="말씀으로 예배 드리기 (터치 시 전체 성경 및 묵상)" style="background:#ffffff; border:2px solid #059669; color:#047857; font-size:14px; font-weight:950; padding:7px 18px; border-radius:24px; cursor:pointer; box-shadow:0 2px 6px rgba(5,150,105,0.18); display:inline-flex; align-items:center; gap:7px; transition:all 0.15s ease;">
-                    <span id="gnWorshipBadge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:12.5px; font-weight:950; padding:2.5px 8.5px; border-radius:10px; letter-spacing:-0.2px; white-space:nowrap;">말씀 예배</span>
-                    <span style="color:#94a3b8; font-weight:700;">—</span>
-                    <span id="gnRefText" style="color:#0f172a; font-weight:950; font-size:14.5px; letter-spacing:-0.2px;">이사야 41:10</span>
-                    <span style="color:#059669; font-weight:950; font-size:13px; margin-left:2px;">➔</span>
+            <!-- 🌟 [사용자 요청] 좌측 작은 말씀전달 네모 박스 + 우측 본문 장절 ➔ (말씀예배 제거해 공간 절약) -->
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px; margin-bottom:0;">
+                <button type="button" onclick="shareHourlyVerseKakao()" title="이 시간의 성경 시간대 말씀 카톡 전달" style="background:#fee500; border:1px solid #eab308; color:#3c1e1e; font-size:12px; font-weight:950; padding:6px 10px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; flex-shrink:0;">💬 말씀 전달</button>
+                <button type="button" class="btn-verse-circle" id="btnGoodnewsVerseAction" onclick="openGoodnewsMeditationModal()" title="성경 본문 보기" style="background:#ffffff; border:1.8px solid #059669; color:#047857; font-size:13.5px; font-weight:950; padding:5.5px 14px; border-radius:20px; cursor:pointer; box-shadow:0 2px 5px rgba(5,150,105,0.14); display:inline-flex; align-items:center; gap:5px; transition:all 0.15s ease; white-space:nowrap;">
+                    <span id="gnRefText" style="color:#0f172a; font-weight:950; font-size:14px; letter-spacing:-0.2px;">이사야 41:10</span>
+                    <span style="color:#059669; font-weight:950; font-size:13px;">➔</span>
                 </button>
             </div></article>
 
@@ -27654,6 +27653,53 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
     }
     window.sharePrayerDarkRoomKakao = sharePrayerDarkRoomKakao;
+
+    function shareHourlyVerseKakao() {
+        const slotTitle = (document.getElementById("dispBiblicalTimeHeader")?.innerText || "성경 시간대 말씀").trim();
+        const verseText = (document.getElementById("gnText")?.innerText || "").trim();
+        const refText = (document.getElementById("gnRefText")?.innerText || "").replace(/^\s*-\s*|\s*-\s*$/g, "").trim();
+        const shareUrl = "https://yetalk.cc/?store=1";
+        const storeUrl = "https://play.google.com/store/apps/details?id=com.yetalk.app";
+        const fullMsg = `📖 지금 이 시간의 성경 시간대 말씀\n[${slotTitle}]\n\n${verseText}\n- ${refText} -\n\n👉 예톡 플레이스토어 바로 열기:\n${shareUrl}`;
+
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(fullMsg).catch(() => {});
+            } else {
+                const ta = document.createElement("textarea");
+                ta.value = fullMsg;
+                ta.style.cssText = "position:fixed; left:-9999px; opacity:0;";
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand("copy"); } catch(e) {}
+                document.body.removeChild(ta);
+            }
+        } catch(e) {}
+
+        if (window.AndroidBridge && typeof window.AndroidBridge.shareToKakaoFriends === "function") {
+            window.AndroidBridge.shareToKakaoFriends(fullMsg);
+        } else {
+            const kakaoScheme = "kakaolink://send?text=" + encodeURIComponent(fullMsg);
+            window.location.href = kakaoScheme;
+            setTimeout(() => {
+                if (navigator.share) {
+                    navigator.share({
+                        title: `이 시간의 성경 시간대 말씀 - ${refText}`,
+                        text: fullMsg,
+                        url: shareUrl
+                    }).catch(() => {
+                        window.open(storeUrl, "_blank");
+                    });
+                } else {
+                    window.open(storeUrl, "_blank");
+                }
+            }, 650);
+        }
+        if (typeof showToast === "function") {
+            showToast("📋 이 시간의 성경 시간대 말씀이 복사되어 카카오톡으로 연결됩니다!");
+        }
+    }
+    window.shareHourlyVerseKakao = shareHourlyVerseKakao;
 
     (function checkUrlOpenPrayerDark() {
         const runOpen = () => {
