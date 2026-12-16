@@ -3175,21 +3175,26 @@
             const cName = entry.clinicName;
             const it = entry.item;
             const safeClinic = cName.replace(/'/g, "\\'");
-            const safeId = (it.id || "").replace(/'/g, "\\'");
             const cleanType = stripNoticeEmojis(it.type || "예약");
             const cleanMemo = stripNoticeEmojis(it.memo || "");
+            const rawEta = String(it.eta || "").trim();
+            const etaText = rawEta
+                ? (rawEta.includes("예약") ? rawEta : (rawEta.includes("도착") ? `${rawEta} 예약` : `${rawEta} 도착 예약`))
+                : "도착 예약";
+            const timeBadgeText = it.time ? `🕒 ${it.time} 접수` : "도착 예약";
+            const subLine = [it.time ? `접수 ${it.time}` : cleanType, cleanMemo].filter(Boolean).join(" · ");
 
-            const rightBtn = it.arrived
-                ? `<button type="button" disabled style="background:#dcfce7; border:1.5px solid #16a34a; color:#15803d; border-radius:10px; padding:9px 11px; font-size:12.5px; font-weight:950; white-space:nowrap; flex-shrink:0;">도착 체크 완료</button>`
-                : `<button type="button" onclick="checkArrivalFromMain('${safeClinic}', '${safeId}')" style="background:#FEE500; border:1.5px solid #eab308; color:#1e1b18; border-radius:10px; padding:9px 11px; font-size:12.5px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">의원도착후 체크</button>`;
+            const rightBadge = it.arrived
+                ? `<span style="background:#dcfce7; border:1.5px solid #16a34a; color:#15803d; border-radius:10px; padding:8px 10px; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0;">도착 체크 완료</span>`
+                : `<span style="background:#eff6ff; border:1.5px solid #bfdbfe; color:#1d4ed8; border-radius:10px; padding:8px 10px; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0;">${timeBadgeText}</span>`;
 
             return `
-                <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:11px 12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 2px 6px rgba(15,23,42,0.03);">
-                    <div onclick="openClinicReserveFullscreen('', '${safeClinic}')" style="min-width:0; flex:1; cursor:pointer;">
-                        <div style="font-size:14.5px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cName} · ${it.eta}</div>
-                        <div style="font-size:12.5px; font-weight:700; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px;">${cleanType} · ${cleanMemo}</div>
+                <div onclick="openClinicReserveFullscreen('', '${safeClinic}')" style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:11px 12px; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow:0 2px 6px rgba(15,23,42,0.03); cursor:pointer;">
+                    <div style="min-width:0; flex:1;">
+                        <div style="font-size:14.5px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${cName} · ${etaText}</div>
+                        <div style="font-size:12.5px; font-weight:700; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:3px;">${subLine}</div>
                     </div>
-                    ${rightBtn}
+                    ${rightBadge}
                 </div>
             `;
         }).join("");
