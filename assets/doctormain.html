@@ -1671,9 +1671,12 @@
                         정회원
                     </button>
                 </div>
-                <a href="tel:051-633-2478" id="linkClinicPhone" onclick="event.stopPropagation();" style="font-size:11.5px; font-weight:900; color:#0284c7; text-decoration:none; display:inline-flex; align-items:center; gap:2px; white-space:nowrap;">
-                    <span>📞</span> <span id="dispClinicPhone">051-633-2478</span>
-                </a>
+                <div style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" onclick="inviteToThisClinic()" title="본인 의원 초청하기" style="width:28px; height:28px; border-radius:50%; background:linear-gradient(135deg,#e0f2fe,#bae6fd); border:1.5px solid #38bdf8; color:#0369a1; font-size:10px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; padding:0; line-height:1;">초청</button>
+                    <a href="tel:051-633-2478" id="linkClinicPhone" onclick="event.stopPropagation();" style="font-size:11.5px; font-weight:900; color:#0284c7; text-decoration:none; display:inline-flex; align-items:center; gap:2px; white-space:nowrap;">
+                        <span>📞</span> <span id="dispClinicPhone">051-633-2478</span>
+                    </a>
+                </div>
             </div>
         </div>
     </header>
@@ -3702,6 +3705,49 @@ function updateClinicBrandDisplay() {
     if (phoneEl) phoneEl.innerText = phone;
     const phoneLink = document.getElementById("linkClinicPhone");
     if (phoneLink) phoneLink.href = "tel:" + phone.replace(/[^0-9]/g, '');
+}
+
+function inviteToThisClinic() {
+    const clinicName = (document.getElementById("dispClinicTitle")?.innerText || localStorage.getItem("yetalkDoctorName") || "단골의원").trim();
+    const inviteUrl = "https://yetalk.cc/clinic_invite.html";
+    const storeUrl = "https://play.google.com/store/apps/details?id=com.yetalk.app";
+    const fullMsg = `플레이스토어에서 예톡 검색 후 ${clinicName} 가입하시면 됩니다.\n\n${inviteUrl}`;
+    try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(fullMsg).catch(() => {});
+        } else {
+            const ta = document.createElement("textarea");
+            ta.value = fullMsg;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand("copy"); } catch(e) {}
+            document.body.removeChild(ta);
+        }
+    } catch(e) {}
+    if (window.AndroidBridge && typeof window.AndroidBridge.shareToKakaoFriends === "function") {
+        window.AndroidBridge.shareToKakaoFriends(fullMsg);
+    } else {
+        const kakaoScheme = "kakaolink://send?text=" + encodeURIComponent(fullMsg);
+        window.location.href = kakaoScheme;
+        setTimeout(() => {
+            if (navigator.share) {
+                navigator.share({
+                    title: `${clinicName} - 예톡`,
+                    text: fullMsg,
+                    url: inviteUrl
+                }).catch(() => {
+                    window.open(storeUrl, "_blank");
+                });
+            } else {
+                window.open(storeUrl, "_blank");
+            }
+        }, 650);
+    }
+    if (typeof showToast === "function") {
+        showToast("📋 초대글이 복사되어 카카오톡/플레이스토어로 연결됩니다!");
+    }
 }
 
 function promptChangeClinicInfo() {
