@@ -6863,41 +6863,65 @@ function loadClinicInquiryList() {
         clinicInquiryList = deduped;
         try { localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(clinicInquiryList)); } catch(e) {}
     }
-    if (clinicInquiryList.length === 0 && typeof isModelTemplateClinic === "function" && isModelTemplateClinic()) {
-        const todayStr = new Date().toISOString().slice(0, 10);
+    const isOld3ModelOnly = clinicInquiryList.length > 0 && clinicInquiryList.every(x => String(x.id || "").startsWith("model_live_")) && clinicInquiryList.length <= 3;
+    if ((clinicInquiryList.length === 0 || isOld3ModelOnly) && typeof isModelTemplateClinic === "function" && isModelTemplateClinic()) {
+        const fmtD = (offsetDays) => {
+            const d = new Date(Date.now() + offsetDays * 86400000);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        };
+        const todayStr = fmtD(0);
+        const tomorrowStr = fmtD(1);
+        const day2Str = fmtD(2);
         clinicInquiryList = [
             {
-                id: "model_live_1",
-                name: "김민수",
-                phone: "010-2345-6789",
-                date: todayStr,
-                time: "방금 전",
-                part: "지금 접수 (약 10분 후)",
-                memo: "약 10분 후 방문 예정 · 일반 감기/목 따가움",
-                status: "대기중",
-                isDone: false
+                id: "model_live_1", name: "이서연", phone: "010-3456-7890", date: todayStr, time: "09:40",
+                part: "의원 도착 확인", content: "도착 후 의원 도착 확인 완료 · 대기실 대기중",
+                isArrival: true, status: "도착", isDone: false
             },
             {
-                id: "model_live_2",
-                name: "이서연",
-                phone: "010-3456-7890",
-                date: todayStr,
-                time: "3분 전",
-                part: "의원 도착 확인",
-                memo: "도착 후 의원 도착 확인 완료 · 대기실 대기중",
-                status: "대기중",
-                isDone: false
+                id: "model_live_2", name: "김민수", phone: "010-2345-6789", date: todayStr, time: "10:05",
+                part: "지금 접수 (약 10분 후)", content: "약 10분 후 방문 예정 · 일반 감기/목 따가움",
+                status: "대기중", isDone: false
             },
             {
-                id: "model_live_3",
-                name: "박준호",
-                phone: "010-4567-8901",
-                date: todayStr,
-                time: "10분 전",
-                part: "오늘 16시 30분 예약 희망",
-                memo: "보톡스·피부 맞춤 상담 희망",
-                status: "대기중",
-                isDone: false
+                id: "model_live_3", name: "정하은", phone: "010-5512-3344", date: todayStr, time: "10:30",
+                part: "지금 접수 (약 30분 후)", content: "약 30분 후 방문 예정 · 내과 건강검진 결과 상담",
+                status: "대기중", isDone: false
+            },
+            {
+                id: "model_live_4", name: "윤서준", phone: "010-7788-9900", date: todayStr, time: "11:20",
+                part: "전화예약", content: "간호사 전화 예약 · 일반 내과 진료 및 처방",
+                status: "대기중", isDone: false
+            },
+            {
+                id: "model_live_5", name: "박준호", phone: "010-4567-8901", date: todayStr, time: "14:30",
+                part: "오늘 14시 30분 예약 희망", content: "보톡스·피부 맞춤 상담 희망",
+                status: "대기중", isDone: false
+            },
+            {
+                id: "model_live_6", name: "최도윤", phone: "010-6622-1188", date: todayStr, time: "09:10",
+                part: "사전예약", content: "독감 예방접종 및 컨디션 체크 완료",
+                status: "완료", isDone: true
+            },
+            {
+                id: "model_live_7", name: "강지우", phone: "010-8899-2211", date: tomorrowStr, time: "10:00",
+                part: "사전예약", content: "내일 오전 · 필러 및 피부 탄력 맞춤 상담",
+                status: "대기중", isDone: false
+            },
+            {
+                id: "model_live_8", name: "한소희", phone: "010-3311-4455", date: tomorrowStr, time: "15:00",
+                part: "전화예약", content: "간호사 전화 예약 · 피부 트러블 진정 케어",
+                status: "대기중", isDone: false
+            },
+            {
+                id: "model_live_9", name: "송민재", phone: "010-9900-1234", date: day2Str, time: "10:30",
+                part: "사전예약", content: "혈압·혈당 정기 진료 및 약 처방",
+                status: "대기중", isDone: false
+            },
+            {
+                id: "model_live_10", name: "오수진", phone: "010-2244-6688", date: day2Str, time: "16:00",
+                part: "사전예약", content: "보톡스 리터치 및 시술 안내 문의",
+                status: "대기중", isDone: false
             }
         ];
     }
@@ -7200,6 +7224,52 @@ function toggleShowAllClinicInquiries() {
 }
 window.toggleShowAllClinicInquiries = toggleShowAllClinicInquiries;
 
+let clinicInquiryDateFilter = "all"; // "all" | "today" | "tomorrow" | "YYYY-MM-DD"
+function filterClinicInquiriesByDate(val) {
+    clinicInquiryDateFilter = val || "all";
+    renderClinicInquiryList();
+}
+function toggleNursePhoneReserveForm() {
+    const box = document.getElementById("nursePhoneReserveBox");
+    if (!box) return;
+    const willOpen = (box.style.display === "none" || !box.style.display);
+    box.style.display = willOpen ? "flex" : "none";
+    if (willOpen) {
+        const dEl = document.getElementById("inpNurseResDate");
+        const tEl = document.getElementById("inpNurseResTime");
+        if (dEl && !dEl.value) dEl.value = new Date().toISOString().slice(0, 10);
+        if (tEl && !tEl.value) tEl.value = "10:00";
+        document.getElementById("inpNurseResName")?.focus();
+    }
+}
+function submitNursePhoneReservation() {
+    const name = (document.getElementById("inpNurseResName")?.value || "").trim();
+    const phone = (document.getElementById("inpNurseResPhone")?.value || "").trim();
+    const date = (document.getElementById("inpNurseResDate")?.value || new Date().toISOString().slice(0, 10)).trim();
+    const time = (document.getElementById("inpNurseResTime")?.value || "10:00").trim();
+    const memo = (document.getElementById("inpNurseResMemo")?.value || "").trim();
+    if (!name) {
+        alert("환자 성함을 입력해 주세요.");
+        document.getElementById("inpNurseResName")?.focus();
+        return;
+    }
+    clinicInquiryList.unshift({
+        id: "nurse_" + Date.now(),
+        name: name,
+        phone: phone || "전화예약",
+        date: date,
+        time: time,
+        part: "전화예약",
+        content: memo || "간호사 직접 전화 예약 접수",
+        status: "대기중",
+        isDone: false
+    });
+    saveClinicInquiryList();
+    clinicInquiryDateFilter = "all";
+    renderClinicInquiryList();
+    showToast(`📞 [${name}] 님 ${date} ${time} 전화예약이 등록되었습니다.`);
+}
+
 function renderClinicInquiryList() {
     try { renderPcNurseLiveList(true); } catch(e) {}
     const wrapper = document.getElementById("secReserveCheckMainWrapper");
@@ -7226,6 +7296,15 @@ function renderClinicInquiryList() {
         return `${m[1]}.${m[2]}.${m[3]} (${days[d.getDay()]})`;
     };
 
+    const todayKey = (() => {
+        const n = new Date();
+        return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+    })();
+    const tomorrowKey = (() => {
+        const n = new Date(Date.now() + 86400000);
+        return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+    })();
+
     // 🌟 [사용자 요청] 예약·접수 날짜별 구분 정렬 (날짜순 -> 시간순)
     const sortedInquiries = [...clinicInquiryList].sort((a, b) => {
         const dA = getInquiryDateKey(a);
@@ -7238,35 +7317,68 @@ function renderClinicInquiryList() {
 
     // 🌟 [사용자 요청] 진료 완료된 환자는 대기 목록에서 즉시 사라지게 처리
     const waitingList = sortedInquiries.filter(i => !(i.isDone || i.status === "완료"));
-    const displayedList = showAllClinicInquiries ? sortedInquiries : waitingList;
+    let displayedList = showAllClinicInquiries ? sortedInquiries : waitingList;
+    if (clinicInquiryDateFilter === "today") {
+        displayedList = displayedList.filter(i => getInquiryDateKey(i) === todayKey);
+    } else if (clinicInquiryDateFilter === "tomorrow") {
+        displayedList = displayedList.filter(i => getInquiryDateKey(i) === tomorrowKey);
+    } else if (/^\d{4}-\d{2}-\d{2}$/.test(clinicInquiryDateFilter)) {
+        displayedList = displayedList.filter(i => getInquiryDateKey(i) === clinicInquiryDateFilter);
+    }
 
     // 상단 탭 뱃지(badgeNavWaitingCount)에 대기 중인 환자 수만 정확하게 동기화
     const badge = document.getElementById("badgeNavWaitingCount");
     if (badge) badge.innerText = waitingList.length;
 
     const soundMuted = isClinicSoundMuted();
+    const calVal = /^\d{4}-\d{2}-\d{2}$/.test(clinicInquiryDateFilter) ? clinicInquiryDateFilter : "";
     let html = `
-        <div style="padding:4px 4px 120px 4px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1.5px solid #e0f2fe; padding-bottom:6px; gap:6px; flex-wrap:wrap;">
-                <strong style="font-size:15px; font-weight:950; color:#0f172a; letter-spacing:-0.3px;">⚡ 오늘 실시간 접수 및 예약현황</strong>
-                <div style="display:flex; align-items:center; gap:5px;">
-                    <button type="button" id="btnMobileClinicSoundToggle" onclick="toggleClinicSoundMute()" style="font-size:11px; font-weight:900; padding:3px 8px; border-radius:6px; cursor:pointer; border:1.2px solid ${soundMuted ? '#cbd5e1' : '#93c5fd'}; background:${soundMuted ? '#f1f5f9' : '#eff6ff'}; color:${soundMuted ? '#64748b' : '#1d4ed8'};">
-                        ${soundMuted ? '🔇 음소거' : '🔊 딩동 ON'}
+        <div style="padding:4px 2px 120px 2px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; border-bottom:1.5px solid #e0f2fe; padding-bottom:6px; gap:6px; flex-wrap:nowrap;">
+                <strong style="font-size:14.5px; font-weight:950; color:#0f172a; letter-spacing:-0.4px; white-space:nowrap;">⚡ 실시간 접수·예약</strong>
+                <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
+                    <button type="button" id="btnMobileClinicSoundToggle" onclick="toggleClinicSoundMute()" style="font-size:11px; font-weight:900; padding:4px 7px; border-radius:6px; cursor:pointer; border:1.2px solid ${soundMuted ? '#cbd5e1' : '#93c5fd'}; background:${soundMuted ? '#f1f5f9' : '#eff6ff'}; color:${soundMuted ? '#64748b' : '#1d4ed8'}; white-space:nowrap;">
+                        ${soundMuted ? '🔇 음소거' : '🔊 딩동'}
                     </button>
-                    <button type="button" onclick="playClinicDingDongSound(true); showToast('🔔 딩동 알림음 테스트');" style="font-size:11px; font-weight:900; padding:3px 7px; border-radius:6px; cursor:pointer; border:1.2px solid #fde047; background:#fefce8; color:#854d0e;" title="딩동 소리 테스트">
-                        🔔
-                    </button>
-                    <button type="button" onclick="toggleShowAllClinicInquiries()" style="font-size:12px; font-weight:900; color:#0284c7; background:#ffffff; border:1.2px solid #bae6fd; padding:3px 9px; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:3px;" title="대기 환자 및 전체 환자 보기 토글">
-                        <span>${showAllClinicInquiries ? `전체 ${sortedInquiries.length}건 (대기만 보기 ▲)` : `오늘 대기 ${waitingList.length}건 (전체보기 ▼)`}</span>
+                    <button type="button" onclick="toggleShowAllClinicInquiries()" style="font-size:11.5px; font-weight:900; color:#0284c7; background:#ffffff; border:1.2px solid #bae6fd; padding:4px 8px; border-radius:6px; cursor:pointer; white-space:nowrap;">
+                        ${showAllClinicInquiries ? `전체 ${sortedInquiries.length}건 ▲` : `대기 ${waitingList.length}건 ▼`}
                     </button>
                 </div>
             </div>
+
+            <!-- 📅 달력 · 날짜 필터 & 📞 간호사 전화예약 등록 바 (한 줄 고정) -->
+            <div style="display:flex; align-items:center; gap:5px; overflow-x:auto; padding-bottom:6px; margin-bottom:6px; -webkit-overflow-scrolling:touch;">
+                <button type="button" onclick="filterClinicInquiriesByDate('all')" style="height:32px; padding:0 10px; border-radius:8px; border:1.5px solid ${clinicInquiryDateFilter==='all'?'#0284c7':'#cbd5e1'}; background:${clinicInquiryDateFilter==='all'?'#0284c7':'#ffffff'}; color:${clinicInquiryDateFilter==='all'?'#ffffff':'#334155'}; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0; cursor:pointer;">전체</button>
+                <button type="button" onclick="filterClinicInquiriesByDate('today')" style="height:32px; padding:0 10px; border-radius:8px; border:1.5px solid ${clinicInquiryDateFilter==='today'?'#0284c7':'#cbd5e1'}; background:${clinicInquiryDateFilter==='today'?'#0284c7':'#ffffff'}; color:${clinicInquiryDateFilter==='today'?'#ffffff':'#334155'}; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0; cursor:pointer;">오늘</button>
+                <button type="button" onclick="filterClinicInquiriesByDate('tomorrow')" style="height:32px; padding:0 10px; border-radius:8px; border:1.5px solid ${clinicInquiryDateFilter==='tomorrow'?'#0284c7':'#cbd5e1'}; background:${clinicInquiryDateFilter==='tomorrow'?'#0284c7':'#ffffff'}; color:${clinicInquiryDateFilter==='tomorrow'?'#ffffff':'#334155'}; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0; cursor:pointer;">내일</button>
+                <input type="date" id="inpReserveCheckCalendar" value="${calVal}" onchange="filterClinicInquiriesByDate(this.value)" style="height:32px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12px; font-weight:850; color:#0f172a; background:#ffffff; flex-shrink:0;">
+                <button type="button" onclick="toggleNursePhoneReserveForm()" style="height:32px; padding:0 10px; border-radius:8px; border:none; background:#15803d; color:#ffffff; font-size:12px; font-weight:950; white-space:nowrap; flex-shrink:0; cursor:pointer;">📞 전화예약 등록</button>
+            </div>
+
+            <!-- 📞 간호사 직접 전화예약 입력 폼 -->
+            <div id="nursePhoneReserveBox" style="display:none; flex-direction:column; gap:8px; background:#f0fdf4; border:1.5px solid #86efac; border-radius:12px; padding:12px; margin-bottom:10px;">
+                <div style="font-size:13.5px; font-weight:950; color:#15803d;">📞 간호사 전화예약 직접 입력</div>
+                <div style="display:flex; gap:6px;">
+                    <input type="text" id="inpNurseResName" placeholder="환자 이름" style="flex:1; min-width:0; height:38px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:13.5px; font-weight:800; background:#ffffff;">
+                    <input type="tel" id="inpNurseResPhone" placeholder="전화번호 (선택)" style="flex:1.1; min-width:0; height:38px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:13.5px; font-weight:800; background:#ffffff;">
+                </div>
+                <div style="display:flex; gap:6px;">
+                    <input type="date" id="inpNurseResDate" style="flex:1.2; min-width:0; height:38px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 8px; font-size:13px; font-weight:800; background:#ffffff;">
+                    <input type="time" id="inpNurseResTime" style="flex:1; min-width:0; height:38px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 8px; font-size:13px; font-weight:800; background:#ffffff;">
+                </div>
+                <input type="text" id="inpNurseResMemo" placeholder="진료 과목 또는 상담 메모" style="width:100%; height:38px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:13px; box-sizing:border-box; background:#ffffff;">
+                <div style="display:flex; gap:6px;">
+                    <button type="button" onclick="toggleNursePhoneReserveForm()" style="flex:1; height:38px; border:1px solid #cbd5e1; border-radius:8px; background:#ffffff; color:#475569; font-size:13px; font-weight:900; cursor:pointer;">취소</button>
+                    <button type="button" onclick="submitNursePhoneReservation()" style="flex:2; height:38px; border:none; border-radius:8px; background:#15803d; color:#ffffff; font-size:13.5px; font-weight:950; cursor:pointer;">예약 등록하기</button>
+                </div>
+            </div>
+
             <div id="clinicInquiryListContainer" style="display:flex; flex-direction:column;">
     `;
 
     if (displayedList.length === 0) {
         html += `<div style="text-align:center; padding:24px 12px; color:#94a3b8; font-size:13.5px; font-weight:750; background:#f8fafc; border-radius:10px; margin-top:8px;">
-            ${showAllClinicInquiries ? '오늘 등록된 예약 및 접수 내역이 없습니다.' : '현재 대기 중인 환자가 없습니다. (모든 진료 완료)'}
+            ${showAllClinicInquiries ? '선택한 날짜에 등록된 예약 및 접수 내역이 없습니다.' : '현재 대기 중인 환자가 없습니다.'}
         </div>`;
     } else {
         let lastDateKey = "";
@@ -7275,7 +7387,7 @@ function renderClinicInquiryList() {
             if (dateKey !== lastDateKey) {
                 lastDateKey = dateKey;
                 html += `
-                    <div style="margin-top:10px; margin-bottom:2px; padding:5px 10px; background:#f1f5f9; border-left:3.5px solid #0284c7; border-radius:4px; font-size:12.5px; font-weight:950; color:#0f172a; display:flex; align-items:center; gap:5px;">
+                    <div style="margin-top:10px; margin-bottom:2px; padding:5px 10px; background:#f1f5f9; border-left:3.5px solid #0284c7; border-radius:4px; font-size:12.5px; font-weight:950; color:#0f172a; display:flex; align-items:center; gap:5px; white-space:nowrap;">
                         <span>📅</span><span>${escapeHtml(formatInquiryDateHeader(dateKey))}</span>
                     </div>
                 `;
@@ -7293,56 +7405,48 @@ function renderClinicInquiryList() {
             const typeBadgeBg = isDone ? "#f8fafc" : (isArrived ? "#f1f5f9" : "#eff6ff");
             const typeBadgeColor = isDone ? "#64748b" : (isArrived ? "#000000" : "#1d4ed8");
             const typeBadgeBorder = isDone ? "#cbd5e1" : (isArrived ? "#000000" : "#3b82f6");
-            const typeBadgeText = isDone ? "✅ 진료완료" : (isArrived ? "⚡ 즉시도착" : "📅 사전예약");
+            const typeBadgeText = isDone ? "✅ 완료" : (isArrived ? "⚡ 도착" : (item.part === "전화예약" ? "📞 전화" : "📅 예약"));
 
             html += `
-                <div style="padding:11px 4px; border-bottom:1.5px solid #e2e8f0; display:flex; flex-direction:column; gap:6px; background:${isDone ? '#f8fafc' : (isArrived ? '#fafafa' : '#ffffff')}; opacity:${isDone ? 0.65 : 1};">
-                    <!-- 1줄: [시간대] + 환자명 + 전화번호 + [구분 배지] -->
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-                        <div style="display:flex; align-items:center; gap:7px; min-width:0; overflow:hidden;">
-                            <span style="font-size:11.5px; color:${timeBadgeColor}; background:${timeBadgeBg}; border:1.5px solid ${timeBadgeBorder}; padding:2px 7px; border-radius:6px; font-weight:950; white-space:nowrap;">
-                                🕒 ${escapeHtml(dispTime)}
+                <div style="padding:11px 4px; border-bottom:1.5px solid #e2e8f0; display:flex; flex-direction:column; gap:7px; background:${isDone ? '#f8fafc' : (isArrived ? '#fafafa' : '#ffffff')}; opacity:${isDone ? 0.65 : 1};">
+                    <!-- 1줄: [시간] + 환자명 + 전화번호 + [구분 배지] (모두 한 줄 고정) -->
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-nowrap:nowrap;">
+                        <div style="display:flex; align-items:center; gap:6px; min-width:0; overflow:hidden;">
+                            <span style="font-size:11.5px; color:${timeBadgeColor}; background:${timeBadgeBg}; border:1.5px solid ${timeBadgeBorder}; padding:2px 6px; border-radius:6px; font-weight:950; white-space:nowrap; flex-shrink:0;">
+                                ${escapeHtml(dispTime)}
                             </span>
-                            <strong style="font-size:16px; font-weight:950; color:${nameColor}; white-space:nowrap; letter-spacing:-0.3px;">
-                                👤 ${escapeHtml(item.name)}
+                            <strong style="font-size:15.5px; font-weight:950; color:${nameColor}; white-space:nowrap; flex-shrink:0;">
+                                ${escapeHtml(item.name)}
                             </strong>
-                            <a href="tel:${cleanPhone}" onclick="event.stopPropagation();" style="font-size:12px; color:#64748b; font-weight:800; text-decoration:none; white-space:nowrap;">${escapeHtml(item.phone)}</a>
+                            <a href="tel:${cleanPhone}" onclick="event.stopPropagation();" style="font-size:12px; color:#64748b; font-weight:800; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.phone)}</a>
                         </div>
-                        <div style="flex-shrink:0; display:flex; align-items:center; gap:4px;">
-                            <span style="font-size:11.5px; font-weight:950; padding:2px 8px; border-radius:6px; background:${typeBadgeBg}; color:${typeBadgeColor}; border:1.5px solid ${typeBadgeBorder}; white-space:nowrap; box-shadow:0 1px 4px rgba(0,0,0,0.06);">
-                                ${typeBadgeText}
-                            </span>
+                        <span style="font-size:11.5px; font-weight:950; padding:2px 7px; border-radius:6px; background:${typeBadgeBg}; color:${typeBadgeColor}; border:1.5px solid ${typeBadgeBorder}; white-space:nowrap; flex-shrink:0;">
+                            ${typeBadgeText}
+                        </span>
+                    </div>
+
+                    <!-- 2줄: 전화 / 문자 / 진료완료 / 상세 (한 줄 고정, 두 줄 꺾임 없음) -->
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:nowrap;">
+                        <div style="display:flex; align-items:center; gap:4px; flex-wrap:nowrap;">
+                            <a href="tel:${cleanPhone}" style="height:29px; padding:0 9px; background:#ffffff; border:1.2px solid #cbd5e1; color:#0284c7; text-decoration:none; font-size:12px; font-weight:900; border-radius:6px; display:inline-flex; align-items:center; white-space:nowrap;">📞 전화</a>
+                            <a href="sms:${cleanPhone}" style="height:29px; padding:0 9px; background:#ffffff; border:1.2px solid #cbd5e1; color:#475569; text-decoration:none; font-size:12px; font-weight:900; border-radius:6px; display:inline-flex; align-items:center; white-space:nowrap;">✉️ 문자</a>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:4px; flex-wrap:nowrap;">
+                            ${!isDone ? `
+                                <button type="button" onclick="markPcNurseItemDone('${item.id}')" style="height:29px; padding:0 9px; background:#ffffff; color:#15803d; border:1.2px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">🟢 진료완료</button>
+                            ` : `<span style="font-size:11.5px; color:#94a3b8; font-weight:850; background:#f8fafc; border:1px solid #e2e8f0; padding:3px 7px; border-radius:5px; white-space:nowrap;">✅ 완료</span>`}
+                            <button type="button" onclick="toggleInqDetailCard('${item.id}')" id="btnInqToggle_${item.id}" style="height:29px; padding:0 8px; background:#ffffff; border:1.2px solid #cbd5e1; color:#64748b; font-size:12px; font-weight:900; border-radius:6px; cursor:pointer; white-space:nowrap;">상세 ▼</button>
                         </div>
                     </div>
 
-                    <!-- 2줄: 전화 / 문자 / 답변 / 진료완료 / 상세 버튼 (바탕 흰색, 1px 큰 글씨, 부드러운 테두리) -->
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; margin-top:2px;">
-                        <div style="display:flex; align-items:center; gap:5px; flex-wrap:nowrap;">
-                            <a href="tel:${cleanPhone}" style="height:28px; padding:0 10px; background:#ffffff; border:1.2px solid #cbd5e1; color:#0284c7; text-decoration:none; font-size:12.5px; font-weight:850; border-radius:6px; display:inline-flex; align-items:center; gap:3px;" title="전화">
-                                📞 전화
-                            </a>
-                            <a href="sms:${cleanPhone}" style="height:28px; padding:0 10px; background:#ffffff; border:1.2px solid #cbd5e1; color:#475569; text-decoration:none; font-size:12.5px; font-weight:850; border-radius:6px; display:inline-flex; align-items:center; gap:3px;" title="문자">
-                                ✉️ 문자
-                            </a>
-                            <button type="button" onclick="openInquiryFullscreenReplyModal('${item.id}')" style="height:28px; padding:0 10px; background:#ffffff; border:1.2px solid #cbd5e1; color:#0369a1; font-size:12.5px; font-weight:850; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; gap:3px;" title="답변">
-                                ✏️ 답변
-                            </button>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:5px;">
-                            ${!isDone ? `
-                                <button type="button" onclick="markPcNurseItemDone('${item.id}')" style="height:28px; padding:0 10px; background:#ffffff; color:#15803d; border:1.2px solid #cbd5e1; border-radius:6px; font-size:12.5px; font-weight:850; cursor:pointer; display:inline-flex; align-items:center; gap:2px;">
-                                    🟢 진료완료
-                                </button>
-                            ` : `<span style="font-size:12px; color:#94a3b8; font-weight:850; background:#f8fafc; border:1px solid #e2e8f0; padding:2px 7px; border-radius:5px;">✅ 완료</span>`}
-                            <button type="button" onclick="toggleInqDetailCard('${item.id}')" id="btnInqToggle_${item.id}" style="height:28px; padding:0 8px; background:#ffffff; border:1.2px solid #cbd5e1; color:#64748b; font-size:12.5px; font-weight:850; border-radius:6px; cursor:pointer; white-space:nowrap;">
-                                상세 ▼
-                            </button>
-                        </div>
-                    </div>
+                    <!-- 3줄: 답변을 아래로 분리 (누르면 세로로 크게 전체화면 답변창 오픈) -->
+                    <button type="button" onclick="openInquiryFullscreenReplyModal('${item.id}')" style="width:100%; text-align:left; padding:8px 11px; background:${item.reply ? '#f0fdf4' : '#f8fafc'}; border:1.2px solid ${item.reply ? '#86efac' : '#cbd5e1'}; border-radius:8px; color:${item.reply ? '#15803d' : '#0369a1'}; font-size:12.5px; font-weight:850; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        ${item.reply ? `✅ 답변완료: ${escapeHtml(item.reply)}` : '✏️ 답변 작성하기 (터치하면 크게 열림)'}
+                    </button>
 
                     <!-- 진료내용 상세 (토글) -->
-                    <div id="inqDetailReplyBox_${item.id}" style="display:none; flex-direction:column; gap:4px; margin-top:3px; padding:8px 10px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; font-size:12px; color:#334155;">
-                        <div><b>[진료/문의내용]:</b> ${escapeHtml(item.content)}</div>
+                    <div id="inqDetailReplyBox_${item.id}" style="display:none; flex-direction:column; gap:4px; padding:8px 10px; background:#f8fafc; border-radius:8px; border:1px solid #e2e8f0; font-size:12.5px; color:#334155;">
+                        <div><b>[진료/문의내용]:</b> ${escapeHtml(item.content || item.memo || '')}</div>
                         ${item.reply ? `<div style="color:#15803d; margin-top:2px;"><b>[원내 답변]:</b> ${escapeHtml(item.reply)}</div>` : ''}
                     </div>
                 </div>
