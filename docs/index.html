@@ -27122,25 +27122,34 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (hint) hint.style.display = show ? "inline-flex" : "none";
     }
 
-    function playPrayerMusicDirect(trackNum) {
+    function playPrayerMusicDirect(trackNum, fromTap) {
         stopDailyRepentPrayerAudio(true);
         const musicUrl = getActivePrayerMusicUrl(trackNum);
         const ytId = extractYouTubeVideoId(musicUrl);
-        const isUserGesture = !!(window.event && window.event.isTrusted);
+        const isUserGesture = !!fromTap || !!(window.event && window.event.isTrusted);
 
         if (ytId) {
             let ytHost = document.getElementById("dailyRepentYtHost");
             if (!ytHost) {
                 ytHost = document.createElement("div");
                 ytHost.id = "dailyRepentYtHost";
-                ytHost.style.cssText = "width:2px; height:2px; opacity:0.001; pointer-events:none; position:fixed; right:0; bottom:0; overflow:hidden;";
                 document.body.appendChild(ytHost);
-            } else {
-                ytHost.style.cssText = "width:2px; height:2px; opacity:0.001; pointer-events:none; position:fixed; right:0; bottom:0; overflow:hidden;";
             }
-            ytHost.innerHTML = `<iframe id="dailyYtIframe" width="200" height="200" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1" frameborder="0" allow="autoplay; encrypted-media"></iframe>`;
+            // 브라우저가 비가시적(0~2px) 영상으로 판단해 자동재생 차단하지 않도록 정상 크기 + 투명 배경 배치
+            ytHost.style.cssText = "display:block; width:240px; height:135px; opacity:0.01; pointer-events:none; position:fixed; right:0; bottom:0; z-index:1; overflow:hidden;";
+            ytHost.innerHTML = `<iframe id="dailyYtIframe" width="240" height="135" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
             isDailyRepentPlaying = true;
             setPrayerDarkUnlockHint(!isUserGesture);
+            const sendPlayCmd = () => {
+                try {
+                    const ifr = document.getElementById("dailyYtIframe");
+                    if (ifr && ifr.contentWindow) {
+                        ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+                    }
+                } catch(e) {}
+            };
+            setTimeout(sendPlayCmd, 350);
+            setTimeout(sendPlayCmd, 900);
         } else {
             if (!dailyRepentPrayerAudio) {
                 dailyRepentPrayerAudio = new Audio(musicUrl);
@@ -27613,9 +27622,8 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     function sharePrayerDarkRoomKakao() {
         const shareUrl = "https://yetalk.cc/?open=prayer_dark&track=3";
-        const shareText = "🙏 지금 골방기도실에서 함께 기도해요!\n(조용한 기도음악과 함께 골방기도실이 열립니다)";
-        const fullMsg = `${shareText}\n${shareUrl}`;
-        // 클릭 즉시 클립보드에 먼저 복사해 두고, 공유 시트(친구리스트)를 바로 띄움
+        const fullMsg = `🙏 지금 골방기도실에서 함께 기도해요!\n(조용한 기도음악과 함께 골방기도실이 열립니다)\n\n👉 골방기도실 바로가기:\n${shareUrl}`;
+        // 1) 즉시 클립보드 복사
         try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(fullMsg).catch(() => {});
@@ -27630,14 +27638,24 @@ window.openLiveWorshipView = openLiveWorshipView;
             }
         } catch(e) {}
 
-        if (navigator.share) {
-            navigator.share({
-                title: "🙏 예톡 골방기도실 초대",
-                text: shareText,
-                url: shareUrl
-            }).catch(() => {});
+        // 2) 안드로이드 브릿지 -> 카카오톡 친구 리스트(kakaolink://send) -> Web Share 순서로 즉시 실행
+        if (window.AndroidBridge && typeof window.AndroidBridge.shareToKakaoFriends === "function") {
+            window.AndroidBridge.shareToKakaoFriends(fullMsg);
         } else {
-            alert("💛 골방기도실 초대 링크가 복사되었습니다!\n카카오톡 친구를 선택해 붙여넣어 보내주세요.");
+            const kakaoScheme = "kakaolink://send?text=" + encodeURIComponent(fullMsg);
+            window.location.href = kakaoScheme;
+            setTimeout(() => {
+                if (navigator.share) {
+                    navigator.share({
+                        title: "🙏 예톡 골방기도실 초대",
+                        text: fullMsg,
+                        url: shareUrl
+                    }).catch(() => {});
+                }
+            }, 600);
+        }
+        if (typeof showToast === "function") {
+            showToast("📋 초대글이 복사되어 카카오톡 친구 선택 창으로 연결됩니다!");
         }
     }
     window.sharePrayerDarkRoomKakao = sharePrayerDarkRoomKakao;
@@ -28792,7 +28810,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
 
                 <!-- 🌟 [사용자 요청] 골방기도실: 십자가 중앙 상단 여유 배치 -->
-                <div id="prayerDarkCrossBox" onclick="if(_prayerMusicNeedsUnlock || !isDailyRepentPlaying){setPrayerDarkUnlockHint(false); playPrayerMusicDirect((selectedPrayerTrack===2||selectedPrayerTrack===3)?selectedPrayerTrack:3);}" style="display:none; flex:1; width:100%; min-height:280px; margin:8px 0; padding-bottom:12px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box;">
+                <div id="prayerDarkCrossBox" onclick="setPrayerDarkUnlockHint(false); playPrayerMusicDirect((selectedPrayerTrack===2||selectedPrayerTrack===3)?selectedPrayerTrack:3, true);" style="display:none; flex:1; width:100%; min-height:280px; margin:8px 0; padding-bottom:12px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box; cursor:pointer;">
                     <svg viewBox="0 0 100 150" style="width:140px; height:210px; margin-bottom:10px; filter:drop-shadow(0 0 18px rgba(250,204,21,0.55));">
                         <path d="M 41,4 L 59,4 L 59,42 L 92,42 L 92,60 L 59,60 L 59,146 L 41,146 L 41,60 L 8,60 L 8,42 L 41,42 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.5" />
                     </svg>
