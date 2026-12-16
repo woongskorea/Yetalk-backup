@@ -3430,26 +3430,6 @@ function renderBeautySection() {
     if (!curSub || !casesHost) return;
     casesHost.innerHTML = "";
 
-    // 🌟 [사용자 요청] 의료법 준수 경고는 정직원 이상에게만 보이고 크게 강조강조 (적발시 징계, 벌금)
-    // 고객(일반 환자)은 절대 볼 수 없음!
-    if (isStaffMember) {
-        const complianceBox = document.createElement("div");
-        complianceBox.style.cssText = "margin:0 0 14px 0; padding:14px 16px; background:#fff1f2; border:2px solid #e11d48; border-radius:14px; box-shadow:0 4px 14px rgba(225,29,72,0.12); display:flex; flex-direction:column; gap:6px;";
-        complianceBox.innerHTML = `
-            <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:22px;">🚨</span>
-                <strong style="font-size:15.5px; font-weight:950; color:#be123c; letter-spacing:-0.3px;">
-                    [의료법 준수 엄수 안내 - 정직원·의료진 필독]
-                </strong>
-            </div>
-            <div style="font-size:13.5px; font-weight:850; color:#9f1239; line-height:1.55; word-break:keep-all;">
-                시술 전후(Before/After) 비교 사진 및 과장·허위 광고 게시를 철저히 금지합니다.<br>
-                <span style="color:#e11d48; font-weight:950;">※ 위반 적발 시 의료법에 따른 형사 고발 및 원내 중징계, 과태료·벌금이 부과됩니다.</span>
-            </div>
-        `;
-        casesHost.appendChild(complianceBox);
-    }
-
     const cases = curSub.cases || [];
     cases.forEach((c, idx) => {
         // 🌟 [사용자 요청] 한 개의 시술이 한 페이지에 꽉 차고 탁탁 올릴 수 있도록 스냅 적용!
@@ -3482,6 +3462,25 @@ function renderBeautySection() {
 
         casesHost.appendChild(card);
     });
+
+    // 🌟 [사용자 요청] 의료법 준수 경고는 시술안내 맨 밑에 배치 (직원 이상만 보임)
+    if (isStaffMember) {
+        const complianceBox = document.createElement("div");
+        complianceBox.style.cssText = "margin:10px 0 18px 0; padding:14px 16px; background:#fff1f2; border:2px solid #e11d48; border-radius:14px; box-shadow:0 4px 14px rgba(225,29,72,0.12); display:flex; flex-direction:column; gap:6px;";
+        complianceBox.innerHTML = `
+            <div style="display:flex; align-items:center; gap:8px;">
+                <span style="font-size:22px;">🚨</span>
+                <strong style="font-size:15.5px; font-weight:950; color:#be123c; letter-spacing:-0.3px;">
+                    [의료법 준수 엄수 안내 - 정직원·의료진 필독]
+                </strong>
+            </div>
+            <div style="font-size:13.5px; font-weight:850; color:#9f1239; line-height:1.55; word-break:keep-all;">
+                시술 전후(Before/After) 비교 사진 및 과장·허위 광고 게시를 철저히 금지합니다.<br>
+                <span style="color:#e11d48; font-weight:950;">※ 위반 적발 시 의료법에 따른 형사 고발 및 원내 중징계, 과태료·벌금이 부과됩니다.</span>
+            </div>
+        `;
+        casesHost.appendChild(complianceBox);
+    }
 
     // 플로팅 버튼 상태 동기화 (진료안내 탭에서는 ＋ 표시)
     syncFloatingButtonIcon();
@@ -4805,46 +4804,26 @@ function renderNoticeBoardData() {
     }
 
     let html = `
-        <div style="background:#ffffff; border-radius:16px; border:1.5px solid var(--border); box-shadow:0 2px 10px rgba(0,0,0,0.04); overflow:hidden;">
+        <div style="background:#ffffff; border-top:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; overflow:hidden;">
     `;
 
     filtered.forEach((p, idx) => {
         const isLast = (idx === filtered.length - 1);
-        const hasImgBadge = p.img ? `<span style="font-size:10px; color:#0284c7; background:#e0f2fe; padding:1px 5px; border-radius:4px; font-weight:900;">📷 사진</span>` : '';
+        const hasImgBadge = p.img ? ` 📷` : '';
+        const viewsCnt = Number(p.views || 0);
+        const replyCnt = Array.isArray(p.replies) ? p.replies.length : 0;
         html += `
-            <div id="noticeItemRow_${p.id}" class="notice-feed-card" style="padding:15px 16px; border-bottom:${isLast ? 'none' : '1px solid #e2e8f0'}; cursor:pointer; transition:background 0.15s;" onclick="toggleNoticeItemExpand('${p.id}')">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-                    <div style="display:flex; align-items:center; gap:6px;">
-                        <span style="font-size:12px; font-weight:900; color:#0284c7;">📌 ${escapeHtml(p.author || '원장실')}</span>
-                        <span style="font-size:11px; color:#94a3b8;">• ${escapeHtml(p.time || '최신')}</span>
-                        ${hasImgBadge}
+            <div id="noticeItemRow_${p.id}" onclick="openClinicNoticeDetail('${p.id}')" style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 10px; border-bottom:${isLast ? 'none' : '1px solid #e2e8f0'}; cursor:pointer; background:#ffffff;">
+                <div style="flex:1; min-width:0;">
+                    <div style="font-size:15.5px; font-weight:950; color:#0f172a; line-height:1.42; word-break:keep-all; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;">
+                        <span style="color:#0f766e;">[${escapeHtml(p.author || '원장실')}]</span> ${escapeHtml(p.title)}${hasImgBadge}
                     </div>
-                    <span id="noticeBadgeIcon_${p.id}" style="font-size:11.5px; color:#0284c7; font-weight:900; background:#f0f9ff; padding:2px 8px; border-radius:6px; border:1px solid #bae6fd;">
-                        펼치기 ▼
-                    </span>
+                    <div style="font-size:12.5px; color:#64748b; font-weight:750; margin-top:4px;">
+                        ${escapeHtml(p.author || '원장실')} · ${escapeHtml(p.time || '최신')} · 조회 ${viewsCnt.toLocaleString()}
+                    </div>
                 </div>
-                <!-- 제목 위주 크고 또렷하게 -->
-                <h4 style="font-size:16px; font-weight:950; color:#0f172a; margin:0 0 6px 0; line-height:1.45; word-break:keep-all;">
-                    ${escapeHtml(p.title)}
-                </h4>
-                <!-- 본문 1줄 요약 클램프 (목록에서는 3줄씩만 깔끔하게) -->
-                <div id="noticeClamp_${p.id}" style="font-size:14px; font-weight:700; color:#475569; line-height:1.55; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; text-overflow:ellipsis; white-space:pre-line; word-break:keep-all;">
-                    ${escapeHtml(p.content || p.body || '')}
-                </div>
-                ${p.img ? `<div id="noticeImgBox_${p.id}" style="display:none; margin-top:12px;"><img src="${p.img}" style="width:100%; max-height:260px; object-fit:cover; border-radius:8px;"></div>` : ''}
-                
-                <!-- 🌟 [사용자 요청] 상세 내역 볼 때만 맨 밑에 가로 꽉 찬 흰색 100px 애드몹 표시 (PC 차단) -->
-                <div id="noticeAdmobStamp_${p.id}" class="notice-admob-stamp-100" style="display:none; margin:16px -16px 6px -16px; border-top:1px solid #cbd5e1; border-bottom:1px solid #cbd5e1; background:#ffffff; height:100px; width:calc(100% + 32px); box-sizing:border-box; padding:8px 12px; text-align:center; flex-direction:column; align-items:center; justify-content:center;">
-                    <div style="font-size:10px; color:#64748b; font-weight:800; margin-bottom:2px;">AD • Google AdMob (320 × 100)</div>
-                    <div style="font-size:14.5px; font-weight:950; color:#0284c7;">Google AdMob Large Banner</div>
-                    <div style="font-size:11px; color:#475569; font-weight:750;">소상공인 · 병의원 · 단골 환자 공식 스폰서 배너</div>
-                </div>
-
-                <!-- 🌟 [사용자 요청] 펼쳐졌을 때 닫기/접기 바 -->
-                <div id="noticeCloseBar_${p.id}" style="display:none; margin-top:10px; text-align:center;">
-                    <button type="button" onclick="event.stopPropagation(); toggleNoticeItemExpand('${p.id}');" style="background:#f1f5f9; border:1.2px solid #cbd5e1; border-radius:8px; padding:6px 18px; font-size:12.5px; font-weight:850; color:#475569; cursor:pointer;">
-                        ▲ 본문 접기
-                    </button>
+                <div style="width:34px; height:34px; border-radius:50%; border:1px solid #e2e8f0; background:#ffffff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; color:#0f172a; flex-shrink:0;">
+                    ${replyCnt}
                 </div>
             </div>
         `;
@@ -4852,96 +4831,121 @@ function renderNoticeBoardData() {
 
     html += `
         </div>
-        <!-- 🌟 [사용자 요청] + 표시를 리스트 밑에 여어줘서 새글을 적을수 있도록 함 -->
+        ${isClinicStaffOrAdmin() ? `
         <button type="button" onclick="scrollToNoticeWriteForm()" style="width:100%; height:48px; background:#f0fdf4; border:1.8px dashed #16a34a; border-radius:14px; color:#15803d; font-size:15px; font-weight:950; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; margin-top:12px; box-shadow:0 2px 8px rgba(22,163,74,0.12);">
             <span style="font-size:22px; font-weight:950; line-height:1;">➕</span> <span>새 공지사항 작성하기</span>
-        </button>
+        </button>` : ''}
     `;
 
     container.innerHTML = html;
 }
 
-function toggleNoticeItemExpand(id) {
-    const row = document.getElementById(`noticeItemRow_${id}`);
-    const el = document.getElementById(`noticeClamp_${id}`);
-    const badge = document.getElementById(`noticeBadgeIcon_${id}`);
-    const img = document.getElementById(`noticeImgBox_${id}`);
-    const stamp = document.getElementById(`noticeAdmobStamp_${id}`);
-    const closeBar = document.getElementById(`noticeCloseBar_${id}`);
-    const bottomFixedAdmob = document.getElementById("doctorBottomFixedAdmob");
-    const floatBtn = document.getElementById("floatingCluster");
+let _activeClinicNoticeId = null;
+function ensureClinicNoticeDetailModal() {
+    if (document.getElementById("clinicNoticeDetailModal")) return;
+    const m = document.createElement("div");
+    m.id = "clinicNoticeDetailModal";
+    m.style.cssText = "display:none; position:fixed; inset:0; z-index:99990; background:#ffffff; flex-direction:column; width:100vw; height:100dvh; box-sizing:border-box;";
+    m.innerHTML = `
+        <div style="width:100%; max-width:680px; margin:0 auto; height:100%; display:flex; flex-direction:column; background:#ffffff;">
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:max(18px, calc(env(safe-area-inset-top, 0px) + 10px)) 16px 12px 16px; border-bottom:1px solid #e2e8f0; flex-shrink:0;">
+                <span onclick="closeClinicNoticeDetail()" style="cursor:pointer; font-size:20px; font-weight:900; color:#0f172a;">←</span>
+                <span></span>
+                <span onclick="closeClinicNoticeDetail()" style="cursor:pointer; font-size:14px; font-weight:850; color:#334155;">닫기</span>
+            </div>
+            <div id="clinicNoticeDetailBody" style="flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:18px 18px 32px 18px; display:flex; flex-direction:column;"></div>
+        </div>
+    `;
+    document.body.appendChild(m);
+}
 
-    const isPc = (window.innerWidth >= 769) || (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") && !window.AndroidBridge) || document.body.classList.contains("is-pc-mode");
+function openClinicNoticeDetail(id) {
+    ensureClinicNoticeDetailModal();
+    _activeClinicNoticeId = id;
+    const post = noticePosts.find(p => String(p.id) === String(id));
+    if (!post) return;
+    post.views = (Number(post.views) || 0) + 1;
+    try { localStorage.setItem("yetalk_doctor_notice_posts_v1", JSON.stringify(noticePosts)); } catch(e) {}
+    renderNoticeFeed();
 
-    if (el) {
-        const isClamped = (el.style.webkitLineClamp === '1' || el.style.webkitLineClamp === '2' || el.style.webkitLineClamp === '');
-        if (isClamped) {
-            // 🌟 다른 열려있는 공지글은 모두 접어서 한 번에 하나만 세로로 길게 열리도록 처리
-            document.querySelectorAll('[id^="noticeClamp_"]').forEach(otherEl => {
-                const otherId = otherEl.id.replace("noticeClamp_", "");
-                if (otherId === String(id)) return;
-                otherEl.style.webkitLineClamp = '1';
-                otherEl.style.display = '-webkit-box';
-                otherEl.style.fontSize = '14px';
-                otherEl.style.lineHeight = '1.55';
-                const otherBadge = document.getElementById(`noticeBadgeIcon_${otherId}`);
-                const otherImg = document.getElementById(`noticeImgBox_${otherId}`);
-                const otherStamp = document.getElementById(`noticeAdmobStamp_${otherId}`);
-                const otherClose = document.getElementById(`noticeCloseBar_${otherId}`);
-                if (otherBadge) otherBadge.innerText = "펼치기 ▼";
-                if (otherImg) otherImg.style.display = 'none';
-                if (otherStamp) {
-                    otherStamp.dataset.expanded = "0";
-                    otherStamp.style.display = 'none';
-                }
-                if (otherClose) otherClose.style.display = 'none';
-            });
+    const body = document.getElementById("clinicNoticeDetailBody");
+    const isMgr = isClinicStaffOrAdmin();
+    const viewsCnt = Number(post.views) || 1;
+    if (body) {
+        body.innerHTML = `
+            <h2 style="font-size:20px; font-weight:950; color:#0f172a; margin:0 0 8px 0; line-height:1.4; word-break:keep-all;">${escapeHtml(post.title)}</h2>
+            <div style="font-size:13px; color:#64748b; font-weight:750; padding-bottom:14px; border-bottom:1px solid #e2e8f0; margin-bottom:16px;">
+                ${escapeHtml(post.author || '원장실')} · ${escapeHtml(post.time || '최신')}
+            </div>
+            ${post.img ? `<div style="margin-bottom:16px;"><img src="${post.img}" style="width:100%; height:auto; border-radius:10px; display:block;"></div>` : ''}
+            <div style="font-size:15.5px; font-weight:700; color:#1e293b; line-height:1.75; white-space:pre-wrap; word-break:break-word;">${escapeHtml(post.content || post.body || '')}</div>
 
-            el.style.webkitLineClamp = 'unset';
-            el.style.display = 'block';
-            el.style.fontSize = '15.5px';
-            el.style.lineHeight = '1.75';
-            if (row && row.parentElement) {
-                row.parentElement.style.border = 'none';
-                row.parentElement.style.borderRadius = '0';
-                row.parentElement.style.boxShadow = 'none';
-            }
-            if (badge) badge.innerText = "접기 ▲";
-            if (img) img.style.display = 'block';
-            if (closeBar) closeBar.style.display = 'block';
+            <!-- 관리자/부관리자만 수정·삭제 노출 + 목록 -->
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:26px;">
+                ${isMgr ? `<div style="display:flex; align-items:center; gap:6px;">
+                    <button type="button" onclick="editClinicNoticeItem('${escapeHtml(post.id)}')" style="height:42px; padding:0 14px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:900; cursor:pointer;">✏️ 수정</button>
+                    <button type="button" onclick="deleteClinicNoticeItem('${escapeHtml(post.id)}')" style="height:42px; padding:0 14px; background:#dc2626; color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:900; cursor:pointer;">🗑️ 삭제</button>
+                </div>` : ''}
+                <button type="button" onclick="closeClinicNoticeDetail()" style="flex:1; height:42px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:14.5px; font-weight:950; cursor:pointer;">목록</button>
+            </div>
 
-            if (stamp) {
-                stamp.dataset.expanded = "1";
-                stamp.style.display = (!isPc) ? 'flex' : 'none';
-            }
-            if (!isPc) {
-                if (bottomFixedAdmob) bottomFixedAdmob.style.setProperty('display', 'none', 'important');
-                if (floatBtn) floatBtn.style.setProperty('display', 'none', 'important');
-            }
-        } else {
-            el.style.webkitLineClamp = '1';
-            el.style.display = '-webkit-box';
-            el.style.fontSize = '14px';
-            el.style.lineHeight = '1.55';
-            if (row && row.parentElement) {
-                row.parentElement.style.border = '1.5px solid var(--border)';
-                row.parentElement.style.borderRadius = '16px';
-                row.parentElement.style.boxShadow = '0 2px 10px rgba(0,0,0,0.04)';
-            }
-            if (badge) badge.innerText = "펼치기 ▼";
-            if (img) img.style.display = 'none';
-            if (stamp) {
-                stamp.dataset.expanded = "0";
-                stamp.style.display = 'none';
-            }
-            if (closeBar) closeBar.style.display = 'none';
+            <!-- 충분한 간격 -->
+            <div style="min-height:150px; flex-shrink:0;"></div>
 
-            if (!isPc) {
-                if (bottomFixedAdmob) bottomFixedAdmob.style.setProperty('display', 'flex', 'important');
-                if (floatBtn) floatBtn.style.setProperty('display', 'flex', 'important');
-            }
-        }
+            <!-- 글의 맨 밑 하얀 애드몹 -->
+            <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; height:100px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:8px; box-sizing:border-box;">
+                <div style="font-size:10px; color:#64748b; font-weight:800;">AD • Google AdMob (300 × 100)</div>
+                <strong style="color:#0284c7; font-size:14px; font-weight:950;">Google AdMob Large Banner</strong>
+                <span style="color:#475569; font-size:11.5px; font-weight:750;">소상공인 · 병의원 · 공식 후원 배너</span>
+            </div>
+
+            <!-- 애드몹 맨 밑 실제적인 확인수 하트 숫자 -->
+            <div style="display:flex; justify-content:center; align-items:center; gap:6px; padding:12px 0 24px 0; font-size:13.5px; font-weight:900; color:#f43f5e;">
+                <span>❤️</span> <span>${viewsCnt.toLocaleString()}</span><span style="color:#64748b; font-weight:800; font-size:12px;">명 확인</span>
+            </div>
+        `;
     }
+    const modal = document.getElementById("clinicNoticeDetailModal");
+    if (modal) modal.style.display = "flex";
+    const bottomFixedAdmob = document.getElementById("doctorBottomFixedAdmob");
+    if (bottomFixedAdmob) bottomFixedAdmob.style.setProperty("display", "none", "important");
+}
+
+function closeClinicNoticeDetail() {
+    _activeClinicNoticeId = null;
+    const modal = document.getElementById("clinicNoticeDetailModal");
+    if (modal) modal.style.display = "none";
+    const isPc = (window.innerWidth >= 769) || (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") && !window.AndroidBridge);
+    const bottomFixedAdmob = document.getElementById("doctorBottomFixedAdmob");
+    if (!isPc && bottomFixedAdmob) bottomFixedAdmob.style.setProperty("display", "flex", "important");
+}
+
+function editClinicNoticeItem(id) {
+    if (!isClinicStaffOrAdmin()) { alert("🔒 관리자·부관리자만 수정할 수 있습니다."); return; }
+    const post = noticePosts.find(p => String(p.id) === String(id));
+    if (!post) return;
+    const nextTitle = prompt("공지 제목을 수정하세요:", post.title || "");
+    if (nextTitle === null) return;
+    const nextContent = prompt("공지 내용을 수정하세요:", post.content || post.body || "");
+    if (nextContent === null) return;
+    post.title = nextTitle.trim() || post.title;
+    post.content = nextContent.trim();
+    try { localStorage.setItem("yetalk_doctor_notice_posts_v1", JSON.stringify(noticePosts)); } catch(e) {}
+    renderNoticeFeed();
+    openClinicNoticeDetail(id);
+}
+
+function deleteClinicNoticeItem(id) {
+    if (!isClinicStaffOrAdmin()) { alert("🔒 관리자·부관리자만 삭제할 수 있습니다."); return; }
+    if (!confirm("이 공지사항을 정말 삭제하시겠습니까?")) return;
+    noticePosts = noticePosts.filter(p => String(p.id) !== String(id));
+    try { localStorage.setItem("yetalk_doctor_notice_posts_v1", JSON.stringify(noticePosts)); } catch(e) {}
+    closeClinicNoticeDetail();
+    renderNoticeFeed();
+}
+
+function toggleNoticeItemExpand(id) {
+    openClinicNoticeDetail(id);
 }
 
 function toggleNoticeBodyExpand(id) {
