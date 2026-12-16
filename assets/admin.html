@@ -1365,7 +1365,14 @@
                 const cName = (name || "").trim();
                 if (!cName || isFakeChurchName(cName)) return;
                 if (!list.some(c => c.name === cName)) {
-                    list.push({ name: cName, note: note || "등록 교회", url: url || `churchmain.html?churchName=${encodeURIComponent(cName)}`, date: (dateStr || "").slice(0, 10) });
+                    let fmtDate = "";
+                    if (typeof dateStr === "number" || /^\d{12,13}$/.test(String(dateStr || "").trim())) {
+                        const d = new Date(Number(dateStr));
+                        if (!isNaN(d.getTime())) fmtDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                    } else {
+                        fmtDate = String(dateStr || "").slice(0, 10);
+                    }
+                    list.push({ name: cName, note: note || "등록 교회", url: url || `churchmain.html?churchName=${encodeURIComponent(cName)}`, date: fmtDate });
                 }
             };
 
@@ -1410,7 +1417,7 @@
                 const nm = (name || "").trim();
                 if (!nm || FAKE_CLINIC_BLACKLIST.some(f => nm.includes(f))) return;
                 if (!list.some(c => c.name === nm)) {
-                    list.push({ name: nm, note: note || "등록 의원", url: url || "doctormain.html", date: (dateStr || "").slice(0, 10) });
+                    list.push({ name: nm, note: note || "등록 의원", url: url || "doctormain.html", date: String(dateStr || "").slice(0, 10) });
                 }
             };
             addClinic("부산자가진피재생술", "예톡 공식 연결 의원", "doctormain.html", "");
@@ -1783,27 +1790,29 @@
             }
         } catch(e) {}
 
-        // 🌟 [실제 데이터 연동] Firestore 등록 교회/교우 명단 1회 불러오기 (세션 캐시 재사용)
+        // 🌟 [실제 데이터 연동] Firestore 등록 교회/교우 명단 불러오기
         try {
             const cachedCloud = sessionStorage.getItem("yetalk_admin_cloud_churches");
             if (cachedCloud) {
-                window._cloudChurchesCache = JSON.parse(cachedCloud);
-            } else {
-                const qSnap = await getDocs(collection(db, "yetalk_church_members"));
-                const arr = [];
-                qSnap.forEach(d => {
-                    const data = d.data() || {};
-                    arr.push({
-                        churchKey: d.id,
-                        churchName: data.churchName || d.id.split('_')[0] || d.id,
-                        pastor: data.pastor || data.homepageOwner || "",
-                        updatedAt: data.updatedAt || "",
-                        members: Array.isArray(data.members) ? data.members : []
-                    });
-                });
-                window._cloudChurchesCache = arr;
-                sessionStorage.setItem("yetalk_admin_cloud_churches", JSON.stringify(arr));
+                try {
+                    window._cloudChurchesCache = JSON.parse(cachedCloud);
+                    if (typeof updateCounts === "function") updateCounts();
+                } catch(e) {}
             }
+            const qSnap = await getDocs(collection(db, "yetalk_church_members"));
+            const arr = [];
+            qSnap.forEach(d => {
+                const data = d.data() || {};
+                arr.push({
+                    churchKey: d.id,
+                    churchName: data.churchName || d.id.split('_')[0] || d.id,
+                    pastor: data.pastor || data.homepageOwner || "",
+                    updatedAt: data.updatedAt || "",
+                    members: Array.isArray(data.members) ? data.members : []
+                });
+            });
+            window._cloudChurchesCache = arr;
+            sessionStorage.setItem("yetalk_admin_cloud_churches", JSON.stringify(arr));
             if (typeof updateCounts === "function") updateCounts();
             if (document.getElementById("storeListBox")?.classList.contains("show") && typeof renderDirectoryItems === "function") {
                 renderDirectoryItems((document.getElementById("dirSearchInput")?.value || "").trim().toLowerCase());
