@@ -4802,6 +4802,11 @@ function isOwnChoiClinic() {
     return name.includes("최웅식") || name.includes("자가진피");
 }
 
+function isModelTemplateClinic() {
+    const name = getActiveClinicNameForScope().replace(/\s+/g, "");
+    return !isOwnChoiClinic() && (name.includes("예톡사랑받는의원") || name.includes("예톡우리의원") || name === "사랑받는의원");
+}
+
 function getClinicScopedKey(baseKey) {
     const scope = getActiveClinicNameForScope().replace(/\s+/g, "");
     return `${baseKey}__${scope}`;
@@ -4810,6 +4815,9 @@ function getClinicScopedKey(baseKey) {
 function saveIntroData() {
     try {
         localStorage.setItem(getClinicScopedKey("yetalk_doctor_intro_pages_v3"), JSON.stringify(introPages));
+        if (isModelTemplateClinic()) {
+            localStorage.setItem("yetalk_model_clinic_intro_template_v1", JSON.stringify(introPages));
+        }
     } catch(e) {}
 }
 function loadIntroData() {
@@ -4817,6 +4825,9 @@ function loadIntroData() {
     let raw = localStorage.getItem(scopedKey);
     if (!raw && isOwnChoiClinic()) {
         raw = localStorage.getItem("yetalk_doctor_intro_pages_v3");
+    }
+    if (!raw && !isOwnChoiClinic()) {
+        raw = localStorage.getItem("yetalk_model_clinic_intro_template_v1");
     }
     introPages = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_INTRO_PAGES));
     const heroBg = isOwnChoiClinic() ? localStorage.getItem("yetalkDoctorHeroBg") : "";
@@ -4828,6 +4839,9 @@ function loadIntroData() {
 function saveBeautyData() {
     try {
         localStorage.setItem(getClinicScopedKey("yetalk_doctor_beauty_v2"), JSON.stringify(beautySubjects));
+        if (isModelTemplateClinic()) {
+            localStorage.setItem("yetalk_model_clinic_beauty_template_v1", JSON.stringify(beautySubjects));
+        }
     } catch(e) {}
     syncBeautySubjectsToTreatments();
 }
@@ -4836,6 +4850,9 @@ function loadBeautyData() {
     let raw = localStorage.getItem(scopedKey);
     if (!raw && isOwnChoiClinic()) {
         raw = localStorage.getItem("yetalk_doctor_beauty_v2");
+    }
+    if (!raw && !isOwnChoiClinic()) {
+        raw = localStorage.getItem("yetalk_model_clinic_beauty_template_v1");
     }
     if (raw) {
         try {
