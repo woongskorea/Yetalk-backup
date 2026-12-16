@@ -3317,9 +3317,9 @@ function renderIntroSection() {
     if (introPages.length === 0) {
         introPages = [...DEFAULT_INTRO_PAGES];
     }
-    if (introPages[0] && /자가진피|마리오네트|본인 피부 살/.test(introPages[0].desc || "")) {
+    if (!isOwnChoiClinic() && introPages[0] && /자가진피|마리오네트|본인 피부 살/.test(introPages[0].desc || "")) {
         introPages[0].desc = DEFAULT_INTRO_PAGES[0].desc;
-        try { localStorage.setItem("yetalk_doctor_intro_pages_v16", JSON.stringify(introPages)); } catch(e) {}
+        saveIntroData();
     }
 
     const isStaff = isClinicStaffOrAdmin();
@@ -3435,7 +3435,7 @@ function renderBeautySection() {
     if (!beautySubjects || beautySubjects.length === 0) {
         beautySubjects = [...DEFAULT_BEAUTY_SUBJECTS];
     }
-    if (beautySubjects[0] && Array.isArray(beautySubjects[0].cases)) {
+    if (!isOwnChoiClinic() && beautySubjects[0] && Array.isArray(beautySubjects[0].cases)) {
         let beautyDirty = false;
         beautySubjects[0].cases.forEach(c => {
             if (/자가진피|본인의 진피층/.test((c.title || "") + " " + (c.desc || ""))) {
@@ -3445,7 +3445,7 @@ function renderBeautySection() {
             }
         });
         if (beautyDirty) {
-            try { localStorage.setItem("yetalk_doctor_beauty_v2", JSON.stringify(beautySubjects)); } catch(e) {}
+            saveBeautyData();
         }
     }
 
@@ -4787,36 +4787,66 @@ function deleteTreatmentItem(idx) {
 }
 
 /* ==========================================
-   7. 로컬스토리지 영구 보관
+   7. 로컬스토리지 영구 보관 (의원별 데이터 완전 분리)
    ========================================== */
+function getActiveClinicNameForScope() {
+    try {
+        const p = new URLSearchParams(window.location.search).get("clinic");
+        if (p && p.trim()) return p.trim();
+    } catch(e) {}
+    return (localStorage.getItem("yetalkDoctorName") || localStorage.getItem("yetalk_clinic_name") || "예톡 우리의원").trim();
+}
+
+function isOwnChoiClinic() {
+    const name = getActiveClinicNameForScope();
+    return name.includes("최웅식") || name.includes("자가진피");
+}
+
+function getClinicScopedKey(baseKey) {
+    const scope = getActiveClinicNameForScope().replace(/\s+/g, "");
+    return `${baseKey}__${scope}`;
+}
+
 function saveIntroData() {
-    localStorage.setItem("yetalk_doctor_intro_pages_v3", JSON.stringify(introPages));
+    try {
+        localStorage.setItem(getClinicScopedKey("yetalk_doctor_intro_pages_v3"), JSON.stringify(introPages));
+    } catch(e) {}
 }
 function loadIntroData() {
-    const raw = localStorage.getItem("yetalk_doctor_intro_pages_v3");
-    introPages = raw ? JSON.parse(raw) : DEFAULT_INTRO_PAGES;
-    const heroBg = localStorage.getItem("yetalkDoctorHeroBg");
+    const scopedKey = getClinicScopedKey("yetalk_doctor_intro_pages_v3");
+    let raw = localStorage.getItem(scopedKey);
+    if (!raw && isOwnChoiClinic()) {
+        raw = localStorage.getItem("yetalk_doctor_intro_pages_v3");
+    }
+    introPages = raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(DEFAULT_INTRO_PAGES));
+    const heroBg = isOwnChoiClinic() ? localStorage.getItem("yetalkDoctorHeroBg") : "";
     if (heroBg && introPages && introPages.length > 0) {
         introPages[0].img = heroBg;
     }
 }
 
 function saveBeautyData() {
-    localStorage.setItem("yetalk_doctor_beauty_v2", JSON.stringify(beautySubjects));
+    try {
+        localStorage.setItem(getClinicScopedKey("yetalk_doctor_beauty_v2"), JSON.stringify(beautySubjects));
+    } catch(e) {}
     syncBeautySubjectsToTreatments();
 }
 function loadBeautyData() {
-    const raw = localStorage.getItem("yetalk_doctor_beauty_v2");
+    const scopedKey = getClinicScopedKey("yetalk_doctor_beauty_v2");
+    let raw = localStorage.getItem(scopedKey);
+    if (!raw && isOwnChoiClinic()) {
+        raw = localStorage.getItem("yetalk_doctor_beauty_v2");
+    }
     if (raw) {
         try {
             beautySubjects = JSON.parse(raw);
             if (beautySubjects.length === 1 && beautySubjects[0].title.includes("보톡스")) {
-                beautySubjects = DEFAULT_BEAUTY_SUBJECTS;
-                localStorage.setItem("yetalk_doctor_beauty_v2", JSON.stringify(beautySubjects));
+                beautySubjects = JSON.parse(JSON.stringify(DEFAULT_BEAUTY_SUBJECTS));
+                saveBeautyData();
             }
-        } catch(e) { beautySubjects = DEFAULT_BEAUTY_SUBJECTS; }
+        } catch(e) { beautySubjects = JSON.parse(JSON.stringify(DEFAULT_BEAUTY_SUBJECTS)); }
     } else {
-        beautySubjects = DEFAULT_BEAUTY_SUBJECTS;
+        beautySubjects = JSON.parse(JSON.stringify(DEFAULT_BEAUTY_SUBJECTS));
     }
     syncBeautySubjectsToTreatments();
 }
