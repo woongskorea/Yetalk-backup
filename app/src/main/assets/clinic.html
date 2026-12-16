@@ -1950,7 +1950,8 @@
     // ==========================================
     // 🌟 가짜 7곳 샘플 완전 제거 — 실제로 환자·원장님이 등록한 의원만 표시
     const CLINIC_MASTER_DATA = [
-        { id: "c_yetalk_model", name: "예톡사랑받는의원", dept: "피부·성형", isStar: true },
+        { id: "c_yetalk_model", name: "예톡우리들의원", dept: "피부·성형", isStar: true },
+        { id: "c_yetalk_sarang", name: "예톡사랑받는의원", dept: "피부·성형", isStar: true },
         { id: "c_yetalk_internal", name: "예톡내과의원", dept: "내과·검진", isStar: false },
         { id: "c_barun_ortho", name: "바른정형외과의원", dept: "정형외과", isStar: false },
         { id: "c_happy_ent", name: "행복한이비인후과", dept: "이비인후과", isStar: false },
@@ -2286,6 +2287,9 @@
             if (aCustom && bCustom) {
                 return (b.createdAt || "").localeCompare(a.createdAt || "");
             }
+            const aModel = (a.id === "c_yetalk_model");
+            const bModel = (b.id === "c_yetalk_model");
+            if (aModel !== bModel) return bModel ? 1 : -1;
             return a.name.localeCompare(b.name);
         });
 
@@ -2901,8 +2905,10 @@
     function openSelectedClinicHomeFromReserve() {
         const name = (typeof currentReserveClinicName === "string" && currentReserveClinicName.trim())
             ? currentReserveClinicName.trim()
-            : "단골의원";
-        location.href = `doctormain.html?clinic=${encodeURIComponent(name)}&from=clinic_reserve`;
+            : "예톡우리들의원";
+        const found = getAllClinics().find(c => c.id === currentReserveClinicId || c.name === name);
+        const isUnclaimed = !!(found && found.registeredByPatient && !found.ownerClaimed);
+        location.href = `doctormain.html?clinic=${encodeURIComponent(name)}&from=clinic_reserve${isUnclaimed ? '&unclaimed=1' : ''}`;
     }
 
     function closeClinicReserveFullscreen() {
