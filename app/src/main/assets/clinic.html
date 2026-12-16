@@ -1208,9 +1208,12 @@
          4. 나의 단골의원 예약 현황 (상단 바로 노출)
          ======================================================== -->
     <section class="my-clinic-reservations-section" id="sectionMyClinicReservations" style="padding:0 14px; margin:10px 0 8px 0;">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; padding:0 2px;">
-            <div style="font-size:16px; font-weight:950; color:#0f172a; letter-spacing:-0.3px;">나의 단골의원 예약 현황</div>
-            <span id="badgeMyReserveActiveCount" style="font-size:12px; font-weight:900; color:#0284c7; background:#e0f2fe; padding:2px 9px; border-radius:999px;">0건</span>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; padding:0 2px;">
+            <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+                <div style="font-size:16px; font-weight:950; color:#0f172a; letter-spacing:-0.3px; white-space:nowrap;">나의 단골의원 예약 현황</div>
+                <span id="badgeMyReserveActiveCount" style="font-size:12px; font-weight:900; color:#0284c7; background:#e0f2fe; padding:2px 9px; border-radius:999px; white-space:nowrap; flex-shrink:0;">0건</span>
+            </div>
+            <button type="button" id="btnMainMyClinicGo" onclick="handleMyClinicGoClick()" style="display:none; align-items:center; gap:4px; height:30px; padding:0 10px; background:#eff6ff; border:1.5px solid #0284c7; color:#0284c7; border-radius:999px; font-size:12px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">🩺 나의 의원 가기</button>
         </div>
         <div id="mainMyReservationsContainer">
             <!-- 자바스크립트로 시간순 개별 박스 렌더링 -->
@@ -1879,12 +1882,19 @@
     }
 
     function syncDoctorOnlyClinicBtn() {
+        const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" ||
+                         localStorage.getItem("yetalk_is_doctor") === "true" ||
+                         localStorage.getItem("yetalk_is_doctor_member") === "true" ||
+                         !!localStorage.getItem("yetalk_clinic_name");
+        const role = (localStorage.getItem("yetalk_clinic_member_role") || localStorage.getItem("yetalkUserRole") || "").trim();
+        const isVipOrStaff = isDoctor || role === "우수회원" || role === "직원" || role === "부관리자" || role === "관리자" || isClinicSuperAdmin();
+        const mainGoBtn = document.getElementById("btnMainMyClinicGo");
+        if (mainGoBtn) {
+            mainGoBtn.style.display = isVipOrStaff ? "inline-flex" : "none";
+        }
         const wrap = document.getElementById("myClinicDoctorBtnWrap");
         const txt = document.getElementById("txtDoctorBoxMyClinic");
         if (!wrap || !txt) return;
-        const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" ||
-                         localStorage.getItem("yetalk_is_doctor") === "true" ||
-                         localStorage.getItem("yetalk_is_doctor_member") === "true";
         const clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
         if (isDoctor && clinicName) {
             txt.innerText = `🩺 ${clinicName} 바로가기`;
