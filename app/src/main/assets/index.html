@@ -27614,6 +27614,22 @@ window.openLiveWorshipView = openLiveWorshipView;
     function sharePrayerDarkRoomKakao() {
         const shareUrl = "https://yetalk.cc/?open=prayer_dark&track=3";
         const shareText = "🙏 지금 골방기도실에서 함께 기도해요!\n(조용한 기도음악과 함께 골방기도실이 열립니다)";
+        const fullMsg = `${shareText}\n${shareUrl}`;
+        // 클릭 즉시 클립보드에 먼저 복사해 두고, 공유 시트(친구리스트)를 바로 띄움
+        try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(fullMsg).catch(() => {});
+            } else {
+                const ta = document.createElement("textarea");
+                ta.value = fullMsg;
+                ta.style.cssText = "position:fixed; left:-9999px; opacity:0;";
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand("copy"); } catch(e) {}
+                document.body.removeChild(ta);
+            }
+        } catch(e) {}
+
         if (navigator.share) {
             navigator.share({
                 title: "🙏 예톡 골방기도실 초대",
@@ -27621,16 +27637,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                 url: shareUrl
             }).catch(() => {});
         } else {
-            const fullMsg = `${shareText}\n${shareUrl}`;
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                navigator.clipboard.writeText(fullMsg).then(() => {
-                    alert("💛 골방기도실 초대 링크가 복사되었습니다!\n카카오톡에 붙여넣기 하여 함께 기도할 분에게 보내주세요.");
-                }).catch(() => {
-                    prompt("아래 초대 링크를 복사하여 카카오톡에 전달해 주세요:", fullMsg);
-                });
-            } else {
-                prompt("아래 초대 링크를 복사하여 카카오톡에 전달해 주세요:", fullMsg);
-            }
+            alert("💛 골방기도실 초대 링크가 복사되었습니다!\n카카오톡 친구를 선택해 붙여넣어 보내주세요.");
         }
     }
     window.sharePrayerDarkRoomKakao = sharePrayerDarkRoomKakao;
@@ -28714,6 +28721,9 @@ window.openLiveWorshipView = openLiveWorshipView;
             #dailyRepentVictoryModal.prayer-dark-mode #prayerDarkCrossBox {
                 display: flex !important;
             }
+            #dailyRepentVictoryModal.prayer-dark-mode #prayerDarkBottomRow {
+                display: flex !important;
+            }
         </style>
         <div id="prayerRoomInnerBox" style="width:100%; height:100%; max-width:680px; margin:0 auto; background:#ffffff; display:flex; flex-direction:column; overflow:hidden; box-sizing:border-box;">
             
@@ -28781,17 +28791,12 @@ window.openLiveWorshipView = openLiveWorshipView;
                     </div>
                 </div>
 
-                <!-- 🌟 [사용자 요청] 골방기도실: 십자가를 조금 더 올려 여유있게 배치 + 하단 1줄(밝은화면 · 기도시간 · 카톡 초청) -->
-                <div id="prayerDarkCrossBox" onclick="if(_prayerMusicNeedsUnlock || !isDailyRepentPlaying){setPrayerDarkUnlockHint(false); playPrayerMusicDirect((selectedPrayerTrack===2||selectedPrayerTrack===3)?selectedPrayerTrack:3);}" style="display:none; flex:1; width:100%; min-height:300px; margin:8px 0; padding-bottom:58px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box;">
+                <!-- 🌟 [사용자 요청] 골방기도실: 십자가 중앙 상단 여유 배치 -->
+                <div id="prayerDarkCrossBox" onclick="if(_prayerMusicNeedsUnlock || !isDailyRepentPlaying){setPrayerDarkUnlockHint(false); playPrayerMusicDirect((selectedPrayerTrack===2||selectedPrayerTrack===3)?selectedPrayerTrack:3);}" style="display:none; flex:1; width:100%; min-height:280px; margin:8px 0; padding-bottom:12px; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box;">
                     <svg viewBox="0 0 100 150" style="width:140px; height:210px; margin-bottom:10px; filter:drop-shadow(0 0 18px rgba(250,204,21,0.55));">
                         <path d="M 41,4 L 59,4 L 59,42 L 92,42 L 92,60 L 59,60 L 59,146 L 41,146 L 41,60 L 8,60 L 8,42 L 41,42 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.5" />
                     </svg>
                     <div id="prayerDarkTapToPlayHint" style="display:none; align-items:center; gap:6px; background:rgba(254,240,138,0.16); border:1px solid rgba(254,240,138,0.55); color:#fef08a; font-size:13px; font-weight:900; padding:6px 14px; border-radius:999px; cursor:pointer; margin-top:4px;">🔊 화면을 터치하면 기도음악이 재생됩니다</div>
-                    <div style="position:absolute; left:0; right:0; bottom:4px; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 2px; box-sizing:border-box;">
-                        <button type="button" onclick="event.stopPropagation(); togglePrayerDarkMode();" style="background:#1e293b; color:#fef08a; border:1.5px solid #475569; border-radius:999px; padding:7px 12px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">☀️ 밝은 화면</button>
-                        <span id="dispPrayerDarkMinutes" style="font-size:15px; font-weight:1000; color:#dc2626; background:#fff1f2; border:1.5px solid #fecaca; padding:5px 12px; border-radius:999px; white-space:nowrap; line-height:1.15;">0분</span>
-                        <button type="button" id="btnPrayerDarkKakaoInvite" onclick="event.stopPropagation(); sharePrayerDarkRoomKakao();" style="background:#fee500; color:#3c1e1e; border:1px solid #eab308; border-radius:999px; padding:7px 13px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45); white-space:nowrap;">💬 카톡 초청</button>
-                    </div>
                 </div>
 
                 <!-- 🌟 [사용자 요청] 라이브 기도 선택 시 기도제목 영역에 열리는 유튜브 영상 화면 (365 기도 운동 BRCM + 화면 고정 버튼) -->
@@ -28871,10 +28876,17 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
 
                 <!-- 하단 은혜의 확인 버튼 (감사게시판 자동 연동) -->
-                <div style="display:flex; justify-content:center; margin-top:20px; padding-bottom:14px;">
+                <div style="display:flex; justify-content:center; margin-top:16px; padding-bottom:10px;">
                     <button type="button" onclick="submitDailyRepentAmenToThanksBoard()" style="height:48px; width:100%; max-width:340px; background:linear-gradient(135deg, #1d4ed8, #1e3a8a); color:#ffffff; border:none; border-radius:12px; font-size:15.5px; font-weight:950; cursor:pointer; box-shadow:0 3px 12px rgba(29,78,216,0.35); display:inline-flex; align-items:center; justify-content:center; gap:6px;" title="감사게시판에 아멘 결단 등록">
                         <span>🙏</span> <span>아멘! 기도의 제단을 매일 쌓아가겠습니다</span>
                     </button>
+                </div>
+
+                <!-- 🌟 [사용자 요청] 골방기도실 하단 1줄: [☀️ 밝은 화면] · [0분] · [💬 초청] (아멘 버튼 아래, 애드몹 안 겹침) -->
+                <div id="prayerDarkBottomRow" style="display:none; width:100%; max-width:340px; margin:6px auto 10px auto; align-items:center; justify-content:space-between; gap:8px; box-sizing:border-box;">
+                    <button type="button" onclick="event.stopPropagation(); togglePrayerDarkMode();" style="background:#1e293b; color:#fef08a; border:1.5px solid #475569; border-radius:999px; padding:7px 12px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap;">☀️ 밝은 화면</button>
+                    <span id="dispPrayerDarkMinutes" style="font-size:15px; font-weight:1000; color:#dc2626; background:#fff1f2; border:1.5px solid #fecaca; padding:5px 12px; border-radius:999px; white-space:nowrap; line-height:1.15;">0분</span>
+                    <button type="button" id="btnPrayerDarkKakaoInvite" onclick="event.stopPropagation(); sharePrayerDarkRoomKakao();" style="background:#fee500; color:#3c1e1e; border:1px solid #eab308; border-radius:999px; padding:7px 14px; font-size:13px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:5px; box-shadow:0 2px 8px rgba(0,0,0,0.45); white-space:nowrap;">💬 초청</button>
                 </div>
 
             </div>
