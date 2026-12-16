@@ -1526,7 +1526,12 @@
 
         const btnBadge = document.getElementById("btnClinicMemberStatus");
         if (btnBadge) {
-            if (isRegular) {
+            if (isClinicSuperAdmin()) {
+                btnBadge.innerText = "총관리자";
+                btnBadge.classList.add("badge-regular");
+                btnBadge.classList.remove("badge-invite");
+                if (memberBadgeToggleTimer) clearInterval(memberBadgeToggleTimer);
+            } else if (isRegular) {
                 btnBadge.innerText = "정회원";
                 btnBadge.classList.add("badge-regular");
                 btnBadge.classList.remove("badge-invite");
@@ -1887,15 +1892,16 @@
                          localStorage.getItem("yetalk_is_doctor_member") === "true" ||
                          !!localStorage.getItem("yetalk_clinic_name");
         const role = (localStorage.getItem("yetalk_clinic_member_role") || localStorage.getItem("yetalkUserRole") || "").trim();
-        const isVipOrStaff = isDoctor || role === "우수회원" || role === "직원" || role === "부관리자" || role === "관리자" || isClinicSuperAdmin();
+        const isStaffOrHigher = isDoctor || role === "직원" || role === "부관리자" || role === "관리자" || role === "원장" || isClinicSuperAdmin();
+        const clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
         const mainGoBtn = document.getElementById("btnMainMyClinicGo");
         if (mainGoBtn) {
-            mainGoBtn.style.display = isVipOrStaff ? "inline-flex" : "none";
+            mainGoBtn.style.display = isStaffOrHigher ? "inline-flex" : "none";
+            mainGoBtn.innerText = clinicName ? `🩺 ${clinicName} 바로가기` : "🩺 나의 의원 바로가기";
         }
         const wrap = document.getElementById("myClinicDoctorBtnWrap");
         const txt = document.getElementById("txtDoctorBoxMyClinic");
         if (!wrap || !txt) return;
-        const clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
         if (isDoctor && clinicName) {
             txt.innerText = `🩺 ${clinicName} 바로가기`;
         } else {
