@@ -1208,12 +1208,12 @@
          4. 나의 단골의원 예약 현황 (상단 바로 노출)
          ======================================================== -->
     <section class="my-clinic-reservations-section" id="sectionMyClinicReservations" style="padding:0 14px; margin:10px 0 8px 0;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; padding:0 2px;">
-            <div style="display:flex; align-items:center; gap:7px; min-width:0;">
-                <div style="font-size:16px; font-weight:950; color:#0f172a; letter-spacing:-0.3px; white-space:nowrap;">나의 단골의원 예약 현황</div>
-                <span id="badgeMyReserveActiveCount" style="font-size:12px; font-weight:900; color:#0284c7; background:#e0f2fe; padding:2px 9px; border-radius:999px; white-space:nowrap; flex-shrink:0;">0건</span>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; padding:0 2px;">
+            <div style="display:flex; align-items:center; gap:6px; min-width:0; flex-shrink:0;">
+                <div style="font-size:15px; font-weight:950; color:#0f172a; letter-spacing:-0.4px; white-space:nowrap;">나의 단골의원 예약 현황</div>
+                <span id="badgeMyReserveActiveCount" style="font-size:11.5px; font-weight:950; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:999px; white-space:nowrap; flex-shrink:0;">0건</span>
             </div>
-            <button type="button" id="btnMainMyClinicGo" onclick="handleMyClinicGoClick()" style="display:none; align-items:center; gap:4px; height:30px; padding:0 10px; background:#eff6ff; border:1.5px solid #0284c7; color:#0284c7; border-radius:999px; font-size:12px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">🩺 나의 의원 가기</button>
+            <button type="button" id="btnMainMyClinicGo" onclick="handleMyClinicGoClick()" style="display:none; align-items:center; gap:3px; height:28px; padding:0 9px; background:#eff6ff; border:1.5px solid #0284c7; color:#0284c7; border-radius:999px; font-size:11.5px; font-weight:950; cursor:pointer; white-space:nowrap; max-width:140px; overflow:hidden; text-overflow:ellipsis; min-width:0;">🩺 나의 의원</button>
         </div>
         <div id="mainMyReservationsContainer">
             <!-- 자바스크립트로 시간순 개별 박스 렌더링 -->
@@ -1893,11 +1893,14 @@
                          !!localStorage.getItem("yetalk_clinic_name");
         const role = (localStorage.getItem("yetalk_clinic_member_role") || localStorage.getItem("yetalkUserRole") || "").trim();
         const isStaffOrHigher = isDoctor || role === "직원" || role === "부관리자" || role === "관리자" || role === "원장" || isClinicSuperAdmin();
-        const clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
+        let clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
+        if (isClinicSuperAdmin() && (!clinicName || clinicName === "부산 예톡의원" || clinicName === "예톡사랑받는의원" || clinicName === "예톡우리들의원")) {
+            clinicName = "최웅식의원";
+        }
         const mainGoBtn = document.getElementById("btnMainMyClinicGo");
         if (mainGoBtn) {
             mainGoBtn.style.display = isStaffOrHigher ? "inline-flex" : "none";
-            mainGoBtn.innerText = clinicName ? `🩺 ${clinicName} 바로가기` : "🩺 나의 의원 바로가기";
+            mainGoBtn.innerText = clinicName ? `🩺 ${clinicName}` : "🩺 나의 의원";
         }
         const wrap = document.getElementById("myClinicDoctorBtnWrap");
         const txt = document.getElementById("txtDoctorBoxMyClinic");
@@ -1917,10 +1920,14 @@
                          localStorage.getItem("yetalk_is_doctor_member") === "true" ||
                          !!localStorage.getItem("yetalk_clinic_name");
 
-        if (isDoctor) {
-            const clinicName = localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "예톡 우리의원";
+        if (isDoctor || isClinicSuperAdmin()) {
+            let clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
+            if (isClinicSuperAdmin() && (!clinicName || clinicName === "부산 예톡의원" || clinicName === "예톡사랑받는의원" || clinicName === "예톡우리들의원")) {
+                clinicName = "최웅식의원";
+            }
+            clinicName = clinicName || "예톡우리들의원";
             const doctorName = localStorage.getItem("yetalk_doctor_name") || "원장";
-            const phone = localStorage.getItem("yetalk_clinic_phone") || localStorage.getItem("yetalkShopPhone") || "02-1234-5678";
+            const phone = (clinicName.includes("최웅식") ? "051-633-2478" : (localStorage.getItem("yetalk_clinic_phone") || localStorage.getItem("yetalkShopPhone") || "02-1234-5678"));
             location.href = `doctormain.html?clinic=${encodeURIComponent(clinicName)}&doctor=${encodeURIComponent(doctorName)}&phone=${encodeURIComponent(phone)}`;
         } else if (typeof openMainQuickReserveModal === "function") {
             openMainQuickReserveModal();
