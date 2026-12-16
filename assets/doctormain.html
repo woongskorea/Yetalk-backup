@@ -4736,6 +4736,11 @@ let currentNoticeCategory = "clinic";
 
 const DEFAULT_NOTICES = [
     {
+        id: 200, cat: "clinic", title: "📱 QR 바로 접수 안내 (방문·대기 없이 간편 접수)",
+        content: "의원 방문 시 안내 데스크에 비치된 QR코드를 스마트폰 카메라로 스캔하시면, 별도 종이 작성 없이 바로 방문 접수 및 단골의원 등록이 완료됩니다.\n\n1. 원내 데스크 또는 대기실의 [QR코드]를 스마트폰 카메라로 비춰주세요.\n2. 화면 상단 안내를 눌러 예톡 앱으로 이동하면 자동으로 단골의원 등록 및 접수가 진행됩니다.\n3. 접수 후 [고객접수] 및 [공지사항]에서 안내를 편리하게 확인하실 수 있습니다.",
+        author: "전체 안내", time: "필독"
+    },
+    {
         id: 201, cat: "clinic", title: "전문의 1:1 맞춤 진료 및 상담 안내",
         content: "오랜 임상 경험을 바탕으로 환자분 증상에 맞춘 1:1 정밀 진료 및 맞춤 상담을 진행합니다.\n\n당일 바로 시술받지 않으셔도 괜찮으니 [예약문의]를 통해 편안하게 방문 일정을 남겨주세요.",
         author: "원장실", time: "오늘"
@@ -4764,7 +4769,20 @@ const DEFAULT_NOTICES = [
 
 function getNoticePosts() {
     const raw = localStorage.getItem("yetalk_doctor_notices_board_v18");
-    return raw ? JSON.parse(raw) : DEFAULT_NOTICES;
+    if (!raw) {
+        try { localStorage.setItem("yetalk_qr_notice_seeded_v1", "1"); } catch(e) {}
+        return DEFAULT_NOTICES;
+    }
+    let list = [];
+    try { list = JSON.parse(raw) || []; } catch(e) { list = []; }
+    if (!localStorage.getItem("yetalk_qr_notice_seeded_v1")) {
+        if (!list.some(p => Number(p.id) === 200)) {
+            list = [DEFAULT_NOTICES[0], ...list];
+            try { localStorage.setItem("yetalk_doctor_notices_board_v18", JSON.stringify(list)); } catch(e) {}
+        }
+        try { localStorage.setItem("yetalk_qr_notice_seeded_v1", "1"); } catch(e) {}
+    }
+    return list;
 }
 
 function switchNoticeCategory(catKey) {
