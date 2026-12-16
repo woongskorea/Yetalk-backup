@@ -507,6 +507,21 @@ class MainActivity : AppCompatActivity() {
                 if (externalWebView == null) {
                     view?.postDelayed({ ensureExternalViewerPrepared() }, 800)
                 }
+                if (url != null && url.startsWith("http") && !url.contains("yetalk.cc") && !url.contains("appassets.androidplatform.net") && !url.contains("youtube.com") && !url.contains("youtu.be") && !url.contains("bskorea.or.kr") && !url.contains("play.google.com")) {
+                    val injectHomeBtnJs = """
+                        (function(){
+                            if(document.getElementById('yetalkExtFloatingHomeBtn')) return;
+                            var b = document.createElement('button');
+                            b.id = 'yetalkExtFloatingHomeBtn';
+                            b.type = 'button';
+                            b.innerText = '예톡홈';
+                            b.style.cssText = 'position:fixed;right:14px;bottom:24%;z-index:2147483647;width:54px;height:54px;border-radius:50%;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);color:#ffffff;border:1.5px solid rgba(255,255,255,0.55);font-size:12px;font-weight:900;line-height:1.15;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,0.3);padding:0;margin:0;';
+                            b.onclick = function(){ location.href = 'https://yetalk.cc/assets/index.html'; };
+                            if(document.body) document.body.appendChild(b);
+                        })();
+                    """.trimIndent()
+                    view?.evaluateJavascript(injectHomeBtnJs, null)
+                }
             }
         }
 
