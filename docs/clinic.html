@@ -1209,9 +1209,9 @@
                 <span>의사</span>
                 <span>초대</span>
             </button>
-            <div id="myClinicDoctorBtnWrap" style="display:none; flex:1; min-width:0;">
-                <button type="button" id="btnDoctorBoxMyClinic" onclick="handleMyClinicGoClick()" title="의사 원장님 전용 관리 페이지" style="width:100%; height:46px; padding:0 12px; background:#ffffff; border:1.8px solid #0284c7; border-radius:12px; color:#0284c7; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 6px rgba(2,132,199,0.12); overflow:hidden; text-overflow:ellipsis;">
-                    <span id="txtDoctorBoxMyClinic">🩺 나의 의원 바로가기</span>
+            <div id="myClinicDoctorBtnWrap" style="display:block; flex:1; min-width:0;">
+                <button type="button" id="btnDoctorBoxMyClinic" onclick="handleMyClinicGoClick()" title="나의 단골의원 바로가기 (모델하우스 구경 / 의사회원 내 의원)" style="width:100%; height:46px; padding:0 12px; background:#ffffff; border:1.8px solid #0284c7; border-radius:12px; color:#0284c7; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 6px rgba(2,132,199,0.12); overflow:hidden; text-overflow:ellipsis;">
+                    <span id="txtDoctorBoxMyClinic">🩺 나의 단골의원 바로가기</span>
                 </button>
             </div>
         </div>
@@ -1622,13 +1622,9 @@
         }, 2800);
     }
 
-    // 🌟 [사용자 요청] 가입시 의원 이름으로 내의원 가기 바꾸어줌 + 원장님 본인에게만 히어로 우측 상단 [🩺 나의 의원 가기] 표시
+    // 🌟 [사용자 요청] 처음 방문 시 '나의 단골의원 바로가기' 표시, 의사 가입 후에는 본인 의원명 바로가기 표시
     function updateDoctorBoxClinicBtnText() {
-        const txtBtn = document.getElementById("txtDoctorBoxMyClinic");
-        if (txtBtn) {
-            // 🌟 [사용자 요청] 병원명 노출 없이 항상 '나의 의원 가기'로 고정
-            txtBtn.innerText = "🩺 나의 의원 가기";
-        }
+        syncDoctorOnlyClinicBtn();
         const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" ||
                          localStorage.getItem("yetalk_is_doctor") === "true" ||
                          localStorage.getItem("yetalk_is_doctor_member") === "true" ||
@@ -1873,32 +1869,26 @@
         const clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
         if (isDoctor && clinicName) {
             txt.innerText = `🩺 ${clinicName} 바로가기`;
-            wrap.style.display = "block";
-        } else if (isDoctor) {
-            txt.innerText = "🩺 나의 의원 바로가기";
-            wrap.style.display = "block";
         } else {
-            wrap.style.display = "none";
+            txt.innerText = "🩺 나의 단골의원 바로가기";
         }
+        wrap.style.display = "block";
     }
 
-    // 🌟 [사용자 요청] 내의원 가기: 의사회원이면 alert 없이 바로 이동, 일반 회원이면 alert 없이 인라인 문구로 안내
+    // 🌟 [사용자 요청] 내의원 가기: 의사회원이면 본인 의원으로 이동, 처음 방문/일반회원이면 모델하우스(예톡 우리의원) 구경 이동
     function handleMyClinicGoClick() {
         const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" || 
                          localStorage.getItem("yetalk_is_doctor") === "true" ||
-                         localStorage.getItem("yetalk_clinic_name");
+                         localStorage.getItem("yetalk_is_doctor_member") === "true" ||
+                         !!localStorage.getItem("yetalk_clinic_name");
 
         if (isDoctor) {
-            const clinicName = localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "서울 예톡의원";
-            const doctorName = localStorage.getItem("yetalk_doctor_name") || "홍길동 원장";
+            const clinicName = localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "예톡 우리의원";
+            const doctorName = localStorage.getItem("yetalk_doctor_name") || "원장";
             const phone = localStorage.getItem("yetalk_clinic_phone") || localStorage.getItem("yetalkShopPhone") || "02-1234-5678";
             location.href = `doctormain.html?clinic=${encodeURIComponent(clinicName)}&doctor=${encodeURIComponent(doctorName)}&phone=${encodeURIComponent(phone)}`;
         } else {
-            const noticeEl = document.getElementById("myClinicDoctorOnlyNotice");
-            if (noticeEl) {
-                noticeEl.style.display = "block";
-                noticeEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            }
+            location.href = `doctormain.html?clinic=${encodeURIComponent("예톡 우리의원")}&model=1`;
         }
     }
 
@@ -1941,7 +1931,7 @@
     // ==========================================
     // 🌟 가짜 7곳 샘플 완전 제거 — 실제로 환자·원장님이 등록한 의원만 표시
     const CLINIC_MASTER_DATA = [
-        { id: "c_busan_jagi", name: "부산자가진피재생술", dept: "피부·성형", isStar: true },
+        { id: "c_yetalk_model", name: "예톡 우리의원", dept: "피부·성형", isStar: true },
         { id: "c_sarang", name: "사랑받는의원", dept: "피부·성형", isStar: true },
         { id: "c_yetalk_internal", name: "예톡내과의원", dept: "내과·검진", isStar: false },
         { id: "c_barun_ortho", name: "바른정형외과의원", dept: "정형외과", isStar: false },
