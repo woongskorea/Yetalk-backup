@@ -27273,8 +27273,10 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
         const ytHost = document.getElementById("dailyRepentYtHost");
         if (ytHost) ytHost.innerHTML = "";
-
         if (!isSwitching) {
+            const inlineBox = document.getElementById("prayerDarkInlineYtBox");
+            if (inlineBox) inlineBox.innerHTML = "";
+            setPrayerDarkUnlockHint(false);
             isDailyRepentPlaying = false;
             updatePrayerMusicButtonsUI();
         }
@@ -27672,24 +27674,28 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.sharePrayerDarkRoomKakao = sharePrayerDarkRoomKakao;
 
     (function checkUrlOpenPrayerDark() {
-        try {
-            const p = new URLSearchParams(location.search);
-            const openVal = p.get("open");
-            if (openVal === "prayer_dark" || openVal === "prayer") {
-                // 카톡 초대로 들어올 때는 기존 마지막 트랙과 무관하게 반드시 조용한 기도음악(3) 재생
-                selectedPrayerTrack = 3;
-                try { localStorage.setItem("yetalk_selected_prayer_track", "3"); } catch(e) {}
-                if (openVal === "prayer_dark") {
-                    localStorage.setItem("yetalk_prayer_dark_mode", "true");
-                }
-                if (typeof openDailyRepentVictoryModal === "function") {
-                    openDailyRepentVictoryModal();
-                    if (typeof playPrayerMusicDirect === "function") {
-                        playPrayerMusicDirect(3);
+        const runOpen = () => {
+            try {
+                const p = new URLSearchParams(location.search);
+                const openVal = p.get("open");
+                if (openVal === "prayer_dark" || openVal === "prayer") {
+                    // 카톡 초대로 들어올 때는 기존 마지막 트랙과 무관하게 반드시 조용한 기도음악(3) 1회만 재생
+                    selectedPrayerTrack = 3;
+                    try { localStorage.setItem("yetalk_selected_prayer_track", "3"); } catch(e) {}
+                    if (openVal === "prayer_dark") {
+                        localStorage.setItem("yetalk_prayer_dark_mode", "true");
+                    }
+                    if (typeof openDailyRepentVictoryModal === "function") {
+                        openDailyRepentVictoryModal();
                     }
                 }
-            }
-        } catch(e) {}
+            } catch(e) {}
+        };
+        if (document.readyState === "loading") {
+            window.addEventListener("DOMContentLoaded", runOpen);
+        } else {
+            runOpen();
+        }
     })();
 
     function closeDailyRepentVictoryModal() {
@@ -28827,7 +28833,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                     </svg>
                     <div id="prayerDarkTapToPlayHint" style="display:none; flex-direction:column; align-items:center; gap:6px; margin-top:4px;">
                         <span style="color:#fef08a; font-size:12.5px; font-weight:900;">🔊 아래 ▶ 버튼을 누르면 조용한 기도음악이 재생됩니다</span>
-                        <div id="prayerDarkInlineYtBox" style="border:1.5px solid rgba(254,240,138,0.45); border-radius:11px; overflow:hidden; background:#0f172a;"></div>
+                        <div id="prayerDarkInlineYtBox" style="width:260px; height:146px; border:1.5px solid rgba(254,240,138,0.45); border-radius:11px; overflow:hidden; background:#0f172a;"></div>
                     </div>
                 </div>
 
