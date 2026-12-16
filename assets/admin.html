@@ -1360,57 +1360,106 @@
 
             return list;
         } else if (category === 'church') {
-            let list = [];
-            const addChurch = (name, note, url, dateStr) => {
+            const churchMap = {};
+            const kickedSet = getModerationList("yetalk_admin_kicked_members");
+
+            const ensureChurchEntry = (name, pastor, url, dateStr) => {
                 const cName = (name || "").trim();
-                if (!cName || isFakeChurchName(cName)) return;
-                if (!list.some(c => c.name === cName)) {
-                    let fmtDate = "";
-                    if (typeof dateStr === "number" || /^\d{12,13}$/.test(String(dateStr || "").trim())) {
-                        const d = new Date(Number(dateStr));
-                        if (!isNaN(d.getTime())) fmtDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-                    } else {
-                        fmtDate = String(dateStr || "").slice(0, 10);
-                    }
-                    list.push({ name: cName, note: note || "등록 교회", url: url || `churchmain.html?churchName=${encodeURIComponent(cName)}`, date: fmtDate });
+                if (!cName || isFakeChurchName(cName)) return null;
+                const normKey = cName.replace(/\s+/g, "");
+                let fmtDate = "";
+                if (typeof dateStr === "number" || /^\d{12,13}$/.test(String(dateStr || "").trim())) {
+                    const d = new Date(Number(dateStr));
+                    if (!isNaN(d.getTime())) fmtDate = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+                } else {
+                    fmtDate = String(dateStr || "").slice(0, 10);
                 }
+                if (!churchMap[normKey]) {
+                    churchMap[normKey] = {
+                        name: cName,
+                        pastor: (pastor || "").trim(),
+                        memberNames: new Set(),
+                        url: url || `churchmain.html?churchName=${encodeURIComponent(cName)}`,
+                        date: fmtDate
+                    };
+                } else {
+                    if (!churchMap[normKey].pastor && pastor) churchMap[normKey].pastor = pastor.trim();
+                    if (!churchMap[normKey].date && fmtDate) churchMap[normKey].date = fmtDate;
+                }
+                return churchMap[normKey];
             };
 
-            // 1. Firestore yetalk_church_members 실제 등록 교회
+            const addChurchMembersToEntry = (entry, membersArr) => {
+                if (!entry || !Array.isArray(membersArr)) return;
+                membersArr.forEach(cm => {
+                    const cmName = (typeof cm === 'string' ? cm : (cm.nameOrId || cm.name || '')).trim();
+                    if (!cmName || isFakeMemberName(cmName)) return;
+                    if (kickedSet.includes(cmName.replace(/\s+/g, ""))) return;
+                    entry.memberNames.add(cmName.replace(/\s+/g, ""));
+                });
+            };
+
+            // 1. Firestore yetalk_church_members 전체 문서 병합 (동일 교회명의 여러 키·담임목사 문서 합산)
             (window._cloudChurchesCache || []).forEach(ch => {
                 const cName = (ch.churchName || "").trim();
-                const cnt = Array.isArray(ch.members) ? ch.members.length : 0;
                 const pastor = ch.pastor || ch.homepageOwner || "";
-                addChurch(cName, `${pastor ? '담임: ' + pastor + ' · ' : ''}등록 교우 ${cnt}명`, `churchmain.html?churchName=${encodeURIComponent(cName)}`, ch.updatedAt || ch.createdAt);
+                const entry = ensureChurchEntry(cName, pastor, `churchmain.html?churchName=${encodeURIComponent(cName)}`, ch.updatedAt || ch.createdAt);
+                addChurchMembersToEntry(entry, ch.members);
             });
 
-            // 2. 로컬 yetalk_registered_churches 실제 등록 교회
+            // 2. 로컬 yetalk_registered_churches 병합
             try {
                 const rChurches = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
                 Object.keys(rChurches).forEach(cKey => {
                     const ch = rChurches[cKey];
                     if (!ch) return;
                     const cName = (ch.name || cKey.split('_')[0] || "").trim();
-                    const cnt = Array.isArray(ch.members) ? ch.members.length : 0;
-                    addChurch(cName, `${ch.pastor ? '담임: ' + ch.pastor + ' · ' : ''}등록 교우 ${cnt}명`, `churchmain.html?churchName=${encodeURIComponent(cName)}`, ch.createdAt);
+                    const entry = ensureChurchEntry(cName, ch.pastor || "", `churchmain.html?churchName=${encodeURIComponent(cName)}`, ch.createdAt);
+                    addChurchMembersToEntry(entry, ch.members);
                 });
             } catch(e){}
 
-            // 3. 본인 등록 교회
-            const myHome = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "").trim();
-            if (myHome) addChurch(myHome, "내 소속 교회", `churchmain.html?churchName=${encodeURIComponent(myHome)}`, "");
+            // 3. 로컬 전체 가입 회원(yetalk_registered_members) 중 소속 교회가 일치하는 교우 합산
+            try {
+                const reg = JSON.parse(localStorage.getItem("yetalk_registered_members") || "[]");
+                if (Array.isArray(reg)) {
+                    reg.forEach(r => {
+                        const rc = (r.church || r.churchName || "").trim();
+                        const rn = (r.name || r.nameOrId || "").trim();
+                        if (rc && rn && !isFakeMemberName(rn) && !kickedSet.includes(rn.replace(/\s+/g, ""))) {
+                            const entry = ensureChurchEntry(rc, r.pastor || "", `churchmain.html?churchName=${encodeURIComponent(rc)}`, r.date || r.joinedAt || r.createdAt);
+                            if (entry) entry.memberNames.add(rn.replace(/\s+/g, ""));
+                        }
+                    });
+                }
+            } catch(e){}
 
-            // 4. 내가 개설한 실제 교회앱
+            // 4. 본인 등록 교회
+            const myHome = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "").trim();
+            const mySelfName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+            if (myHome) {
+                const myEntry = ensureChurchEntry(myHome, localStorage.getItem("yetalk_pastor_name") || "", `churchmain.html?churchName=${encodeURIComponent(myHome)}`, "");
+                if (myEntry && mySelfName && !isFakeMemberName(mySelfName)) {
+                    myEntry.memberNames.add(mySelfName.replace(/\s+/g, ""));
+                }
+            }
+
+            // 5. 내가 개설한 실제 교회앱
             try {
                 const created = JSON.parse(localStorage.getItem("yetalk_my_created_apps") || "[]");
                 created.forEach(app => {
                     if (app && (app.name.includes("교회") || (app.url || "").includes("church"))) {
-                        addChurch(app.name, "개설된 교회앱", app.url, app.date);
+                        ensureChurchEntry(app.name, "", app.url, app.date);
                     }
                 });
             } catch(e){}
 
-            return list;
+            return Object.values(churchMap).map(entry => ({
+                name: entry.name,
+                note: `${entry.pastor ? '담임: ' + entry.pastor + ' · ' : ''}등록 교우 ${entry.memberNames.size}명`,
+                url: entry.url,
+                date: entry.date
+            }));
         } else if (category === 'clinic') {
             let list = [];
             const addClinic = (name, note, url, dateStr) => {
