@@ -1106,7 +1106,7 @@ class MainActivity : AppCompatActivity() {
                     topBar.addView(closeBtn)
 
                     webView.evaluateJavascript(
-                        "(function(){ try{ var n=(localStorage.getItem('yetalk_user_name')||localStorage.getItem('yetalkUserName')||'').replace(/\\s+/g,''); var r=(localStorage.getItem('yetalk_user_role')||localStorage.getItem('yetalkUserRole')||''); var g=(localStorage.getItem('yetalk_member_grade')||''); var isAdm=(n==='최베드로'||n==='최웅식'||localStorage.getItem('yetalk_is_church_owner')==='true'||localStorage.getItem('yetalk_is_admin')==='true'||r.indexOf('목사')>=0||r.indexOf('관리자')>=0||r.indexOf('부관리자')>=0||r.indexOf('부목사')>=0||g==='관리자'||g==='부관리자'); return isAdm ? 'true' : 'false'; }catch(e){ return 'false'; } })()"
+                        "(function(){ try{ var n=(localStorage.getItem('yetalk_user_name')||localStorage.getItem('yetalkUserName')||'').replace(/\\s+/g,''); var r=(localStorage.getItem('yetalk_user_role')||localStorage.getItem('yetalkUserRole')||''); var g=(localStorage.getItem('yetalk_member_grade')||''); var isAdm=(n==='최베드로'||n==='최웅식'||localStorage.getItem('yetalk_is_church_owner')==='true'||localStorage.getItem('yetalk_is_admin')==='true'||(r.indexOf('목사')>=0&&r.indexOf('부목사')===-1)||r.indexOf('관리자')>=0||r.indexOf('부관리자')>=0||g==='관리자'||g==='부관리자'); return isAdm ? 'true' : 'false'; }catch(e){ return 'false'; } })()"
                     ) { res ->
                         if (res?.contains("true") == true) {
                             adminBtn.visibility = View.VISIBLE
