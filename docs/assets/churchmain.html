@@ -367,6 +367,9 @@
             letter-spacing: 0.5px; cursor: pointer; box-shadow: 0 4px 16px rgba(2,132,199,0.5);
             margin-top: 6px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
         }
+        @media (max-width: 959px) {
+            .pc-only-header-home-btn { display: none !important; }
+        }
     </style>
 </head>
 <body>
@@ -435,6 +438,8 @@
         <div class="church-header-controls" style="display:flex; align-items:center; gap:6px;">
             <!-- 🌟 상단 단색 화이트 기본 고정 (다양한 색상 순환 버튼 숨김) -->
             <button type="button" class="theme-cycle-button" id="themeCycleButton" style="display:none !important;" onclick="cycleChurchTheme()" title="기본 단색 화이트 모드"></button>
+            <!-- 🌟 [사용자 요청] 컴퓨터 우측 상단 기존 홈페이지 전환 버튼 -->
+            <button type="button" id="btnChurchHeaderOfficialHome" class="pc-only-header-home-btn" onclick="openExistingChurchHomepage()" title="기존 교회 홈페이지로 이동" style="background:#f8fafc; color:#0f172a; border:1px solid #cbd5e1; border-radius:999px; height:32px; padding:0 11px; font-size:12px; font-weight:850; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; white-space:nowrap; box-shadow:0 1px 3px rgba(0,0,0,0.06);">🌐 기존 홈페이지 전환</button>
             <!-- 🌟 [사용자 요청] 정회원 좌측 노란색 동그라미 초청 버튼 -->
             <button type="button" id="btnChurchHeaderInvite" onclick="sendChurchHeaderKakaoInvite()" title="예톡 &amp; 우리교회 초청장 보내기" style="background:#facc15; color:#0f172a; border:1.5px solid #eab308; border-radius:50%; width:34px; height:34px; font-size:11px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; padding:0; box-shadow:0 2px 5px rgba(234,179,8,0.3); flex-shrink:0;">초청</button>
             <!-- 🌟 성도가입 전용 단일 버튼 (my 삭제) -->
@@ -2420,7 +2425,7 @@
             localStorage.getItem("yetalkUserJobType") || ""
         ].join(" ");
 
-        const superPass = isSuperOwner;
+        const superPass = isModelChurch && isSuperOwner;
         const sameChurch = superPass || (!!myChurch && !!curChurch && myChurch.replace(/\s+/g, "") === curChurch.replace(/\s+/g, ""));
         const samePastor = superPass || !!myPastor;
         const isAdminOrSub = superPass || /담임목사|관리자|부관리자|사무간사/.test(roleAll);
@@ -2449,7 +2454,7 @@
             return { allowed: false, isKicked: true, reason: politeKickMsg, curChurch, uName, roleLabel: "입장 제한", isSuperAdmin: false, isLeader: false };
         }
 
-        const roleLabel = superPass ? "총관리자" : (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "사역자").trim();
+        const roleLabel = superPass ? "총관리자(모델)" : (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "사역자").trim();
         const leaderName = getStaffRoomLeader(room, curChurch);
         const isLeader = superPass || isAdminOrSub || (uName && leaderName && uName === leaderName) || (room === "elder" && isElder);
         return { allowed, isKicked: false, reason, curChurch, uName: uName || (superPass ? "총관리자" : "사역자"), roleLabel, isSuperAdmin: superPass, isLeader };
@@ -3268,6 +3273,64 @@
         renderStaffMembersModalList();
     }
     window.unkickStaffRoomMember = unkickStaffRoomMember;
+
+    function openExistingChurchHomepage() {
+        const curChurch = (typeof getCleanChurchName === "function" ? getCleanChurchName() : (localStorage.getItem("yetalk_church_name") || "")).trim();
+        let targetUrl = "";
+        try {
+            const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+            const norm = (s) => String(s || "").replace(/\s+/g, "");
+            for (const k of Object.keys(cMap)) {
+                const entry = cMap[k];
+                if (entry && (norm(entry.name) === norm(curChurch) || norm(k) === norm(curChurch))) {
+                    if (entry.homepageUrl && entry.homepageUrl.trim()) {
+                        targetUrl = entry.homepageUrl.trim();
+                        break;
+                    }
+                }
+            }
+        } catch(e) {}
+        if (!targetUrl) {
+            const myChurch = (localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || "").trim();
+            if (myChurch && curChurch && myChurch.replace(/\s+/g, "") === curChurch.replace(/\s+/g, "")) {
+                targetUrl = (localStorage.getItem("yetalk_existing_church_url") || "").trim();
+            }
+        }
+        if (!targetUrl && curChurch.replace(/\s+/g, "") === "부산제일감리교회") {
+            targetUrl = "https://www.jesuslord.co.kr";
+        }
+        if (!targetUrl) {
+            const uName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+            const roleAll = [
+                localStorage.getItem("yetalkUserRole") || "",
+                localStorage.getItem("yetalk_church_role") || "",
+                localStorage.getItem("yetalkChurchRole") || "",
+                localStorage.getItem("yetalkUserGrade") || "",
+                localStorage.getItem("yetalk_church_admin_grade") || ""
+            ].join(" ");
+            const canEdit = (uName.includes("최베드로") || uName.includes("최웅식") || localStorage.getItem("yetalk_master_admin_logged_in") === "true" || /담임목사|관리자|부관리자|사무간사/.test(roleAll));
+            if (canEdit) {
+                const inputUrl = prompt(`[${curChurch}]에 등록된 기존 교회 홈페이지 주소가 없습니다.\n연결할 홈페이지 주소를 입력해 주세요. (예: www.jesuslord.co.kr)`, "");
+                if (!inputUrl || !inputUrl.trim()) return;
+                targetUrl = inputUrl.trim();
+                if (!/^https?:\/\//i.test(targetUrl)) targetUrl = "https://" + targetUrl;
+                try {
+                    const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+                    const key = curChurch || "yetalk";
+                    if (!cMap[key]) cMap[key] = { key, name: curChurch, members: [] };
+                    cMap[key].homepageUrl = targetUrl;
+                    localStorage.setItem("yetalk_registered_churches", JSON.stringify(cMap));
+                    localStorage.setItem("yetalk_existing_church_url", targetUrl);
+                } catch(e) {}
+            } else {
+                alert(`🌐 [${curChurch}]에 등록된 기존 교회 홈페이지 주소가 아직 없습니다.\n교회 관리자실에서 주소를 등록하시면 바로 이동할 수 있습니다.`);
+                return;
+            }
+        }
+        if (!/^https?:\/\//i.test(targetUrl)) targetUrl = "https://" + targetUrl;
+        window.open(targetUrl, "_blank", "noopener");
+    }
+    window.openExistingChurchHomepage = openExistingChurchHomepage;
 
     // 🌟 [사용자 요청] 소모임방 온라인 전자투표 (자격별 비밀투표: 총 참여자수·찬반수·투표자 이름만 공개, 개인 찬반 선택은 본인만 확인)
     function getChurchEvotesKey() {
