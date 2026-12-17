@@ -26432,7 +26432,8 @@ window.openLiveWorshipView = openLiveWorshipView;
             const adminGlobal3 = (localStorage.getItem("yetalk_admin_prayer_music_url_3") || "").trim();
             if (adminGlobal3) return adminGlobal3;
             if (localStorage.getItem("yetalk_admin_prayer_music_cleared_3") === "true") return "";
-            return DEFAULT_DAILY_REPENT_BGM_URL_3;
+            const fallback1 = (localStorage.getItem("yetalk_my_prayer_music_url_1") || localStorage.getItem("yetalk_my_prayer_music_url") || localStorage.getItem("yetalk_admin_prayer_music_url_1") || localStorage.getItem("yetalk_admin_prayer_music_url") || "").trim();
+            return fallback1 || DEFAULT_DAILY_REPENT_BGM_URL_3;
         } else if (t === 2) {
             const myCustom2 = (localStorage.getItem("yetalk_my_prayer_music_url_2") || "").trim();
             if (myCustom2) return myCustom2;
@@ -26726,29 +26727,8 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     let _livePrayerReplayTimer = null;
     let _lastLivePrayerSlotKey = "";
-    let _ytAudioMsgBound = false;
-    function ensureYouTubeAudioMessageListener() {
-        if (_ytAudioMsgBound) return;
-        _ytAudioMsgBound = true;
-        window.addEventListener("message", (ev) => {
-            if (!ev || typeof ev.data !== "string" || !ev.origin || !ev.origin.includes("youtube.com")) return;
-            try {
-                const msg = JSON.parse(ev.data);
-                if (msg.event === "onReady") {
-                    const ifr = document.getElementById("dailyYtIframe");
-                    if (ifr && ifr.contentWindow) {
-                        ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
-                        ifr.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
-                        ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
-                    }
-                }
-            } catch(e) {}
-        });
-    }
-
     function mountAndPlayHiddenYouTubeAudio(embedSrc) {
         if (!embedSrc) return;
-        ensureYouTubeAudioMessageListener();
         let ytHost = document.getElementById("dailyRepentYtHost");
         if (!ytHost) {
             ytHost = document.createElement("div");
@@ -26757,31 +26737,8 @@ window.openLiveWorshipView = openLiveWorshipView;
         } else if (ytHost.parentNode !== document.body) {
             document.body.appendChild(ytHost);
         }
-        const sep = embedSrc.includes("?") ? "&" : "?";
-        const finalSrc = embedSrc.includes("mute=") ? embedSrc : `${embedSrc}${sep}mute=0`;
-        ytHost.style.cssText = "display:block; width:200px; height:200px; opacity:0.02; pointer-events:none; position:fixed; right:0; bottom:0; z-index:100006; overflow:hidden;";
-        ytHost.innerHTML = `<iframe id="dailyYtIframe" width="200" height="200" src="${finalSrc}" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
-        const sendPlayCmd = () => {
-            try {
-                const ifr = document.getElementById("dailyYtIframe");
-                if (ifr && ifr.contentWindow) {
-                    ifr.contentWindow.postMessage('{"event":"listening","id":"dailyYtIframe"}', '*');
-                    ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
-                    ifr.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
-                    ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
-                }
-            } catch(e) {}
-        };
-        const ifrEl = document.getElementById("dailyYtIframe");
-        if (ifrEl) {
-            ifrEl.onload = () => {
-                sendPlayCmd();
-                setTimeout(sendPlayCmd, 350);
-                setTimeout(sendPlayCmd, 900);
-            };
-        }
-        setTimeout(sendPlayCmd, 400);
-        setTimeout(sendPlayCmd, 1100);
+        ytHost.style.cssText = "display:none; width:1px; height:1px; position:absolute; left:-9999px;";
+        ytHost.innerHTML = `<iframe id="dailyYtIframe" width="200" height="200" src="${embedSrc}" frameborder="0" allow="autoplay; encrypted-media"></iframe>`;
     }
 
     function playLivePrayerAudioInDarkMode() {
