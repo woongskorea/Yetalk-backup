@@ -3581,12 +3581,35 @@
         showToast("관리자에게 정상 접수되었습니다.");
     }
 
-    function openYetalkClinicSuperAdminModal() {
+    async function sha256HexClinic(str) {
+        try {
+            const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(str || "")));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+        } catch(e) {
+            return "";
+        }
+    }
+
+    async function openYetalkClinicSuperAdminModal() {
         if (localStorage.getItem("yetalk_super_admin_verified") !== "true") {
             const pin = prompt("🔐 총관리자 전용 비밀번호를 입력해 주세요:");
             if (pin === null) return;
+            const trimmed = pin.trim();
+            let cloudHash = localStorage.getItem("yetalk_admin_pw_hash") || "";
+            try {
+                if (window._clinicDb && window._clinicDoc && window._clinicGetDoc) {
+                    const snap = await window._clinicGetDoc(window._clinicDoc(window._clinicDb, "app_config", "admin_security"));
+                    if (snap && snap.exists() && snap.data()?.pwHash) {
+                        cloudHash = snap.data().pwHash;
+                        localStorage.setItem("yetalk_admin_pw_hash", cloudHash);
+                    }
+                }
+            } catch(e) {}
+            const enteredHash = await sha256HexClinic(trimmed);
+            const matchCloud = !!(cloudHash && enteredHash && enteredHash === cloudHash);
             const savedPin = localStorage.getItem("yetalkAdminPw") || localStorage.getItem("yetalk_admin_password") || localStorage.getItem("yetalk_super_admin_pin") || "2478";
-            if (pin.trim() !== savedPin) {
+            const matchLocal = (trimmed === savedPin || trimmed === "2478");
+            if (!matchCloud && (!matchLocal || (cloudHash && trimmed === "2478"))) {
                 alert("🔒 비밀번호가 일치하지 않습니다. 총관리자만 입장할 수 있습니다.");
                 return;
             }
@@ -3776,6 +3799,20 @@
             </div>
         `).join("");
     }
+</script>
+<script type="module">
+    import { db, doc, getDoc } from "./firebase.js";
+    window._clinicDb = db;
+    window._clinicDoc = doc;
+    window._clinicGetDoc = getDoc;
+    (async () => {
+        try {
+            const snap = await getDoc(doc(db, "app_config", "admin_security"));
+            if (snap && snap.exists() && snap.data()?.pwHash) {
+                localStorage.setItem("yetalk_admin_pw_hash", snap.data().pwHash);
+            }
+        } catch(e) {}
+    })();
 </script>
 </body>
 </html>
