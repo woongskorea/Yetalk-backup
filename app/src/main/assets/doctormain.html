@@ -7337,7 +7337,6 @@ function renderClinicInquiryList() {
                 <button type="button" onclick="filterClinicInquiriesByDate('today')" style="height:32px; padding:0 10px; border-radius:8px; border:1.5px solid ${clinicInquiryDateFilter==='today'?'#0284c7':'#cbd5e1'}; background:${clinicInquiryDateFilter==='today'?'#0284c7':'#ffffff'}; color:${clinicInquiryDateFilter==='today'?'#ffffff':'#334155'}; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0; cursor:pointer;">오늘</button>
                 <button type="button" onclick="filterClinicInquiriesByDate('tomorrow')" style="height:32px; padding:0 10px; border-radius:8px; border:1.5px solid ${clinicInquiryDateFilter==='tomorrow'?'#0284c7':'#cbd5e1'}; background:${clinicInquiryDateFilter==='tomorrow'?'#0284c7':'#ffffff'}; color:${clinicInquiryDateFilter==='tomorrow'?'#ffffff':'#334155'}; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0; cursor:pointer;">내일</button>
                 <input type="date" id="inpReserveCheckCalendar" value="${calVal}" onchange="filterClinicInquiriesByDate(this.value)" style="height:32px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12px; font-weight:850; color:#0f172a; background:#ffffff; flex-shrink:0;">
-                <button type="button" onclick="toggleNursePhoneReserveForm()" style="height:32px; padding:0 10px; border-radius:8px; border:none; background:#15803d; color:#ffffff; font-size:12px; font-weight:950; white-space:nowrap; flex-shrink:0; cursor:pointer;">📞 직원 예약 접수</button>
             </div>
 
             <!-- 📞 직원 직접 전화예약 접수 입력 폼 -->
@@ -9004,22 +9003,22 @@ function renderPcNurseLiveList(skipReload) {
 
     let html = "";
     orderedList.forEach(item => {
-        const isDone = item.isDone || item.status === "완료";
-        const isArrival = item.isArrival || item.status === "도착";
+        const isCancelled = (item.status === "취소" || item.isCancelled === true);
+        const isDone = !isCancelled && (item.isDone || item.status === "완료");
+        const isArrival = !isCancelled && (item.isArrival || item.status === "도착");
 
-        // 🌟 [사용자 요청] 즉시 접수는 검은색, 미리 예약은 파란색으로 환자 구분
-        const timeBadgeBg = isDone ? "#f1f5f9" : (isArrival ? "#000000" : "#e0f2fe");
-        const timeBadgeColor = isDone ? "#64748b" : (isArrival ? "#ffffff" : "#0284c7");
-        const timeBadgeBorder = isDone ? "#cbd5e1" : (isArrival ? "#000000" : "#38bdf8");
+        const timeBadgeBg = isCancelled ? "#fef2f2" : (isDone ? "#f1f5f9" : (isArrival ? "#fef08a" : "#e0f2fe"));
+        const timeBadgeColor = isCancelled ? "#b91c1c" : (isDone ? "#64748b" : (isArrival ? "#854d0e" : "#0284c7"));
+        const timeBadgeBorder = isCancelled ? "#fecaca" : (isDone ? "#cbd5e1" : (isArrival ? "#eab308" : "#38bdf8"));
 
-        const nameColor = isDone ? "#94a3b8" : (isArrival ? "#000000" : "#0284c7");
-        const typeBadgeBg = isDone ? "#f8fafc" : (isArrival ? "#f1f5f9" : "#eff6ff");
-        const typeBadgeColor = isDone ? "#64748b" : (isArrival ? "#000000" : "#1d4ed8");
-        const typeBadgeBorder = isDone ? "#cbd5e1" : (isArrival ? "#000000" : "#3b82f6");
-        const typeBadgeText = isDone ? "✅ 진료완료" : (isArrival ? "⚡ 즉시도착" : "📅 사전예약");
+        const nameColor = isCancelled ? "#94a3b8" : (isDone ? "#94a3b8" : (isArrival ? "#0f172a" : "#0284c7"));
+        const typeBadgeBg = isCancelled ? "#fef2f2" : (isDone ? "#f8fafc" : (isArrival ? "#fef08a" : "#eff6ff"));
+        const typeBadgeColor = isCancelled ? "#b91c1c" : (isDone ? "#64748b" : (isArrival ? "#854d0e" : "#1d4ed8"));
+        const typeBadgeBorder = isCancelled ? "#fca5a5" : (isDone ? "#cbd5e1" : (isArrival ? "#eab308" : "#3b82f6"));
+        const typeBadgeText = isCancelled ? "❌ 취소됨" : (isDone ? "✅ 진료완료" : (isArrival ? "🟡 도착" : "📅 사전예약"));
 
         html += `
-            <div style="background:${isDone ? '#f8fafc' : (isArrival ? '#fafafa' : '#ffffff')}; border:1.8px solid ${isDone ? '#e2e8f0' : (isArrival ? '#000000' : '#38bdf8')}; border-radius:12px; padding:10px 12px; box-shadow:0 2px 6px rgba(0,0,0,0.03); opacity:${isDone ? 0.65 : 1}; margin-bottom:8px;">
+            <div style="background:${isCancelled ? '#fef2f2' : (isDone ? '#f8fafc' : (isArrival ? '#fefce8' : '#ffffff'))}; border:1.8px solid ${isCancelled ? '#fecaca' : (isDone ? '#e2e8f0' : (isArrival ? '#eab308' : '#38bdf8'))}; border-radius:12px; padding:10px 12px; box-shadow:0 2px 6px rgba(0,0,0,0.03); opacity:${(isDone || isCancelled) ? 0.65 : 1}; margin-bottom:8px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                     <span style="font-size:11px; font-weight:950; background:${typeBadgeBg}; color:${typeBadgeColor}; border:1.5px solid ${typeBadgeBorder}; padding:2px 7px; border-radius:6px;">
                         ${typeBadgeText}
@@ -9028,17 +9027,17 @@ function renderPcNurseLiveList(skipReload) {
                         🕒 ${escapeHtml(item.time || item.date || '')}
                     </span>
                 </div>
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <div>
-                        <strong style="font-size:15px; font-weight:950; color:${nameColor};">👤 ${escapeHtml(item.name || '환자')}</strong>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                        <strong style="font-size:15px; font-weight:950; color:${nameColor}; ${isCancelled ? 'text-decoration:line-through;' : ''}">👤 ${escapeHtml(item.name || '환자')}</strong>
                         <span style="font-size:12px; color:#64748b; margin-left:4px;">${escapeHtml(item.phone || '')}</span>
                     </div>
-                    <div style="display:flex; gap:4px;">
-                        ${!isDone ? `
-                            <button type="button" onclick="markPcNurseItemDone('${escapeHtml(item.id)}')" style="background:#059669; color:#ffffff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:900; cursor:pointer;">
-                                진료완료
-                            </button>
-                        ` : '<span style="font-size:11px; color:#64748b; font-weight:900;">✅완료</span>'}
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                        ${(!isDone && !isCancelled) ? `
+                            <button type="button" onclick="markClinicPatientArrived('${escapeHtml(item.id)}')" style="background:${isArrival ? '#fef08a' : '#ffffff'}; color:${isArrival ? '#854d0e' : '#64748b'}; border:1.2px solid ${isArrival ? '#eab308' : '#cbd5e1'}; border-radius:999px; padding:4px 7px; font-size:11px; font-weight:950; cursor:pointer;">${isArrival ? '🟡 도착' : '⚪ 도착'}</button>
+                            <button type="button" onclick="markPcNurseItemDone('${escapeHtml(item.id)}')" style="background:#059669; color:#ffffff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:900; cursor:pointer;">진료완료</button>
+                            <button type="button" onclick="cancelClinicInquiry('${escapeHtml(item.id)}')" style="background:#ffffff; color:#dc2626; border:1px solid #fecaca; border-radius:6px; padding:4px 7px; font-size:11px; font-weight:900; cursor:pointer;">취소</button>
+                        ` : `<span style="font-size:11px; color:${isCancelled ? '#b91c1c' : '#64748b'}; font-weight:900;">${isCancelled ? '취소됨' : '✅완료'}</span>`}
                         <button type="button" onclick="deleteClinicInquiry('${escapeHtml(item.id)}')" style="background:#f1f5f9; color:#dc2626; border:1px solid #fecdd3; border-radius:6px; padding:4px 7px; font-size:11px; font-weight:900; cursor:pointer;" title="삭제">
                             🗑️
                         </button>
