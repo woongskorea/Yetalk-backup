@@ -27308,38 +27308,22 @@ window.openLiveWorshipView = openLiveWorshipView;
             if (typeof showBibleToast === "function") showBibleToast("🔇 무음기도로 전환되었습니다.");
             return;
         }
-        _activeDarkPrayerMode = mode;
-        const trackNum = (mode === "fervent") ? 2 : (mode === "meditate" ? 1 : 3);
+        const trackNum = (mode === "fervent") ? 2 : 3;
         selectedPrayerTrack = trackNum;
         localStorage.setItem("yetalk_selected_prayer_track", trackNum);
-        stopDailyRepentPrayerAudio(true);
-        startBuiltinPrayerPad(mode);
-        isDailyRepentPlaying = true;
-        setPrayerDarkUnlockHint(false);
-        updatePrayerMusicButtonsUI();
-        updateDarkPrayerModeButtonsUI();
+        playPrayerMusicDirect(trackNum, true, mode);
     }
     window.selectDarkPrayerMode = selectDarkPrayerMode;
 
-    function playPrayerMusicDirect(trackNum, fromTap) {
+    function playPrayerMusicDirect(trackNum, fromTap, explicitDarkMode) {
         stopDailyRepentPrayerAudio(true);
-        const modeForTrack = (trackNum === 2) ? "fervent" : ((trackNum === 1 || trackNum === 4) ? "meditate" : "quiet");
+        const modeForTrack = explicitDarkMode || ((trackNum === 2) ? "fervent" : ((trackNum === 1 || trackNum === 4) ? "meditate" : "quiet"));
         _activeDarkPrayerMode = modeForTrack;
-        const isDarkOpen = !!document.getElementById("dailyRepentVictoryModal")?.classList.contains("prayer-dark-mode");
-        if (isDarkOpen) {
-            startBuiltinPrayerPad(modeForTrack);
-            isDailyRepentPlaying = true;
-            updatePrayerMusicButtonsUI();
-            if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
-            return;
-        }
-        startBuiltinPrayerPad(modeForTrack);
         const musicUrl = getActivePrayerMusicUrl(trackNum);
         const ytId = extractYouTubeVideoId(musicUrl);
-        const isInApp = !!window.AndroidBridge;
-        const isUserGesture = !!fromTap || !!(window.event && window.event.isTrusted);
 
         if (ytId) {
+            stopBuiltinPrayerPad();
             let ytHost = document.getElementById("dailyRepentYtHost");
             if (!ytHost) {
                 ytHost = document.createElement("div");
@@ -27347,19 +27331,24 @@ window.openLiveWorshipView = openLiveWorshipView;
                 document.body.appendChild(ytHost);
             }
             ytHost.style.cssText = "display:block; width:240px; height:135px; opacity:0.01; pointer-events:none; position:fixed; right:0; bottom:0; z-index:1; overflow:hidden;";
-            ytHost.innerHTML = `<iframe id="dailyYtIframe" width="240" height="135" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
+            ytHost.innerHTML = `<iframe id="dailyYtIframe" width="240" height="135" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1&mute=0" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
             isDailyRepentPlaying = true;
             const sendPlayCmd = () => {
                 try {
                     const ifr = document.getElementById("dailyYtIframe");
                     if (ifr && ifr.contentWindow) {
+                        ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
+                        ifr.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
                         ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
                     }
                 } catch(e) {}
             };
-            setTimeout(sendPlayCmd, 350);
-            setTimeout(sendPlayCmd, 900);
-        } else {
+            setTimeout(sendPlayCmd, 250);
+            setTimeout(sendPlayCmd, 700);
+            setTimeout(sendPlayCmd, 1400);
+            updatePrayerMusicButtonsUI();
+            if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
+        } else if (musicUrl) {
             if (!dailyRepentPrayerAudio) {
                 dailyRepentPrayerAudio = new Audio(musicUrl);
                 dailyRepentPrayerAudio.loop = true;
@@ -27371,16 +27360,21 @@ window.openLiveWorshipView = openLiveWorshipView;
             if (playProm && typeof playProm.then === "function") {
                 playProm.then(() => {
                     isDailyRepentPlaying = true;
-                    setPrayerDarkUnlockHint(false);
                     updatePrayerMusicButtonsUI();
-                }).catch(e => {
-                    console.warn("Autoplay blocked, waiting for tap:", e);
-                    isDailyRepentPlaying = false;
-                    setPrayerDarkUnlockHint(true);
+                    if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
+                }).catch(() => {
+                    startBuiltinPrayerPad(modeForTrack);
+                    isDailyRepentPlaying = true;
                     updatePrayerMusicButtonsUI();
+                    if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
                 });
             }
             isDailyRepentPlaying = true;
+        } else {
+            startBuiltinPrayerPad(modeForTrack);
+            isDailyRepentPlaying = true;
+            updatePrayerMusicButtonsUI();
+            if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
         }
 
         updatePrayerMusicButtonsUI();
@@ -27558,10 +27552,8 @@ window.openLiveWorshipView = openLiveWorshipView;
         const box = document.getElementById("prayerMusicTracksListContainer");
         if (!box) return;
         const tracks = [
-            { num: 1, icon: "🎵", name: "기도음악 1" },
-            { num: 2, icon: "🎶", name: "방언(한국)" },
-            { num: 3, icon: "🌿", name: "기도음악 2" },
-            { num: 4, icon: "🕊️", name: "방언기도" }
+            { num: 3, icon: "🌿", name: "조용한 기도음악" },
+            { num: 2, icon: "🔥", name: "뜨거운 기도음악" }
         ];
         box.innerHTML = tracks.map(t => {
             const curUrl = (typeof getActivePrayerMusicUrl === "function" ? getActivePrayerMusicUrl(t.num) : "") || "";
@@ -27588,7 +27580,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     function saveSinglePrayerTrackUrl(trackNum) {
         const inp = document.getElementById("inpPrayerTrackUrl_" + trackNum);
         const newUrl = (inp ? inp.value : "").trim();
-        const trackNames = ["", "기도음악 1", "방언(한국)", "기도음악 2", "방언기도"];
+        const trackNames = { 1: "기도음악 1", 2: "뜨거운 기도음악", 3: "조용한 기도음악", 4: "방언기도" };
         const tName = trackNames[trackNum] || `음악 ${trackNum}`;
         if (!newUrl) {
             alert(`[${tName}] 저장할 유튜브 주소를 입력해 주세요.`);
@@ -27630,7 +27622,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         const isAdm = (typeof isYetalkMasterAdmin === "function") && isYetalkMasterAdmin();
         const payload = { updatedBy: localStorage.getItem("yetalk_user_name") || "admin" };
         let savedCount = 0;
-        for (let i = 1; i <= 4; i++) {
+        for (const i of [3, 2]) {
             const inp = document.getElementById("inpPrayerTrackUrl_" + i);
             const url = (inp ? inp.value : "").trim();
             if (!url) continue;
@@ -27638,15 +27630,9 @@ window.openLiveWorshipView = openLiveWorshipView;
             if (isAdm) {
                 localStorage.setItem("yetalk_admin_prayer_music_url_" + i, url);
                 localStorage.removeItem("yetalk_my_prayer_music_url_" + i);
-                if (i === 1) {
-                    localStorage.setItem("yetalk_admin_prayer_music_url", url);
-                    localStorage.removeItem("yetalk_my_prayer_music_url");
-                    payload.prayerMusicUrl = url;
-                }
                 payload["prayerMusicUrl_" + i] = url;
             } else {
                 localStorage.setItem("yetalk_my_prayer_music_url_" + i, url);
-                if (i === 1) localStorage.setItem("yetalk_my_prayer_music_url", url);
             }
         }
         if (isAdm && savedCount > 0 && window.yetalkDb && window.yetalkFs) {
@@ -28930,7 +28916,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
 
                 <button type="button" onclick="saveAllPrayerTrackUrls()" style="width:100%; height:44px; margin-top:4px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; color:#ffffff; font-size:14.5px; font-weight:950; border-radius:10px; cursor:pointer; box-shadow:0 3px 8px rgba(29,78,216,0.28); display:flex; align-items:center; justify-content:center; gap:6px;">
-                    💾 기도음악 1~4 전체 한꺼번에 저장
+                    💾 조용한·뜨거운 기도음악 한꺼번에 저장
                 </button>
 
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:2px;">
