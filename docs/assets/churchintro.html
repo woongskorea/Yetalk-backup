@@ -1366,9 +1366,22 @@ body[data-theme="white"] .article-text-body { color: #334155 !important; line-he
         }
         if (!churchSections.assistant_pastors || !Array.isArray(churchSections.assistant_pastors) || churchSections.assistant_pastors.length === 0) {
             churchSections.assistant_pastors = JSON.parse(JSON.stringify(DEFAULT_DATA.assistant_pastors));
+        } else {
+            churchSections.assistant_pastors.forEach((ap, i) => {
+                if (!ap.img || /images\.unsplash\.com\/photo-(1507003211169|1500648767791|1506794778202|1534528741775)/.test(ap.img)) {
+                    ap.img = (i % 2 === 0) ? "images/korean_assistant_pastor_1.jpg" : "images/korean_assistant_pastor_2.jpg";
+                }
+            });
         }
         if (!churchSections.evangelists || !Array.isArray(churchSections.evangelists) || churchSections.evangelists.length === 0) {
             churchSections.evangelists = JSON.parse(JSON.stringify(DEFAULT_DATA.evangelists));
+        } else {
+            churchSections.evangelists.forEach((ev, i) => {
+                if (!ev.img || /images\.unsplash\.com\/photo-(1507003211169|1500648767791|1506794778202|1534528741775)/.test(ev.img)) {
+                    const isFemale = /(예은|은혜|지혜|수진|미라|사라|마리아|하은|서연|민지|지민)/.test(ev.name || "") || (i % 2 === 1);
+                    ev.img = isFemale ? "images/korean_evangelist_female.jpg" : "images/korean_evangelist_male.jpg";
+                }
+            });
         }
         if (!churchSections.missionaries || !Array.isArray(churchSections.missionaries) || churchSections.missionaries.length === 0) {
             if (churchSections.missionary && typeof churchSections.missionary === 'object') {
@@ -1750,8 +1763,8 @@ body[data-theme="white"] .article-text-body { color: #334155 !important; line-he
                                 <div class="pastor-top-row">
                                     <div class="pastor-hero-top-actions">
                                         <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
-                                            <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('assistant', ${idx}, -1, event)" title="선임(위)으로 순서 이동" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>▲ 앞</button>
-                                            <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('assistant', ${idx}, 1, event)" title="후임(아래)으로 순서 이동" ${idx === asList.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>▼ 뒤</button>
+                                            <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('assistant', ${idx}, -1, event)" title="선임(위)으로 순서 이동" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>▲ 선임</button>
+                                            <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('assistant', ${idx}, 1, event)" title="후임(아래)으로 순서 이동" ${idx === asList.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>▼ 후임</button>
                                             <button type="button" class="btn-action-pill edit" onclick="openLeaderEdit('assistant', ${idx})" title="수정" style="padding:5px 11px; font-size:12px;">✏️ 수정</button>
                                             <button type="button" class="btn-action-pill add" onclick="openLeaderAdd('assistant')" title="부목사 추가">➕ 추가</button>
                                             <button type="button" class="btn-action-pill delete" onclick="deleteLeaderDirect('assistant', ${idx})" title="부목사 삭제">🗑️ 삭제</button>
@@ -1793,8 +1806,8 @@ body[data-theme="white"] .article-text-body { color: #334155 !important; line-he
                                     <h2 class="compact-leader-name">${ev.name}</h2>
                                     <div class="compact-leader-role">${ev.role || '교회학교 및 다음세대 사역'}</div>
                                     <div class="compact-action-row">
-                                        <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('evangelist', ${idx}, -1, event)" title="선임(위)으로 순서 이동" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>▲ 앞</button>
-                                        <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('evangelist', ${idx}, 1, event)" title="후임(아래)으로 순서 이동" ${idx === evList.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>▼ 뒤</button>
+                                        <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('evangelist', ${idx}, -1, event)" title="선임(위)으로 순서 이동" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>▲ 선임</button>
+                                        <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('evangelist', ${idx}, 1, event)" title="후임(아래)으로 순서 이동" ${idx === evList.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>▼ 후임</button>
                                         <button type="button" class="btn-action-pill edit" onclick="openLeaderEdit('evangelist', ${idx})" title="수정">✏️ 수정</button>
                                         <button type="button" class="btn-action-pill add" onclick="openLeaderAdd('evangelist')" title="전도사 추가">➕ 추가</button>
                                         <button type="button" class="btn-action-pill delete" onclick="deleteLeaderDirect('evangelist', ${idx})" title="전도사 삭제">🗑️ 삭제</button>
@@ -2721,7 +2734,12 @@ function renderFormattedBody(rawText, isHistory) {
 
         localStorage.setItem(getStorageKey(), JSON.stringify(churchSections));
         renderViewport();
-        scrollToTabKey(category);
+        const movedEl = document.getElementById(`sec_${category}_${targetIdx}`);
+        if (movedEl) {
+            movedEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else {
+            scrollToTabKey(category);
+        }
         showToast(`🔄 [${temp.name || temp.title}] 순서가 변경되었습니다.`);
     }
 
