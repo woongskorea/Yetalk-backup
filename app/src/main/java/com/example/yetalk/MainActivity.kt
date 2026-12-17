@@ -1008,6 +1008,39 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
 
+                    val adminBtn = android.widget.Button(this).apply {
+                        text = "관리실"
+                        textSize = 12.5f
+                        setTextColor(Color.parseColor("#FFFFFF"))
+                        setBackgroundColor(Color.parseColor("#1E40AF"))
+                        val pH = (10 * resources.displayMetrics.density).toInt()
+                        val pV = (4 * resources.displayMetrics.density).toInt()
+                        setPadding(pH, pV, pH, pV)
+                        minHeight = 0
+                        minimumHeight = 0
+                        visibility = View.GONE
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            rightMargin = (6 * resources.displayMetrics.density).toInt()
+                        }
+                        setOnClickListener {
+                            externalWebDialog?.dismiss()
+                            webView.evaluateJavascript(
+                                "(function(){ var c=(localStorage.getItem('yetalk_registered_home_church')||localStorage.getItem('yetalk_church_name')||localStorage.getItem('yetalkChurchName')||'예톡우리교회').trim(); return encodeURIComponent(c); })()"
+                            ) { encoded ->
+                                val clean = encoded?.trim('"') ?: ""
+                                val target = if (clean.isNotEmpty() && clean != "null") {
+                                    "https://yetalk.cc/assets/churchadmin.html?churchName=$clean"
+                                } else {
+                                    "https://yetalk.cc/assets/churchadmin.html"
+                                }
+                                webView.loadUrl(target)
+                            }
+                        }
+                    }
+
                     val closeBtn = android.widget.Button(this).apply {
                         text = "✕"
                         textSize = 15f
@@ -1023,7 +1056,16 @@ class MainActivity : AppCompatActivity() {
 
                     topBar.addView(backBtn)
                     topBar.addView(titleTv)
+                    topBar.addView(adminBtn)
                     topBar.addView(closeBtn)
+
+                    webView.evaluateJavascript(
+                        "(function(){ try{ var n=(localStorage.getItem('yetalk_user_name')||localStorage.getItem('yetalkUserName')||'').replace(/\\s+/g,''); var r=(localStorage.getItem('yetalk_user_role')||localStorage.getItem('yetalkUserRole')||''); var g=(localStorage.getItem('yetalk_member_grade')||''); var isAdm=(n==='최베드로'||n==='최웅식'||localStorage.getItem('yetalk_is_church_owner')==='true'||localStorage.getItem('yetalk_is_admin')==='true'||r.indexOf('목사')>=0||r.indexOf('관리자')>=0||r.indexOf('부관리자')>=0||r.indexOf('부목사')>=0||g==='관리자'||g==='부관리자'); return isAdm ? 'true' : 'false'; }catch(e){ return 'false'; } })()"
+                    ) { res ->
+                        if (res?.contains("true") == true) {
+                            adminBtn.visibility = View.VISIBLE
+                        }
+                    }
 
                     val progress = android.widget.ProgressBar(
                         this,

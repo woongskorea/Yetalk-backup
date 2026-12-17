@@ -6449,6 +6449,14 @@
                     </button>
                 </div>
 
+                <!-- 2-2.5층: 교회 관리실 (관리자·부관리자·부목사·총관리자 전용 홈페이지 전환 바로가기) -->
+                <div id="drawerChurchAdminWrap" style="display:none; width:100%; margin-top:6px;">
+                    <button type="button" onclick="openChurchAdminFromDrawer()" style="width:100%; box-sizing:border-box; background:linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); color:#1e40af; border:1.5px solid #93c5fd; border-radius:10px; padding:10px 10px; font-size:13.5px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 1px 4px rgba(30,64,175,0.1); white-space:nowrap;">
+                        <span style="font-size:15px;">⚙️</span>
+                        <span>교회 관리실 (홈페이지 전환)</span>
+                    </button>
+                </div>
+
                 <!-- 2-3층: 나만 보이는 예톡우리교회(모델) 바로가기 (예톡 QR 명함 바로 밑) -->
                 <div id="drawerModelChurchBtnWrap" style="display:none; width:100%; margin-top:6px;">
                     <button type="button" onclick="location.href='churchmain.html?churchName=' + encodeURIComponent('예톡우리교회'); closeDrawer();" style="width:100%; box-sizing:border-box; background:linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); color:#15803d; border:1.5px solid #16a34a; border-radius:10px; padding:10px 10px; font-size:13.5px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 6px rgba(22,163,74,0.16); white-space:nowrap;">
@@ -19269,6 +19277,14 @@ ${inviteUrl}`;
         if (inqBtn) {
             inqBtn.style.display = isSuperOwner ? "inline-flex" : "none";
         }
+        const churchAdminWrap = document.getElementById("drawerChurchAdminWrap");
+        if (churchAdminWrap) {
+            const gradeStr = (localStorage.getItem("yetalk_member_grade") || "").trim();
+            const canAccessChurchAdmin = isSuperOwner || isOwner || isAdmin || isPastor
+                || role.indexOf("관리자") >= 0 || role.indexOf("부관리자") >= 0 || role.indexOf("부목사") >= 0
+                || gradeStr === "관리자" || gradeStr === "부관리자";
+            churchAdminWrap.style.display = canAccessChurchAdmin ? "block" : "none";
+        }
 
         // 🌟 [사용자 요청] 마이앱 (MYAPP) 포털 버튼은 모든 회원에게 공개 (의원앱 등 쉽게 구경 가능)
         const myAppBtn = document.getElementById("btnDrawerMyAppPortal");
@@ -19280,6 +19296,13 @@ ${inviteUrl}`;
         updateDrawerFeastsHighlight(currentDrawerCalYear, currentDrawerCalMonth + 1);
         renderDrawerCalendar();
     }
+
+    function openChurchAdminFromDrawer() {
+        const myChurch = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || "예톡우리교회").trim();
+        if (typeof closeDrawer === "function") closeDrawer();
+        location.href = "churchadmin.html?churchName=" + encodeURIComponent(myChurch);
+    }
+    window.openChurchAdminFromDrawer = openChurchAdminFromDrawer;
 
     function updateDrawerSelectedDayBox(y, m, d) {
         selectedDrawerCalYear = y;
