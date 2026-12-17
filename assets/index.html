@@ -26726,6 +26726,69 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     let _livePrayerReplayTimer = null;
     let _lastLivePrayerSlotKey = "";
+    let _ytAudioMsgBound = false;
+    function ensureYouTubeAudioMessageListener() {
+        if (_ytAudioMsgBound) return;
+        _ytAudioMsgBound = true;
+        window.addEventListener("message", (ev) => {
+            if (!ev || typeof ev.data !== "string" || !ev.origin || !ev.origin.includes("youtube.com")) return;
+            try {
+                const msg = JSON.parse(ev.data);
+                if (msg.event === "onReady") {
+                    const ifr = document.getElementById("dailyYtIframe");
+                    if (ifr && ifr.contentWindow) {
+                        ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
+                        ifr.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
+                        ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+                    }
+                } else if (msg.event === "onError" && isDailyRepentPlaying) {
+                    if (typeof showBibleToast === "function") {
+                        showBibleToast("⚠️ 해당 유튜브 영상은 외부 재생이 제한되어 있습니다. 기도음악 변경에서 다른 주소를 넣어주세요.");
+                    }
+                }
+            } catch(e) {}
+        });
+    }
+
+    function mountAndPlayHiddenYouTubeAudio(embedSrc) {
+        if (!embedSrc) return;
+        ensureYouTubeAudioMessageListener();
+        let ytHost = document.getElementById("dailyRepentYtHost");
+        if (!ytHost) {
+            ytHost = document.createElement("div");
+            ytHost.id = "dailyRepentYtHost";
+            document.body.appendChild(ytHost);
+        } else if (ytHost.parentNode !== document.body) {
+            document.body.appendChild(ytHost);
+        }
+        const sep = embedSrc.includes("?") ? "&" : "?";
+        const originParam = (location && location.origin && location.origin.startsWith("http")) ? `&origin=${encodeURIComponent(location.origin)}` : "";
+        const finalSrc = embedSrc.includes("origin=") ? embedSrc : `${embedSrc}${sep}mute=0${originParam}`;
+        ytHost.style.cssText = "display:block; width:200px; height:200px; opacity:0.02; pointer-events:none; position:fixed; right:0; bottom:0; z-index:100006; overflow:hidden;";
+        ytHost.innerHTML = `<iframe id="dailyYtIframe" width="200" height="200" src="${finalSrc}" frameborder="0" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
+        const sendPlayCmd = () => {
+            try {
+                const ifr = document.getElementById("dailyYtIframe");
+                if (ifr && ifr.contentWindow) {
+                    ifr.contentWindow.postMessage('{"event":"listening","id":"dailyYtIframe"}', '*');
+                    ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
+                    ifr.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
+                    ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+                }
+            } catch(e) {}
+        };
+        const ifrEl = document.getElementById("dailyYtIframe");
+        if (ifrEl) {
+            ifrEl.onload = () => {
+                sendPlayCmd();
+                setTimeout(sendPlayCmd, 350);
+                setTimeout(sendPlayCmd, 900);
+            };
+        }
+        setTimeout(sendPlayCmd, 400);
+        setTimeout(sendPlayCmd, 1100);
+    }
+
     function playLivePrayerAudioInDarkMode() {
         const schedLiveUrl = matchHourInSchedules("live");
         const schedRecUrl = matchHourInSchedules("recorded");
@@ -26736,27 +26799,8 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (!embedSrc) return;
         stopDailyRepentPrayerAudio(true);
         _activeDarkPrayerMode = "";
-        let ytHost = document.getElementById("dailyRepentYtHost");
-        if (!ytHost) {
-            ytHost = document.createElement("div");
-            ytHost.id = "dailyRepentYtHost";
-            document.body.appendChild(ytHost);
-        }
-        ytHost.style.cssText = "display:block; width:240px; height:135px; opacity:0.01; pointer-events:none; position:fixed; right:0; bottom:0; z-index:1; overflow:hidden;";
-        ytHost.innerHTML = `<iframe id="dailyYtIframe" width="240" height="135" src="${embedSrc}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
+        mountAndPlayHiddenYouTubeAudio(embedSrc);
         isDailyRepentPlaying = true;
-        const sendPlayCmd = () => {
-            try {
-                const ifr = document.getElementById("dailyYtIframe");
-                if (ifr && ifr.contentWindow) {
-                    ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
-                    ifr.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
-                    ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
-                }
-            } catch(e) {}
-        };
-        setTimeout(sendPlayCmd, 300);
-        setTimeout(sendPlayCmd, 900);
         updatePrayerMusicButtonsUI();
         if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
     }
@@ -27362,28 +27406,8 @@ window.openLiveWorshipView = openLiveWorshipView;
 
         if (ytId) {
             stopBuiltinPrayerPad();
-            let ytHost = document.getElementById("dailyRepentYtHost");
-            if (!ytHost) {
-                ytHost = document.createElement("div");
-                ytHost.id = "dailyRepentYtHost";
-                document.body.appendChild(ytHost);
-            }
-            ytHost.style.cssText = "display:block; width:240px; height:135px; opacity:0.01; pointer-events:none; position:fixed; right:0; bottom:0; z-index:1; overflow:hidden;";
-            ytHost.innerHTML = `<iframe id="dailyYtIframe" width="240" height="135" src="https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1&mute=0" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
+            mountAndPlayHiddenYouTubeAudio(`https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1`);
             isDailyRepentPlaying = true;
-            const sendPlayCmd = () => {
-                try {
-                    const ifr = document.getElementById("dailyYtIframe");
-                    if (ifr && ifr.contentWindow) {
-                        ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
-                        ifr.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
-                        ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
-                    }
-                } catch(e) {}
-            };
-            setTimeout(sendPlayCmd, 250);
-            setTimeout(sendPlayCmd, 700);
-            setTimeout(sendPlayCmd, 1400);
             updatePrayerMusicButtonsUI();
             if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
         } else if (musicUrl) {
