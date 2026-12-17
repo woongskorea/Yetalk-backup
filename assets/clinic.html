@@ -3438,6 +3438,10 @@
                 </button>
                 <button type="button" onclick="location.href='admin.html'" style="height:42px; padding:0 12px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">전체 데스크 ▶</button>
             </div>
+            <div id="modalSuperAdminTotalClinicUsers" style="margin-top:8px; padding:8px 12px; background:#f0fdf4; border:1px solid #bbf7d0; border-radius:9px; font-size:13px; font-weight:950; color:#15803d; display:flex; align-items:center; justify-content:space-between;">
+                <span>👥 의원앱 전체 회원수</span>
+                <span id="txtSuperAdminTotalClinicUsersCount">0명</span>
+            </div>
             <div id="superAdminClinicDetailList" style="display:none; margin-top:12px;"></div>
         </div>
 
@@ -3555,6 +3559,74 @@
         }
     }
 
+    function getClinicRegularMemberCount(clinicObj) {
+        const cName = (clinicObj && clinicObj.name ? clinicObj.name : "").trim();
+        const norm = (s) => String(s || "").replace(/\s+/g, "").toLowerCase();
+        const targetNorm = norm(cName);
+        const namesSet = new Set();
+
+        if (clinicObj && Array.isArray(clinicObj.members)) {
+            clinicObj.members.forEach(m => {
+                const nm = (typeof m === "string" ? m : (m.name || m.nameOrId || "")).trim();
+                const rl = (typeof m === "object" && m.role) ? m.role : "정회원";
+                if (nm && rl !== "준회원") namesSet.add(nm);
+            });
+        }
+        try {
+            const activeClinic = norm(localStorage.getItem("yetalkDoctorName") || localStorage.getItem("yetalk_default_clinic_name") || "예톡사랑받는의원");
+            const cmList = JSON.parse(localStorage.getItem("yetalk_clinic_members_v2") || "[]");
+            cmList.forEach(m => {
+                if (!m || !m.name) return;
+                const mc = norm(m.clinicName || activeClinic);
+                if (mc === targetNorm || (!m.clinicName && targetNorm === activeClinic)) {
+                    if (m.role !== "준회원") namesSet.add(String(m.name).trim());
+                }
+            });
+        } catch(e) {}
+        try {
+            const curName = (localStorage.getItem("yetalk_registered_patient_name") || localStorage.getItem("yetalk_patient_pay_name") || localStorage.getItem("yetalk_user_name") || "").trim();
+            const curRole = (localStorage.getItem("yetalk_clinic_member_role") || localStorage.getItem("yetalk_user_grade") || "").trim();
+            const curClinic = norm(localStorage.getItem("yetalk_default_clinic_name") || localStorage.getItem("yetalkDoctorName") || "");
+            if (curName && curRole && curRole !== "준회원" && curClinic === targetNorm) {
+                namesSet.add(curName);
+            }
+            if (clinicObj && clinicObj.ownerClaimed && clinicObj.ownerDoctor) {
+                namesSet.add(String(clinicObj.ownerDoctor).trim());
+            }
+        } catch(e) {}
+        return namesSet.size;
+    }
+
+    function getTotalClinicAppMemberCount() {
+        const allNames = new Set();
+        try {
+            getAllClinics().forEach(c => {
+                if (Array.isArray(c.members)) {
+                    c.members.forEach(m => {
+                        const nm = (typeof m === "string" ? m : (m.name || m.nameOrId || "")).trim();
+                        if (nm) allNames.add(nm);
+                    });
+                }
+                if (c.ownerClaimed && c.ownerDoctor) {
+                    allNames.add(String(c.ownerDoctor).trim());
+                }
+            });
+        } catch(e) {}
+        try {
+            const cmList = JSON.parse(localStorage.getItem("yetalk_clinic_members_v2") || "[]");
+            cmList.forEach(m => { if (m && m.name) allNames.add(String(m.name).trim()); });
+        } catch(e) {}
+        try {
+            const pList = JSON.parse(localStorage.getItem("yetalk_patients_list_v1") || "[]");
+            pList.forEach(p => { if (p && p.name) allNames.add(String(p.name).trim()); });
+        } catch(e) {}
+        try {
+            const me = (localStorage.getItem("yetalk_registered_patient_name") || localStorage.getItem("yetalk_patient_pay_name") || localStorage.getItem("yetalk_clinic_user_name") || localStorage.getItem("yetalk_user_name") || "").trim();
+            if (me) allNames.add(me);
+        } catch(e) {}
+        return allNames.size;
+    }
+
     function renderSuperAdminClinicList() {
         const box = document.getElementById("superAdminClinicDetailList");
         if (!box) return;
@@ -3566,14 +3638,15 @@
         box.innerHTML = list.map((c, idx) => {
             const statusText = c.ownerClaimed ? "원장님 직영" : "환자 선등록(원장님 미개설)";
             const statusColor = c.ownerClaimed ? "#15803d" : "#0284c7";
-            const safeName = (c.name || "").replace(/'/g, "\\'");
+            const regCount = getClinicRegularMemberCount(c);
             return `
                 <div style="padding:10px 12px; border:1px solid #e2e8f0; border-radius:10px; margin-bottom:8px; background:#f8fafc; display:flex; justify-content:space-between; align-items:center; gap:8px;">
                     <div style="min-width:0; flex:1;">
                         <div style="font-size:14px; font-weight:950; color:#0f172a;">${idx + 1}. ${c.name}</div>
                         <div style="font-size:12px; font-weight:800; color:${statusColor}; margin-top:2px;">${statusText}${c.ownerDoctor ? ' · ' + c.ownerDoctor : ''}${c.ownerPhone ? ' (' + c.ownerPhone + ')' : ''}</div>
                     </div>
-                    <button type="button" onclick="location.href='doctormain.html?clinic=${encodeURIComponent(c.name || '')}'" style="background:#ffffff; border:1px solid #0284c7; color:#0284c7; border-radius:8px; padding:5px 9px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap;">열기</button>
+                    <span style="background:#eff6ff; border:1px solid #bfdbfe; color:#1d4ed8; border-radius:999px; padding:3px 9px; font-size:11.5px; font-weight:950; white-space:nowrap; flex-shrink:0;">정회원 ${regCount}명</span>
+                    <button type="button" onclick="location.href='doctormain.html?clinic=${encodeURIComponent(c.name || '')}'" style="background:#ffffff; border:1px solid #0284c7; color:#0284c7; border-radius:8px; padding:5px 9px; font-size:11.5px; font-weight:900; cursor:pointer; white-space:nowrap; flex-shrink:0;">열기</button>
                 </div>
             `;
         }).join("");
@@ -3611,6 +3684,10 @@
         if (stEl) {
             const totalCnt = getAllClinics().length;
             stEl.innerText = `가입·등록 의원 ${totalCnt}곳`;
+        }
+        const totMemEl = document.getElementById("txtSuperAdminTotalClinicUsersCount");
+        if (totMemEl) {
+            totMemEl.innerText = `${getTotalClinicAppMemberCount()}명`;
         }
         renderAdminInquiryList();
         const m = document.getElementById("modalAdminInquiryList");
