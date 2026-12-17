@@ -26726,13 +26726,47 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     let _livePrayerReplayTimer = null;
     let _lastLivePrayerSlotKey = "";
+    function playLivePrayerAudioInDarkMode() {
+        const schedLiveUrl = matchHourInSchedules("live");
+        const schedRecUrl = matchHourInSchedules("recorded");
+        const midnightUrl = schedLiveUrl || (localStorage.getItem("yetalk_live_prayer_midnight_url") || "").trim();
+        const normalUrl = schedRecUrl || (localStorage.getItem("yetalk_live_prayer_normal_url") || localStorage.getItem("yetalk_admin_prayer_music_url_5") || DEFAULT_DAILY_REPENT_BGM_URL_5 || "").trim();
+        const url = midnightUrl || normalUrl;
+        const embedSrc = buildPrayerYouTubeEmbedSrc(url);
+        if (!embedSrc) return;
+        stopDailyRepentPrayerAudio(true);
+        _activeDarkPrayerMode = "";
+        let ytHost = document.getElementById("dailyRepentYtHost");
+        if (!ytHost) {
+            ytHost = document.createElement("div");
+            ytHost.id = "dailyRepentYtHost";
+            document.body.appendChild(ytHost);
+        }
+        ytHost.style.cssText = "display:block; width:240px; height:135px; opacity:0.01; pointer-events:none; position:fixed; right:0; bottom:0; z-index:1; overflow:hidden;";
+        ytHost.innerHTML = `<iframe id="dailyYtIframe" width="240" height="135" src="${embedSrc}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture"></iframe>`;
+        isDailyRepentPlaying = true;
+        const sendPlayCmd = () => {
+            try {
+                const ifr = document.getElementById("dailyYtIframe");
+                if (ifr && ifr.contentWindow) {
+                    ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
+                    ifr.contentWindow.postMessage('{"event":"command","func":"setVolume","args":[100]}', '*');
+                    ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
+                }
+            } catch(e) {}
+        };
+        setTimeout(sendPlayCmd, 300);
+        setTimeout(sendPlayCmd, 900);
+        updatePrayerMusicButtonsUI();
+        if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
+    }
+
     function checkLivePrayerSlotTransition() {
         const modal = document.getElementById("dailyRepentVictoryModal");
         const isModalOpen = modal && modal.style.display !== "none";
         if (!isModalOpen && !isLivePrayerVideoOpen) return;
         updatePrayerDarkLiveIndicator();
         const isDarkOpen = modal && modal.classList.contains("prayer-dark-mode");
-        if (isDarkOpen) return;
         const now = new Date();
         const h = now.getHours();
         const m = now.getMinutes();
@@ -26742,6 +26776,10 @@ window.openLiveWorshipView = openLiveWorshipView;
         const slotKey = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${h}-${m}`;
         if ((isLiveTrigger || isEvenReplayTrigger) && _lastLivePrayerSlotKey !== slotKey) {
             _lastLivePrayerSlotKey = slotKey;
+            if (isDarkOpen) {
+                if (isLiveTrigger) playLivePrayerAudioInDarkMode();
+                return;
+            }
             clickLivePrayerTrack(true, 'midnight');
         }
     }
