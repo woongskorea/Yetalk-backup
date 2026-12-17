@@ -977,45 +977,88 @@ class MainActivity : AppCompatActivity() {
                         setPadding(padH, padV, padH, padV)
                     }
 
+                    fun makeTopPillBg(colorHex: String): android.graphics.drawable.GradientDrawable {
+                        return android.graphics.drawable.GradientDrawable().apply {
+                            setColor(Color.parseColor(colorHex))
+                            cornerRadius = 8 * resources.displayMetrics.density
+                        }
+                    }
+
+                    val pH = (10 * resources.displayMetrics.density).toInt()
+                    val pV = (6 * resources.displayMetrics.density).toInt()
+                    val gapPx = (6 * resources.displayMetrics.density).toInt()
+
                     val backBtn = android.widget.Button(this).apply {
-                        text = "← 예톡"
-                        textSize = 13f
+                        text = "< 홈"
+                        textSize = 12.5f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(Color.parseColor("#1E293B"))
-                        setBackgroundColor(Color.parseColor("#E2E8F0"))
-                        val pH = (10 * resources.displayMetrics.density).toInt()
-                        val pV = (4 * resources.displayMetrics.density).toInt()
+                        background = makeTopPillBg("#E2E8F0")
                         setPadding(pH, pV, pH, pV)
+                        minWidth = 0
+                        minimumWidth = 0
                         minHeight = 0
                         minimumHeight = 0
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { rightMargin = gapPx }
                         setOnClickListener { externalWebDialog?.dismiss() }
                     }
 
-                    val titleTv = android.widget.TextView(this).apply {
-                        text = "불러오는 중..."
-                        textSize = 14f
+                    val churchAppBtn = android.widget.Button(this).apply {
+                        text = "예톡앱"
+                        textSize = 12.5f
                         setTypeface(null, android.graphics.Typeface.BOLD)
-                        setTextColor(Color.parseColor("#0F172A"))
-                        maxLines = 1
-                        ellipsize = android.text.TextUtils.TruncateAt.END
-                        gravity = android.view.Gravity.CENTER
+                        setTextColor(Color.parseColor("#FFFFFF"))
+                        background = makeTopPillBg("#166534")
+                        setPadding(pH, pV, pH, pV)
+                        minWidth = 0
+                        minimumWidth = 0
+                        minHeight = 0
+                        minimumHeight = 0
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { rightMargin = gapPx }
+                        setOnClickListener {
+                            externalWebDialog?.dismiss()
+                            webView.evaluateJavascript(
+                                "(function(){ var c=(localStorage.getItem('yetalk_registered_home_church')||localStorage.getItem('yetalk_church_name')||localStorage.getItem('yetalkChurchName')||'예톡우리교회').trim(); return encodeURIComponent(c); })()"
+                            ) { encoded ->
+                                val clean = encoded?.trim('"') ?: ""
+                                val target = if (clean.isNotEmpty() && clean != "null") {
+                                    "https://yetalk.cc/assets/churchmain.html?churchName=$clean"
+                                } else {
+                                    "https://yetalk.cc/assets/churchmain.html"
+                                }
+                                webView.loadUrl(target)
+                            }
+                        }
+                    }
+
+                    val titleTv = android.widget.TextView(this).apply {
+                        text = ""
+                        visibility = View.GONE
+                    }
+
+                    val spacer = View(this).apply {
                         layoutParams = android.widget.LinearLayout.LayoutParams(
                             0,
-                            android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                            1,
                             1f
-                        ).apply {
-                            val m = (8 * resources.displayMetrics.density).toInt()
-                            setMargins(m, 0, m, 0)
-                        }
+                        )
                     }
 
                     val adminBtn = android.widget.Button(this).apply {
                         text = "관리실"
                         textSize = 12.5f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(Color.parseColor("#FFFFFF"))
-                        setBackgroundColor(Color.parseColor("#1E40AF"))
-                        val pH = (10 * resources.displayMetrics.density).toInt()
-                        val pV = (4 * resources.displayMetrics.density).toInt()
+                        background = makeTopPillBg("#1E40AF")
                         setPadding(pH, pV, pH, pV)
+                        minWidth = 0
+                        minimumWidth = 0
                         minHeight = 0
                         minimumHeight = 0
                         visibility = View.GONE
@@ -1023,7 +1066,7 @@ class MainActivity : AppCompatActivity() {
                             android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
                             android.view.ViewGroup.LayoutParams.WRAP_CONTENT
                         ).apply {
-                            rightMargin = (6 * resources.displayMetrics.density).toInt()
+                            rightMargin = gapPx
                         }
                         setOnClickListener {
                             externalWebDialog?.dismiss()
@@ -1043,19 +1086,22 @@ class MainActivity : AppCompatActivity() {
 
                     val closeBtn = android.widget.Button(this).apply {
                         text = "✕"
-                        textSize = 15f
+                        textSize = 14f
+                        setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(Color.parseColor("#475569"))
-                        setBackgroundColor(Color.parseColor("#E2E8F0"))
-                        val pH = (10 * resources.displayMetrics.density).toInt()
-                        val pV = (4 * resources.displayMetrics.density).toInt()
-                        setPadding(pH, pV, pH, pV)
+                        background = makeTopPillBg("#E2E8F0")
+                        val cPh = (11 * resources.displayMetrics.density).toInt()
+                        setPadding(cPh, pV, cPh, pV)
+                        minWidth = 0
+                        minimumWidth = 0
                         minHeight = 0
                         minimumHeight = 0
                         setOnClickListener { externalWebDialog?.dismiss() }
                     }
 
                     topBar.addView(backBtn)
-                    topBar.addView(titleTv)
+                    topBar.addView(churchAppBtn)
+                    topBar.addView(spacer)
                     topBar.addView(adminBtn)
                     topBar.addView(closeBtn)
 
