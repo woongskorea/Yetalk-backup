@@ -27622,6 +27622,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (!box) return;
         const tracks = [
             { num: 3, icon: "🌿", name: "조용한 기도음악" },
+            { num: 1, icon: "🕯️", name: "묵상 기도음악" },
             { num: 2, icon: "🔥", name: "뜨거운 기도음악" }
         ];
         box.innerHTML = tracks.map(t => {
@@ -27649,7 +27650,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     function saveSinglePrayerTrackUrl(trackNum) {
         const inp = document.getElementById("inpPrayerTrackUrl_" + trackNum);
         const newUrl = (inp ? inp.value : "").trim();
-        const trackNames = { 1: "기도음악 1", 2: "뜨거운 기도음악", 3: "조용한 기도음악", 4: "방언기도" };
+        const trackNames = { 1: "묵상 기도음악", 2: "뜨거운 기도음악", 3: "조용한 기도음악", 4: "방언기도" };
         const tName = trackNames[trackNum] || `음악 ${trackNum}`;
         if (!newUrl) {
             alert(`[${tName}] 저장할 유튜브 주소를 입력해 주세요.`);
@@ -27691,7 +27692,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         const isAdm = (typeof isYetalkMasterAdmin === "function") && isYetalkMasterAdmin();
         const payload = { updatedBy: localStorage.getItem("yetalk_user_name") || "admin" };
         let savedCount = 0;
-        for (const i of [3, 2]) {
+        for (const i of [3, 1, 2]) {
             const inp = document.getElementById("inpPrayerTrackUrl_" + i);
             const url = (inp ? inp.value : "").trim();
             if (!url) continue;
@@ -27700,8 +27701,14 @@ window.openLiveWorshipView = openLiveWorshipView;
                 localStorage.setItem("yetalk_admin_prayer_music_url_" + i, url);
                 localStorage.removeItem("yetalk_my_prayer_music_url_" + i);
                 payload["prayerMusicUrl_" + i] = url;
+                if (i === 1) {
+                    localStorage.setItem("yetalk_admin_prayer_music_url", url);
+                    localStorage.removeItem("yetalk_my_prayer_music_url");
+                    payload.prayerMusicUrl = url;
+                }
             } else {
                 localStorage.setItem("yetalk_my_prayer_music_url_" + i, url);
+                if (i === 1) localStorage.setItem("yetalk_my_prayer_music_url", url);
             }
         }
         if (isAdm && savedCount > 0 && window.yetalkDb && window.yetalkFs) {
@@ -27744,7 +27751,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
         const inp = document.getElementById("inpAdminPrayerMusicInput");
         const newUrl = (inp ? inp.value : "").trim();
-        const trackNames = ["", "기도음악 1", "방언(한국)", "기도음악 2", "방언기도", "라이브 기도"];
+        const trackNames = ["", "묵상 기도음악", "뜨거운 기도음악", "조용한 기도음악", "방언기도", "라이브 기도"];
         const tName = trackNames[modalEditingTrack] || `음악 ${modalEditingTrack}`;
         if (!newUrl) {
             alert(`[${tName}] 변경하실 유튜브 주소를 붙여넣어 주세요.`);
@@ -27769,7 +27776,7 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     // 🌟 [사용자 요청] 기본 음악으로 초기화/되돌리기
     function resetToDefaultPrayerMusic() {
-        const trackNames = ["", "기도음악 1", "방언(한국)", "기도음악 2", "방언기도", "라이브 기도"];
+        const trackNames = ["", "묵상 기도음악", "뜨거운 기도음악", "조용한 기도음악", "방언기도", "라이브 기도"];
         const tName = trackNames[modalEditingTrack] || `음악 ${modalEditingTrack}`;
         localStorage.removeItem("yetalk_my_prayer_music_url_" + modalEditingTrack);
         if (modalEditingTrack === 1) {
@@ -27790,7 +27797,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     function saveAdminPrayerMusicForEveryone() {
         const inp = document.getElementById("inpAdminPrayerMusicInput");
         const newUrl = (inp ? inp.value : "").trim();
-        const trackNames = ["", "기도음악 1", "방언(한국)", "기도음악 2", "방언기도", "라이브 기도"];
+        const trackNames = ["", "묵상 기도음악", "뜨거운 기도음악", "조용한 기도음악", "방언기도", "라이브 기도"];
         const tName = trackNames[modalEditingTrack] || `음악 ${modalEditingTrack}`;
         if (!newUrl) {
             alert(`[${tName}] 전체 회원에게 배포할 유튜브 주소를 입력해 주세요.`);
@@ -29025,7 +29032,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                 </div>
 
                 <button type="button" onclick="saveAllPrayerTrackUrls()" style="width:100%; height:44px; margin-top:4px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; color:#ffffff; font-size:14.5px; font-weight:950; border-radius:10px; cursor:pointer; box-shadow:0 3px 8px rgba(29,78,216,0.28); display:flex; align-items:center; justify-content:center; gap:6px;">
-                    💾 조용한·뜨거운 기도음악 한꺼번에 저장
+                    💾 조용한·묵상·뜨거운 기도음악 한꺼번에 저장
                 </button>
 
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:2px;">
