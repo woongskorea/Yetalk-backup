@@ -683,7 +683,8 @@
                 list = [];
             }
         }
-        const curChurch = (localStorage.getItem("yetalkChurchName") || "부산제일감리교회").trim();
+        const urlChurchParam = (new URLSearchParams(location.search).get("churchName") || "").trim();
+        const curChurch = (urlChurchParam || localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || "부산제일감리교회").trim();
         // 1. 예톡 홈(yetalk_registered_churches)에 등록된 실제 교우 병합 (서버비 0원)
         try {
             const regMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
@@ -1038,6 +1039,68 @@
     }
     window.saveChurchAdminHomepageConfig = saveChurchAdminHomepageConfig;
     initChurchAdminHomepageConfig();
+
+    window.mergeCloudChurchMembersForAdmin = function(docsArr) {
+        if (!Array.isArray(docsArr) || docsArr.length === 0) return;
+        const urlChurchParam = (new URLSearchParams(location.search).get("churchName") || "").trim();
+        const curChurch = (urlChurchParam || localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || "부산제일감리교회").trim();
+        const norm = (s) => String(s || "").replace(/\s+/g, "").replace(/교회$/,"").trim();
+        const curNorm = norm(curChurch);
+        const sampleNames = ["김예톡", "김성수", "이정애", "최수훈", "박은순", "정다은", "정 권사", "김 성도", "박 사무사역", "정권사", "김성도", "박사무사역"];
+        let changed = false;
+        docsArr.forEach(entry => {
+            if (!entry) return;
+            const eName = (entry.churchName || "").trim();
+            const eNorm = norm(eName);
+            if (!eNorm || !curNorm) return;
+            if (eNorm === curNorm || eNorm.includes(curNorm) || curNorm.includes(eNorm)) {
+                (entry.members || []).forEach(rm => {
+                    const nm = (typeof rm === "string" ? rm : (rm.nameOrId || rm.name || "")).trim();
+                    if (!nm || sampleNames.includes(nm)) return;
+                    const ph = (typeof rm === "object" && rm.phone) ? String(rm.phone).trim() : "";
+                    const roleVal = cleanRoleLabel((typeof rm === "object" && rm.role) ? rm.role : "");
+                    const gradeVal = normalizeMemberGrade(roleVal, (typeof rm === "object" ? rm.grade : ""));
+                    const jd = (typeof rm === "object" && rm.joinedAt) ? String(rm.joinedAt).slice(0, 10) : todayStr;
+                    const existing = members.find(x => x.name === nm);
+                    if (!existing) {
+                        members.push({ id: "cloud_" + nm, name: nm, role: roleVal, phone: ph, grade: gradeVal, joinedDate: jd });
+                        changed = true;
+                    } else {
+                        if (roleVal && (!existing.role || existing.role === "성도")) { existing.role = roleVal; changed = true; }
+                        if (ph && !existing.phone) { existing.phone = ph; changed = true; }
+                    }
+                });
+            }
+        });
+        if (changed) {
+            const realOnly = members.filter(x => !sampleNames.includes((x.name || "").trim()));
+            if (realOnly.length > 0) members = realOnly;
+            saveMembersData();
+            renderMemberList();
+        }
+    };
+</script>
+<script type="module">
+    import { db, collection, getDocs } from "./firebase.js";
+    (async () => {
+        try {
+            const qSnap = await getDocs(collection(db, "yetalk_church_members"));
+            const arr = [];
+            qSnap.forEach(d => {
+                const data = d.data() || {};
+                arr.push({
+                    churchKey: d.id,
+                    churchName: data.churchName || d.id.split("_")[0] || d.id,
+                    members: Array.isArray(data.members) ? data.members : []
+                });
+            });
+            if (typeof window.mergeCloudChurchMembersForAdmin === "function") {
+                window.mergeCloudChurchMembersForAdmin(arr);
+            }
+        } catch(e) {
+            console.warn("ChurchAdmin Firestore members load:", e);
+        }
+    })();
 </script>
 </body>
 </html>
