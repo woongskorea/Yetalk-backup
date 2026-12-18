@@ -3377,7 +3377,7 @@ function renderIntroSection() {
 
             <!-- 설명글 (박스 테두리/배경 없이 시원하게 표시) -->
             <h3 style="font-size:18px; font-weight:950; color:#0f172a; margin:0 0 8px 0; letter-spacing:-0.3px;">
-                ${item.title || savedClinic}
+                ${(!item.title || item.title.replace(/\s+/g, '') === '부산예톡의원') ? savedClinic : item.title}
             </h3>
             <div style="font-size:14.5px; font-weight:550; color:#334155; line-height:1.75; word-break:keep-all;">
                 ${(item.desc || "").replace(/\n/g, '<br>')}
@@ -3405,7 +3405,7 @@ function addNewIntroPageDirect(afterIdx) {
         return;
     }
     const newPage = {
-        title: "부산 예톡의원",
+        title: (document.getElementById("dispClinicTitle")?.innerText || localStorage.getItem("yetalkDoctorName") || "예톡사랑받는의원").trim(),
         img: "https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=1600&q=90",
         desc: "환자 중심의 편안하고 쾌적한 진료 환경을 제공합니다. 정성을 다해 모시겠습니다."
     };
@@ -4346,6 +4346,7 @@ let selectedCalDate = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${Str
 function isFakeClinicSampleRecord(item) {
     if (!item) return true;
     const idStr = String(item.id || "");
+    if (idStr.startsWith("model_live_")) return false;
     if (/^(inq_[1-4]|10[1-6])$/.test(idStr)) return true;
     const fakePhones = ["010-1234-5678", "010-9876-5432", "010-3344-5566", "010-5566-7788", "010-7788-9900", "010-2233-4455"];
     if (item.phone && fakePhones.includes(String(item.phone).trim())) return true;
@@ -6903,8 +6904,8 @@ function loadClinicInquiryList() {
         clinicInquiryList = deduped;
         try { localStorage.setItem(CLINIC_INQUIRY_STORAGE_KEY, JSON.stringify(clinicInquiryList)); } catch(e) {}
     }
-    const isOld3ModelOnly = clinicInquiryList.length > 0 && clinicInquiryList.every(x => String(x.id || "").startsWith("model_live_")) && clinicInquiryList.length <= 3;
-    if ((clinicInquiryList.length === 0 || isOld3ModelOnly) && typeof isModelTemplateClinic === "function" && isModelTemplateClinic()) {
+    const modelLiveCount = clinicInquiryList.filter(x => String(x.id || "").startsWith("model_live_")).length;
+    if (modelLiveCount < 5 && typeof isModelTemplateClinic === "function" && isModelTemplateClinic()) {
         const fmtD = (offsetDays) => {
             const d = new Date(Date.now() + offsetDays * 86400000);
             return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -6912,7 +6913,7 @@ function loadClinicInquiryList() {
         const todayStr = fmtD(0);
         const tomorrowStr = fmtD(1);
         const day2Str = fmtD(2);
-        clinicInquiryList = [
+        const modelSamples = [
             {
                 id: "model_live_1", name: "이서연", phone: "010-3456-7890", date: todayStr, time: "09:40",
                 part: "의원 도착 확인", content: "도착 후 의원 도착 확인 완료 · 대기실 대기중",
@@ -6964,6 +6965,9 @@ function loadClinicInquiryList() {
                 status: "대기중", isDone: false
             }
         ];
+        const existingNonModel = clinicInquiryList.filter(x => !String(x.id || "").startsWith("model_live_"));
+        clinicInquiryList = [...modelSamples, ...existingNonModel];
+        saveClinicInquiryList();
     }
 }
 
@@ -7529,7 +7533,10 @@ function renderClinicInquiryList() {
                                 ${(!isDone && !isCancelled) ? `
                                     <button type="button" onclick="markPcNurseItemDone('${item.id}')" style="height:29px; padding:0 8px; background:#ffffff; color:#15803d; border:1.2px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">🟢 진료완료</button>
                                     <button type="button" onclick="cancelClinicInquiry('${item.id}')" style="height:29px; padding:0 7px; background:#ffffff; color:#dc2626; border:1.2px solid #fecaca; border-radius:6px; font-size:11.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">취소</button>
-                                ` : `<span style="font-size:11px; color:${isCancelled ? '#b91c1c' : '#94a3b8'}; font-weight:850; background:#f8fafc; border:1px solid #e2e8f0; padding:3px 7px; border-radius:5px; white-space:nowrap;">${isCancelled ? '취소됨' : '✅ 완료'}</span>`}
+                                ` : `
+                                    <span style="font-size:11px; color:${isCancelled ? '#b91c1c' : '#94a3b8'}; font-weight:850; background:#f8fafc; border:1px solid #e2e8f0; padding:3px 7px; border-radius:5px; white-space:nowrap;">${isCancelled ? '취소됨' : '✅ 완료'}</span>
+                                    <button type="button" onclick="deleteClinicInquiry('${item.id}')" style="height:29px; padding:0 7px; background:#fef2f2; color:#dc2626; border:1.2px solid #fca5a5; border-radius:6px; font-size:11.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">🗑️ 삭제</button>
+                                `}
                                 <button type="button" onclick="toggleInqDetailCard('${item.id}')" id="btnInqToggle_${item.id}" style="height:29px; padding:0 7px; background:#ffffff; border:1.2px solid #cbd5e1; color:#64748b; font-size:11.5px; font-weight:900; border-radius:6px; cursor:pointer; white-space:nowrap;">상세 ▼</button>
                             </div>
                         </div>
