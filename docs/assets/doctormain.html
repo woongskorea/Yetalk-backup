@@ -4937,7 +4937,7 @@ let currentNoticeCategory = "clinic";
 const DEFAULT_NOTICES = [
     {
         id: 200, cat: "clinic", title: "📱 QR 바로 접수 안내 (방문·대기 없이 간편 접수)",
-        content: "의원 방문 시 안내 데스크에 비치된 QR코드를 스마트폰 카메라로 비추시면, 별도의 종이 접수지 작성 없이 바로 방문 접수 및 단골의원 등록이 완료됩니다.\n\n1회 접수(QR 포함)만 하시면 우리 의원이 단골의원으로 자동 저장되며, 다음 방문부터는 본 의원 앱에서 버튼 클릭 한 번으로 바로 접수됩니다.\n\n① 원내 데스크 또는 대기실의 [QR코드]를 스마트폰 카메라로 비춰주세요.\n② 화면 상단 안내 배너를 눌러 예톡 앱으로 이동하면 단골의원 등록과 접수가 자동으로 진행됩니다.\n③ 접수 후 [고객접수] 및 [공지사항]에서 안내 소식을 편리하게 확인하실 수 있습니다.",
+        content: "의원 방문 시 안내 데스크에 비치된 QR코드를 스마트폰 카메라로 딱 1번만 스캔하시면, 별도의 종이 작성 없이 바로 방문 접수 및 단골의원 등록이 완료됩니다.\n\n1회 접수(QR 포함)만 하시면 단골의원으로 자동 저장되며, 다음 방문부터는 본 의원 앱에서 버튼 클릭 한 번으로 바로 접수됩니다.\n\n또는 플레이스토어에서 예톡을 검색하셔서 다운로드하시면 됩니다.\n의원 도착 후 의원 도착 버튼만 누르시면 접수가 됩니다.",
         author: "전체 안내", time: "필독"
     },
     {
@@ -4982,13 +4982,13 @@ function getNoticePosts() {
         }
         try { localStorage.setItem("yetalk_qr_notice_seeded_v1", "1"); } catch(e) {}
     }
-    if (!localStorage.getItem("yetalk_qr_notice_v2_updated")) {
+    if (!localStorage.getItem("yetalk_qr_notice_v3_updated")) {
         const idx200 = list.findIndex(p => Number(p.id) === 200);
-        if (idx200 >= 0 && !(list[idx200].content || "").includes("1회 접수후")) {
+        if (idx200 >= 0) {
             list[idx200].content = DEFAULT_NOTICES[0].content;
             try { localStorage.setItem("yetalk_doctor_notices_board_v18", JSON.stringify(list)); } catch(e) {}
         }
-        try { localStorage.setItem("yetalk_qr_notice_v2_updated", "1"); } catch(e) {}
+        try { localStorage.setItem("yetalk_qr_notice_v3_updated", "1"); } catch(e) {}
     }
     return list;
 }
@@ -5105,20 +5105,23 @@ function openClinicNoticeDetail(id) {
     const isMgr = (typeof isStaffOrAdmin === "function" ? isStaffOrAdmin() : false) || isClinicStaffOrAdmin();
     const viewsCnt = Number(post.views) || 1;
     if (body) {
+        const activeClinicTitle = (document.getElementById("dispClinicTitle")?.innerText || localStorage.getItem("yetalk_clinic_name") || "예톡사랑받는의원").trim();
         const rawNoticeTxt = escapeHtml(post.content || post.body || '');
         const highlightedNoticeHtml = rawNoticeTxt
-            .replace("QR코드를 스마트폰 카메라로 비추시면", '<strong style="color:#0284c7;">QR코드를 스마트폰 카메라로 비추시면</strong>')
-            .replace("1회 접수(QR 포함)만 하시면 우리 의원이 단골의원으로 자동 저장되며, 다음 방문부터는 본 의원 앱에서 버튼 클릭 한 번으로 바로 접수됩니다.", '<span style="display:block; background:#f0f9ff; border-left:4px solid #0284c7; padding:10px 12px; border-radius:6px; font-size:16.5px; font-weight:950; color:#0f172a; line-height:1.6;">1회 접수(QR 포함)만 하시면 우리 의원이 <span style="color:#0284c7;">단골의원</span>으로 자동 저장되며, 다음 방문부터는 <span style="color:#15803d;">본 의원 앱에서 버튼 클릭 한 번으로 바로 접수</span>됩니다.</span>')
-            .replace("①", '<strong style="color:#0284c7;">①</strong>')
-            .replace("②", '<strong style="color:#0284c7;">②</strong>')
-            .replace("③", '<strong style="color:#0284c7;">③</strong>');
+            .replace("딱 1번만", '<strong style="color:#0284c7; font-weight:950;">딱 1번만</strong>')
+            .replace("QR코드를 스마트폰 카메라로", '<strong style="color:#0284c7;">QR코드를 스마트폰 카메라로</strong>')
+            .replace("1회 접수(QR 포함)만 하시면 단골의원으로 자동 저장되며, 다음 방문부터는 본 의원 앱에서 버튼 클릭 한 번으로 바로 접수됩니다.", '<span style="display:block; background:#f0f9ff; border-left:4px solid #0284c7; padding:12px 14px; border-radius:8px; font-size:17.5px; font-weight:950; color:#0f172a; line-height:1.7;">1회 접수(QR 포함)만 하시면 <span style="color:#0284c7;">단골의원</span>으로 자동 저장되며, 다음 방문부터는 <span style="color:#15803d;">본 의원 앱에서 버튼 클릭 한 번으로 바로 접수</span>됩니다.</span>')
+            .replace("또는 플레이스토어에서 예톡을 검색하셔서 다운로드하시면 됩니다.\n의원 도착 후 의원 도착 버튼만 누르시면 접수가 됩니다.", '<span style="display:block; color:#dc2626; font-weight:950; font-size:17.5px; line-height:1.8;">또는 플레이스토어에서 예톡을 검색하셔서 다운로드하시면 됩니다.\n의원 도착 후 의원 도착 버튼만 누르시면 접수가 됩니다.</span>');
+        const clinicDirectorFooter = (Number(post.id) === 200)
+            ? `<div style="margin-top:20px; text-align:right; font-size:17.5px; font-weight:950; color:#0f172a;">${escapeHtml(activeClinicTitle)} 원장 알림</div>`
+            : '';
         body.innerHTML = `
-            <h2 style="font-size:20px; font-weight:950; color:#0f172a; margin:0 0 8px 0; line-height:1.4; word-break:keep-all;">${post.isEvent ? '<span style="display:inline-block; background:#e11d48; color:#ffffff; font-size:12px; font-weight:950; padding:2px 8px; border-radius:6px; margin-right:6px; vertical-align:middle;">이벤트</span>' : ''}${escapeHtml(post.title)}</h2>
-            <div style="font-size:13px; color:#64748b; font-weight:750; padding-bottom:14px; border-bottom:1px solid #e2e8f0; margin-bottom:16px;">
+            <h2 style="font-size:21px; font-weight:950; color:#0f172a; margin:0 0 8px 0; line-height:1.45; word-break:keep-all;">${post.isEvent ? '<span style="display:inline-block; background:#e11d48; color:#ffffff; font-size:12px; font-weight:950; padding:2px 8px; border-radius:6px; margin-right:6px; vertical-align:middle;">이벤트</span>' : ''}${escapeHtml(post.title)}</h2>
+            <div style="font-size:13.5px; color:#64748b; font-weight:750; padding-bottom:14px; border-bottom:1px solid #e2e8f0; margin-bottom:18px;">
                 ${escapeHtml(post.time || '최신')}
             </div>
             ${post.img ? `<div style="margin-bottom:16px;"><img src="${post.img}" style="width:100%; height:auto; border-radius:10px; display:block;"></div>` : ''}
-            <div style="font-size:15.5px; font-weight:700; color:#1e293b; line-height:1.75; white-space:pre-wrap; word-break:break-word;">${highlightedNoticeHtml}</div>
+            <div style="font-size:17.5px; font-weight:700; color:#1e293b; line-height:1.85; white-space:pre-wrap; word-break:break-word;">${highlightedNoticeHtml}${clinicDirectorFooter}</div>
 
             <!-- 충분한 빈 공간 -->
             <div style="min-height:160px; flex-shrink:0;"></div>
