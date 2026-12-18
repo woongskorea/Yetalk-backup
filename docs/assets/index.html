@@ -6080,8 +6080,8 @@
                 </button>
             </div>
 
-            <!-- 🌟 [사용자 요청] 1줄: [오늘아침통독 ...] + [하루 2장씩 통독] / 2줄: [개역한글/개역개정/단골의원] / 3줄: 박스 없는 진한 본문 성경 제목 -->
-            <div id="bibleVersionBarWrap" style="position:sticky; top:0; z-index:35; background:rgba(255,255,255,0.97); backdrop-filter:blur(4px); border-top:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; gap:5px; padding:4px 2px 5px 2px; margin-bottom:4px;">
+            <!-- 🌟 [사용자 요청] 1줄: [오늘아침통독 ...] + [한끼 N장씩 통독] / 2줄: [개역한글/개역개정/단골의원] (고정 해제, 스크롤 시 자연스럽게 위로 올라감) -->
+            <div id="bibleVersionBarWrap" style="background:rgba(255,255,255,0.97); border-top:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; display:flex; flex-direction:column; gap:5px; padding:4px 2px 5px 2px; margin-bottom:0;">
                 <div id="bibleCurrentBookBadge" style="display:flex; align-items:stretch; justify-content:space-between; gap:5px; width:100%; padding:0 2px; box-sizing:border-box; line-height:1.25;">
                     <button type="button" id="btnTodaySlotQuickLabel" onclick="jumpToCurrentTimeSlot()" title="클릭 시 오늘 내 통독 말씀으로 이동" style="flex:1; min-width:0; min-height:36px; background:#f0f9ff; border:1.3px solid #7dd3fc; color:#0369a1; border-radius:999px; padding:8px 8px; font-size:12px; font-weight:800; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:center; display:inline-flex; align-items:center; justify-content:center; gap:3px;">오늘 아침 마태복음 1장 <strong style="font-weight:950; color:#1d4ed8;">통독하기</strong></button>
                     <button type="button" id="btnQuickMealPaceCycle" onclick="cycleQuickMealPace()" title="클릭하여 끼니별 통독 장수 변경 (1장→2장→3장)" style="min-height:36px; background:#ecfdf5; border:1.3px solid #34d399; color:#047857; border-radius:999px; padding:8px 8px; font-size:11.5px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;">한끼 1장씩 통독</button>
@@ -6097,8 +6097,9 @@
                         <span>🏥</span><span>단골의원</span>
                     </button>
                 </div>
-                <div id="txtBibleCurrentBookLabel" style="padding:1px 6px 0 6px; font-size:14.5px; font-weight:950; color:#0f172a; letter-spacing:-0.3px; white-space:nowrap; line-height:1.3; text-align:left;">요한복음 1장</div>
             </div>
+            <!-- 🌟 [사용자 요청] 본문 위에는 딱 한 줄(예: 요한복음 1장)만 상단 고정 -->
+            <div id="txtBibleCurrentBookLabel" style="position:sticky; top:0; z-index:35; background:rgba(255,255,255,0.97); backdrop-filter:blur(4px); border-bottom:1px solid #e2e8f0; padding:5px 8px; margin-bottom:4px; font-size:14.5px; font-weight:950; color:#0f172a; letter-spacing:-0.3px; white-space:nowrap; line-height:1.3; text-align:left;">요한복음 1장</div>
 
             <!-- 🌟 찬송가 전용 광고 없는 예톡 내장 플레이어 박스 -->
                         <!-- 🌟 [사용자 요청] 글자 크기 18px로 키우고 1절부터 끝까지 빠짐없이 무한 세로 스크롤 -->
@@ -11933,6 +11934,7 @@ const BIBLICAL_TIME_SLOTS = [
         if (ytWrap) ytWrap.style.display = "none";
         const bottomNavBar = document.querySelector(".bible-bottom-nav-bar");
         if (bottomNavBar) bottomNavBar.style.display = "flex";
+        if (typeof window._bindSlotChapterScrollTracker === "function") window._bindSlotChapterScrollTracker();
         const inlineVideo = document.getElementById("hymnInlineVideoSection");
         const hymnIfr = document.getElementById("hymnInlineYtIframe");
         const metaRowRestore = document.getElementById("bbrBottomMetaRow");
@@ -12415,7 +12417,7 @@ const BIBLICAL_TIME_SLOTS = [
             });
             if (verseEl) {
                 if (typeof placeBibleVersionBarAbove === 'function') placeBibleVersionBarAbove(null);
-                verseEl.style.scrollMarginTop = '116px';
+                verseEl.style.scrollMarginTop = '44px';
                 verseEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 if (typeof highlightFoundBibleVerse === 'function') {
                     highlightFoundBibleVerse(verseEl);
@@ -14260,15 +14262,14 @@ const BIBLICAL_TIME_SLOTS = [
         const isSlotMode = slotInfo && slotInfo.slotChapters && slotInfo.slotChapters.length > 1 && (currentUserBibleBook === slotInfo.book && currentUserBibleCh === slotInfo.ch);
 
         if (isSlotMode) {
-            // 🌟 [사용자 요청] 한끼 2장 / 3장 설정 시 해당 식사 시간대의 모든 장을 연속으로 시원하게 표출 (장 구분 녹색 박스 명확히 표시)
-            if (curBookLabel) {
-                curBookLabel.innerText = slotInfo.rangeText || `${currentUserBibleBook} ${currentUserBibleCh}장`;
-            }
+            // 🌟 [사용자 요청] 한끼 2장 / 3장 설정 시에도 상단 고정 제목은 현재 읽는 1장만 표시(스크롤 시 2장, 3장으로 자동 전환)
             let multiHtml = "";
             slotInfo.slotChapters.forEach((chObj, idx) => {
                 const item = getBibleChapterItem(chObj.book, chObj.ch);
-                if (idx > 0) {
-                    multiHtml += `<div style="margin:14px 0 10px 0; padding:8px 12px; background:linear-gradient(135deg, #dcfce7, #ecfdf5); border:1.5px solid #22c55e; border-radius:10px; text-align:center; box-shadow:0 2px 6px rgba(21,128,61,0.1); white-space:normal; line-height:1.4;"><span style="font-size:15.5px; font-weight:950; color:#15803d;">📖 ${chObj.book} ${chObj.ch}장</span> <span style="font-size:12.5px; color:#047857; font-weight:850; margin-left:4px;">(${slotInfo.slotName} ${idx + 1}/${slotInfo.slotChapters.length})</span></div>`;
+                if (idx === 0) {
+                    multiHtml += `<div class="slot-ch-marker" data-book="${chObj.book}" data-ch="${chObj.ch}" style="height:0; overflow:hidden;"></div>`;
+                } else {
+                    multiHtml += `<div class="slot-ch-marker" data-book="${chObj.book}" data-ch="${chObj.ch}" style="margin:14px 0 10px 0; padding:8px 12px; background:linear-gradient(135deg, #dcfce7, #ecfdf5); border:1.5px solid #22c55e; border-radius:10px; text-align:center; box-shadow:0 2px 6px rgba(21,128,61,0.1); white-space:normal; line-height:1.4;"><span style="font-size:15.5px; font-weight:950; color:#15803d;">📖 ${chObj.book} ${chObj.ch}장</span> <span style="font-size:12.5px; color:#047857; font-weight:850; margin-left:4px;">(${slotInfo.slotName} ${idx + 1}/${slotInfo.slotChapters.length})</span></div>`;
                 }
                 multiHtml += formatBibleVersesHtml(item.text ? item.text.trim() : "", chObj.book, chObj.ch);
             });
@@ -14313,6 +14314,7 @@ const BIBLICAL_TIME_SLOTS = [
         if (ytWrap) ytWrap.style.display = "none";
         const bottomNavBar = document.querySelector(".bible-bottom-nav-bar");
         if (bottomNavBar) bottomNavBar.style.display = "flex";
+        if (typeof window._bindSlotChapterScrollTracker === "function") window._bindSlotChapterScrollTracker();
         const inlineVideo = document.getElementById("hymnInlineVideoSection");
         const hymnIfr = document.getElementById("hymnInlineYtIframe");
         const metaRowRestore = document.getElementById("bbrBottomMetaRow");
@@ -15036,6 +15038,37 @@ const BIBLICAL_TIME_SLOTS = [
     }
 
     // 🌟 [사용자 요청] 성경/찬송 본문 맨 밑 하단 네비게이션: 앞뒤로 1장씩만 이동 & 이동 후 다음 장 1절(상단)으로 자동 스크롤
+    window._bindSlotChapterScrollTracker = function() {
+        if (window._slotChapterScrollBound) return;
+        window._slotChapterScrollBound = true;
+        const onScroll = () => {
+            if (typeof currentHomeTestament !== "undefined" && currentHomeTestament === "HYMN") return;
+            const body = document.getElementById("bbrContentBody");
+            const label = document.getElementById("txtBibleCurrentBookLabel");
+            if (!body || !label) return;
+            const markers = body.querySelectorAll(".slot-ch-marker");
+            if (!markers || markers.length <= 1) return;
+            const labelRect = label.getBoundingClientRect();
+            const triggerY = labelRect.bottom + 14;
+            let activeMarker = markers[0];
+            markers.forEach(m => {
+                if (m.getBoundingClientRect().top <= triggerY) {
+                    activeMarker = m;
+                }
+            });
+            const b = activeMarker.getAttribute("data-book") || currentUserBibleBook;
+            const c = activeMarker.getAttribute("data-ch") || currentUserBibleCh;
+            const unit = (b === "시편") ? "편" : "장";
+            const nextTxt = `${b} ${c}${unit}`;
+            if (label.innerText !== nextTxt) {
+                label.innerText = nextTxt;
+            }
+        };
+        const portal = document.getElementById("portalBody");
+        if (portal) portal.addEventListener("scroll", onScroll, { passive: true });
+        window.addEventListener("scroll", onScroll, { passive: true });
+    };
+
     function navBottomBibleChapter(delta) {
         if (currentHomeTestament !== 'HYMN' && window._bottomNavAnchor) {
             currentUserBibleBook = window._bottomNavAnchor.book;
@@ -29725,7 +29758,7 @@ window.openLiveWorshipView = openLiveWorshipView;
             return;
         }
         placeBibleVersionBarAbove(null);
-        target.style.scrollMarginTop = "116px";
+        target.style.scrollMarginTop = "44px";
         target.scrollIntoView({ behavior: "smooth", block: "start" });
         highlightFoundBibleVerse(target);
         inp.blur();
@@ -29814,7 +29847,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                 });
                 if (target) {
                     placeBibleVersionBarAbove(null);
-                    target.style.scrollMarginTop = "116px";
+                    target.style.scrollMarginTop = "44px";
                     target.scrollIntoView({ behavior: "auto", block: "start" });
                     highlightFoundBibleVerse(target);
                     // 모바일 키보드가 닫히며 화면 높이가 바뀐 뒤에도 sticky 버튼 아래로 찾은 절이 유지되도록 처리
