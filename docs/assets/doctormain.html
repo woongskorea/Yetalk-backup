@@ -7537,7 +7537,7 @@ function renderClinicInquiryList() {
                             </div>
                             <div style="display:flex; align-items:center; gap:4px; flex-wrap:nowrap; flex-shrink:0;">
                                 ${(!isDone && !isCancelled) ? `
-                                    <button type="button" onclick="markPcNurseItemDone('${item.id}')" style="height:29px; padding:0 8px; background:#ffffff; color:#15803d; border:1.2px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">🟢 진료완료</button>
+                                    <button type="button" onclick="markPcNurseItemDone('${item.id}')" style="height:29px; padding:0 8px; background:#ffffff; color:${isArrived ? '#15803d' : '#64748b'}; border:1.2px solid ${isArrived ? '#86efac' : '#cbd5e1'}; border-radius:6px; font-size:11.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">⚪ 진료완료</button>
                                     <button type="button" onclick="cancelClinicInquiry('${item.id}')" style="height:29px; padding:0 7px; background:#ffffff; color:#dc2626; border:1.2px solid #fecaca; border-radius:6px; font-size:11.5px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">취소</button>
                                 ` : `
                                     <span style="font-size:11px; color:${isCancelled ? '#b91c1c' : '#94a3b8'}; font-weight:850; background:#f8fafc; border:1px solid #e2e8f0; padding:3px 7px; border-radius:5px; white-space:nowrap;">${isCancelled ? '취소됨' : '✅ 완료'}</span>
@@ -7579,10 +7579,42 @@ function toggleInqDetailCard(id) {
 // 🌟 [사용자 요청] 직접 답변 클릭 시 최대 화면 & 자판 자동 표시 전담 모달 제어 함수들
 let currentFsInquiryId = null;
 
+function ensureFullscreenInquiryReplyModal() {
+    if (document.getElementById("modalFullscreenInquiryReply")) return;
+    const m = document.createElement("div");
+    m.id = "modalFullscreenInquiryReply";
+    m.style.cssText = "display:none; position:fixed; inset:0; z-index:100020; background:#ffffff; flex-direction:column; width:100vw; height:100dvh; box-sizing:border-box;";
+    m.innerHTML = `
+        <div style="width:100%; max-width:680px; margin:0 auto; height:100%; display:flex; flex-direction:column; background:#ffffff;">
+            <div style="background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; padding:max(16px, calc(env(safe-area-inset-top, 0px) + 10px)) 16px 12px 16px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
+                <strong style="font-size:16px; font-weight:950;">✏️ 고객 예약·문의 답변 작성</strong>
+                <button type="button" onclick="closeFullscreenInquiryReply()" style="background:rgba(255,255,255,0.2); border:none; color:#ffffff; width:32px; height:32px; border-radius:50%; font-size:17px; font-weight:900; cursor:pointer;">✕</button>
+            </div>
+            <div style="flex:1; min-height:0; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:12px;">
+                <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:12px; padding:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                        <strong id="fsInqPatientName" style="font-size:15px; font-weight:950; color:#0f172a;">👤 고객</strong>
+                        <a id="fsInqPatientPhone" href="tel:" style="font-size:13px; font-weight:900; color:#0284c7; text-decoration:none;"></a>
+                    </div>
+                    <div id="fsInqPatientDate" style="font-size:12px; color:#64748b; font-weight:750; margin-bottom:6px;"></div>
+                    <div id="fsInqPatientContent" style="font-size:13.5px; color:#1e293b; font-weight:700; line-height:1.55; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px; padding:9px 10px;"></div>
+                </div>
+                <textarea id="inpFsInquiryReplyText" placeholder="고객님께 전달할 답변 내용을 입력해 주세요. (저장 시 고객 화면에도 바로 표시됩니다)" style="flex:1; min-height:200px; width:100%; box-sizing:border-box; border:1.5px solid #93c5fd; border-radius:12px; padding:12px; font-size:15px; font-weight:700; line-height:1.65; color:#0f172a; background:#ffffff; outline:none; resize:vertical;"></textarea>
+                <div style="display:flex; gap:8px; flex-shrink:0;">
+                    <button type="button" onclick="applyFsPresetReply()" style="flex:1; height:44px; background:#eff6ff; border:1.5px solid #93c5fd; color:#1d4ed8; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer;">⚡ 기본 답변</button>
+                    <button type="button" onclick="submitFullscreenInquiryReply()" style="flex:2; height:44px; background:linear-gradient(135deg,#0284c7,#2563eb); border:none; color:#ffffff; border-radius:10px; font-size:14.5px; font-weight:950; cursor:pointer;">💾 답변 저장하기</button>
+                </div>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(m);
+}
+
 function openInquiryFullscreenReplyModal(id) {
-    const item = clinicInquiryList.find(x => x.id === id);
+    ensureFullscreenInquiryReplyModal();
+    const item = clinicInquiryList.find(x => String(x.id) === String(id));
     if (!item) return;
-    currentFsInquiryId = id;
+    currentFsInquiryId = item.id;
 
     const modal = document.getElementById("modalFullscreenInquiryReply");
     const nameEl = document.getElementById("fsInqPatientName");
@@ -7648,7 +7680,7 @@ function submitFullscreenInquiryReply() {
         return;
     }
 
-    const item = clinicInquiryList.find(x => x.id === currentFsInquiryId);
+    const item = clinicInquiryList.find(x => String(x.id) === String(currentFsInquiryId));
     if (item) {
         item.reply = replyText;
         item.status = "답변완료";
@@ -7656,6 +7688,26 @@ function submitFullscreenInquiryReply() {
         item.replyDate = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')}`;
         saveClinicInquiryList();
         renderClinicInquiryList();
+
+        // 🌟 [사용자 요청] 고객 화면(답변 N건)에서도 즉시 확인 가능하도록 고객 예약 내역에 답변 동기화
+        try {
+            const map = getDocHomeReservationsMap();
+            const clinic = (document.getElementById("dispClinicTitle")?.innerText || localStorage.getItem("yetalkDoctorName") || "예톡사랑받는의원").trim();
+            let synced = false;
+            Object.keys(map).forEach(ck => {
+                (map[ck] || []).forEach(r => {
+                    if (String(r.id) === String(item.id) || (r.name && item.name && r.name.trim() === item.name.trim())) {
+                        r.reply = replyText;
+                        r.replyDate = item.replyDate;
+                        synced = true;
+                    }
+                });
+            });
+            if (synced) {
+                saveDocHomeReservationsMap(map);
+                if (typeof renderDocHomeReplies === "function") renderDocHomeReplies();
+            }
+        } catch(e) {}
 
         // 클립보드 자동 복사
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -9490,9 +9542,17 @@ window.rescheduleDocHomeReservation = rescheduleDocHomeReservation;
 function renderDocHomeReplies() {
     const host = document.getElementById("docHomeReplyList");
     const badge = document.getElementById("badgeDocHomeReplyCount");
-    const clinic = localStorage.getItem("yetalkDoctorName") || "예톡사랑받는의원";
+    const clinic = (document.getElementById("dispClinicTitle")?.innerText || localStorage.getItem("yetalkDoctorName") || "예톡사랑받는의원").trim();
     const map = getDocHomeReservationsMap();
     const list = map[clinic] || [];
+    // 🌟 clinicInquiryList에서 원장/직원이 작성한 최신 답변도 고객 화면에 자동 병합
+    try {
+        const myName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+        list.forEach(r => {
+            const matched = (clinicInquiryList || []).find(ci => String(ci.id) === String(r.id) || (myName && ci.name && ci.name.trim() === myName && ci.reply));
+            if (matched && matched.reply) r.reply = matched.reply;
+        });
+    } catch(e) {}
     if (badge) badge.innerText = `답변 ${list.length}건 ↓`;
     if (!host) return;
     if (list.length === 0) {
