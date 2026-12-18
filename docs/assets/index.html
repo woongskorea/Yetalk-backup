@@ -24285,7 +24285,9 @@ window.openLiveWorshipView = openLiveWorshipView;
     function renderWordToJesusList(items) {
         const box = document.getElementById("wordToJesusListContainer");
         if (!box) return;
+        const scope = getWordToJesusScope();
         const list = (Array.isArray(items) ? items : getCachedWordToJesusList())
+            .filter(it => scope.isChurch || !(it && (it.isDailyPastorWord || String(it.id || "").startsWith("wj_pastor_daily_"))))
             .slice()
             .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
 
@@ -25224,6 +25226,9 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     async function ensureDailyPastorJesusTalkPost(existingCloudItems) {
         try {
+            const scope = getWordToJesusScope();
+            if (!scope || !scope.isChurch) return; // 🌟 교회앱 내에서만 담임목사 매일 말씀 자동 게시 (예톡홈 제외)
+
             const now = new Date();
             if (now.getHours() < 10) return; // 매일 아침 10시 이후부터 자동 게시
 
@@ -25231,7 +25236,6 @@ window.openLiveWorshipView = openLiveWorshipView;
             const m = String(now.getMonth() + 1).padStart(2, "0");
             const d = String(now.getDate()).padStart(2, "0");
             const todayKey = `${y}-${m}-${d}`;
-            const scope = getWordToJesusScope();
             const dailyId = `wj_pastor_daily_${todayKey}`;
 
             const curList = Array.isArray(existingCloudItems) ? existingCloudItems : getCachedWordToJesusList();
