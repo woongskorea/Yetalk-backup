@@ -1193,8 +1193,8 @@
             <div class="dot" id="dot1" onclick="goToSlide(1)"></div>
         </div>
 
-        <!-- 슬라이드 1: 하단 2줄 + 3번째 줄 의사회원 무료가입 신청 강조 (클릭 시 바로 의사회원 가입창 오픈) -->
-        <div class="hero-slide active" id="slide0" onclick="openDoctorJoinModal()">
+        <!-- 슬라이드 1: 하단 2줄 + 3번째 줄 클릭 시 모델하우스 의원 먼저 구경 후 회원가입 -->
+        <div class="hero-slide active" id="slide0" onclick="openModelClinicPreview()">
             <img class="hero-bg-img" src="images/clinic_bright_beauty_model.jpg" alt="미용 의원 피부 성형 뷰티">
             <div class="hero-gradient-overlay"></div>
             <div class="hero-content" style="justify-content:flex-end; padding-bottom:14px;">
@@ -1202,14 +1202,14 @@
                     <span class="hero-title-highlight">내과 · 미용 · 수술</span><br>
                     단골의원 방문예약 OK
                 </h2>
-                <div style="margin-top:6px;">
-                    <span style="display:inline-flex; align-items:center; gap:4px; background:#FEE500; color:#1e1b18; border:1.5px solid #eab308; border-radius:999px; padding:5px 11px; font-size:clamp(12.2px, 3.35vw, 13.5px); font-weight:950; letter-spacing:-0.4px; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">의사회원 무료가입, 무료 홈페이지, 의원앱 제공 ➔</span>
+                <div style="margin-top:7px;">
+                    <span style="display:inline-flex; align-items:center; gap:4px; background:#FEE500; color:#1e1b18; border:1.5px solid #eab308; border-radius:999px; padding:9px 14px; font-size:clamp(12.5px, 3.4vw, 14px); font-weight:950; letter-spacing:-0.4px; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.14);">의사회원 무료가입, 무료 홈페이지, 의원앱 제공 ➔</span>
                 </div>
             </div>
         </div>
 
-        <!-- 슬라이드 2: 하단 2줄 + 3번째 줄 의사회원 무료가입 신청 강조 (클릭 시 바로 의사회원 가입창 오픈) -->
-        <div class="hero-slide" id="slide1" onclick="openDoctorJoinModal()">
+        <!-- 슬라이드 2: 하단 2줄 + 3번째 줄 클릭 시 모델하우스 의원 먼저 구경 후 회원가입 -->
+        <div class="hero-slide" id="slide1" onclick="openModelClinicPreview()">
             <img class="hero-bg-img" src="images/clinic_family_model.jpg" alt="단골 의원 가족 주치의">
             <div class="hero-gradient-overlay"></div>
             <div class="hero-content" style="justify-content:flex-end; padding-bottom:14px;">
@@ -1217,8 +1217,8 @@
                     <span style="color:#0284c7;">우리 동네 주치의</span><br>
                     단골의원 방문예약 OK
                 </h2>
-                <div style="margin-top:6px;">
-                    <span style="display:inline-flex; align-items:center; gap:4px; background:#FEE500; color:#1e1b18; border:1.5px solid #eab308; border-radius:999px; padding:5px 11px; font-size:clamp(12.2px, 3.35vw, 13.5px); font-weight:950; letter-spacing:-0.4px; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">의사회원 무료가입, 무료 홈페이지, 의원앱 제공 ➔</span>
+                <div style="margin-top:7px;">
+                    <span style="display:inline-flex; align-items:center; gap:4px; background:#FEE500; color:#1e1b18; border:1.5px solid #eab308; border-radius:999px; padding:9px 14px; font-size:clamp(12.5px, 3.4vw, 14px); font-weight:950; letter-spacing:-0.4px; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.14);">의사회원 무료가입, 무료 홈페이지, 의원앱 제공 ➔</span>
                 </div>
             </div>
         </div>
@@ -1940,6 +1940,26 @@
         }, 500);
     }
 
+    function isSampleModelClinicName(nm) {
+        const s = String(nm || "").replace(/\s+/g, "");
+        return !s || /^(부산예톡의원|예톡사랑받는의원|사랑받는의원|예톡아름다운의원|예톡우리들의원|예톡우리의원|예톡내과의원|바른정형외과의원|행복한이비인후과|맑은눈안과의원|미소드림치과의원)$/.test(s);
+    }
+
+    function openModelClinicPreview() {
+        location.href = `doctormain.html?clinic=${encodeURIComponent("예톡사랑받는의원")}&model_preview=1`;
+    }
+
+    function resolveMyRealClinicName() {
+        const realSaved = (localStorage.getItem("yetalk_my_real_clinic_name") || "").trim();
+        let clinicName = realSaved || (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
+        if (isClinicSuperAdmin()) {
+            if (isSampleModelClinicName(clinicName)) clinicName = "최웅식의원";
+        } else if (isSampleModelClinicName(clinicName)) {
+            clinicName = realSaved || "";
+        }
+        return clinicName;
+    }
+
     function syncDoctorOnlyClinicBtn() {
         const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" ||
                          localStorage.getItem("yetalk_is_doctor") === "true" ||
@@ -1947,10 +1967,7 @@
                          !!localStorage.getItem("yetalk_clinic_name");
         const role = (localStorage.getItem("yetalk_clinic_member_role") || localStorage.getItem("yetalkUserRole") || "").trim();
         const isStaffOrHigher = isDoctor || role === "직원" || role === "부관리자" || role === "관리자" || role === "원장" || isClinicSuperAdmin();
-        let clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
-        if (isClinicSuperAdmin() && (!clinicName || clinicName === "부산 예톡의원" || clinicName === "예톡사랑받는의원" || clinicName === "예톡우리들의원")) {
-            clinicName = "최웅식의원";
-        }
+        const clinicName = resolveMyRealClinicName();
         const mainGoBtn = document.getElementById("btnMainMyClinicGo");
         if (mainGoBtn) {
             mainGoBtn.style.display = isStaffOrHigher ? "inline-flex" : "none";
@@ -1975,11 +1992,7 @@
                          !!localStorage.getItem("yetalk_clinic_name");
 
         if (isDoctor || isClinicSuperAdmin()) {
-            let clinicName = (localStorage.getItem("yetalk_clinic_name") || localStorage.getItem("yetalkDoctorName") || "").trim();
-            if (isClinicSuperAdmin() && (!clinicName || clinicName === "부산 예톡의원" || clinicName === "예톡사랑받는의원" || clinicName === "예톡우리들의원")) {
-                clinicName = "최웅식의원";
-            }
-            clinicName = clinicName || "예톡우리들의원";
+            const clinicName = resolveMyRealClinicName() || "최웅식의원";
             const doctorName = localStorage.getItem("yetalk_doctor_name") || "원장";
             const phone = (clinicName.includes("최웅식") ? "051-633-2478" : (localStorage.getItem("yetalk_clinic_phone") || localStorage.getItem("yetalkShopPhone") || "02-1234-5678"));
             location.href = `doctormain.html?clinic=${encodeURIComponent(clinicName)}&doctor=${encodeURIComponent(doctorName)}&phone=${encodeURIComponent(phone)}`;
@@ -3810,6 +3823,11 @@
             const snap = await getDoc(doc(db, "app_config", "admin_security"));
             if (snap && snap.exists() && snap.data()?.pwHash) {
                 localStorage.setItem("yetalk_admin_pw_hash", snap.data().pwHash);
+            }
+        } catch(e) {}
+        try {
+            if (new URLSearchParams(location.search).get("join_doctor") === "1" && typeof openDoctorJoinModal === "function") {
+                setTimeout(() => openDoctorJoinModal(), 200);
             }
         } catch(e) {}
         try {
