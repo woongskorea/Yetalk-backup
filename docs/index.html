@@ -11,7 +11,7 @@
     <script>
         if (location.search.indexOf('store=1') !== -1 && !window.AndroidBridge && /Android/i.test(navigator.userAgent)) {
             location.replace('https://play.google.com/store/apps/details?id=com.yetalk.app');
-        } else if (location.search.indexOf('from=clinic_btn') === -1) {
+        } else if (location.search.indexOf('from=clinic_btn') === -1 && location.search.indexOf('open=') === -1 && location.search.indexOf('churchName=') === -1) {
             var _selTrack = localStorage.getItem('yetalk_selected_track');
             var _entryMode = localStorage.getItem('yetalk_app_entry_mode');
             var _hasUser = !!(localStorage.getItem('yetalk_user_name') || localStorage.getItem('yetalkUserName'));
@@ -25107,6 +25107,7 @@ window.openLiveWorshipView = openLiveWorshipView;
         }
         switchWjMoodPage(1);
         renderWordToJesusList(getCachedWordToJesusList());
+        ensureDailyPastorJesusTalkPost();
         const chkClose = document.getElementById("chkWjLordHappy");
         if (chkClose) chkClose.checked = true;
         updateWtjPreviewHint();
@@ -25127,12 +25128,95 @@ window.openLiveWorshipView = openLiveWorshipView;
                         const arr = Array.isArray(snap.data()?.items) ? snap.data().items : [];
                         saveCachedWordToJesusList(arr);
                         renderWordToJesusList(arr);
+                        ensureDailyPastorJesusTalkPost(arr);
+                    } else {
+                        ensureDailyPastorJesusTalkPost([]);
                     }
                 }, () => {});
             } catch(e) {}
         }
     }
     window.openWordToJesusModal = openWordToJesusModal;
+
+    const DAILY_PASTOR_JESUSTALK_WORDS = [
+        "“여호와는 나의 목자시니 내게 부족함이 없으리로다” (시편 23:1)\n오늘도 주님의 푸른 초장과 쉴 만한 물가로 성도님들의 발걸음을 인도하시길 축복합니다.",
+        "“아무 것도 염려하지 말고 다만 모든 일에 기도와 간구로, 너희 구할 것을 감사함으로 하나님께 아뢰라” (빌립보서 4:6)\n오늘 하루 염려는 주님께 맡기고 감사로 동행하는 복된 날 되시길 바랍니다.",
+        "“수고하고 무거운 짐 진 자들아 다 내게로 오라 내가 너희를 쉬게 하리라” (마태복음 11:28)\n지친 마음을 주님 품에 내려놓고 참된 쉼과 위로를 누리시는 하루 되세요.",
+        "“두려워하지 말라 내가 너와 함께 함이라 놀라지 말라 나는 네 하나님이 됨이라” (이사야 41:10)\n어디에 계시든지 주님의 오른손이 성도님과 가정 위에 굳건히 함께하십니다.",
+        "“너의 행사를 여호와께 맡기라 그리하면 네가 경영하는 것이 이루어지리라” (잠언 16:3)\n오늘 계획하신 모든 일 위에 주님의 지혜와 선하신 인도하심이 가득하길 기도합니다.",
+        "“평안을 너희에게 끼치노니 곧 나의 평안을 너희에게 주노라” (요한복음 14:27)\n세상이 줄 수 없는 예수님의 깊은 평강이 온 가정에 넘쳐나길 축복합니다.",
+        "“항상 기뻐하라 쉬지 말고 기도하라 범사에 감사하라” (데살로니가전서 5:16-18)\n작은 일에도 감사의 고백이 살아 넘치는 은혜로운 하루가 되시길 바랍니다.",
+        "“강하고 담대하라 두려워하지 말며 놀라지 말라 네가 어디로 가든지 네 하나님 여호와가 너와 함께 하느니라” (여호수아 1:9)\n오늘도 믿음으로 담대히 나아가는 귀한 하루 되세요.",
+        "“우리가 알거니와 하나님을 사랑하는 자 곧 그의 뜻대로 부르심을 입은 자들에게는 모든 것이 합력하여 선을 이루느니라” (로마서 8:28)\n오늘 만나는 모든 상황 속에서 주님의 선하심을 신뢰하며 동행합시다.",
+        "“내 은혜가 네게 족하도다 이는 내 능력이 약한 데서 온전하여짐이라” (고린도후서 12:9)\n연약함 가운데서도 우리를 붙드시는 주님의 능력이 오늘 하루를 채우시길 소망합니다.",
+        "“주의 말씀은 내 발에 등이요 내 길에 빛이니이다” (시편 119:105)\n말씀의 빛을 따라 한 걸음씩 주님과 동행하는 복된 하루 되시길 축복합니다.",
+        "“너희는 먼저 그의 나라와 그의 의를 구하라 그리하면 이 모든 것을 너희에게 더하시리라” (마태복음 6:33)\n주님을 가장 첫 자리에 모실 때 삶의 모든 필요를 채워주시는 은혜를 경험하시기 바랍니다.",
+        "“내게 능력 주시는 자 안에서 내가 모든 것을 할 수 있느니라” (빌립보서 4:13)\n오늘도 주님이 주시는 새 힘으로 넉넉히 승리하시는 하루 되세요.",
+        "“여호와를 앙망하는 자는 새 힘을 얻으리니 독수리가 날개치며 올라감 같을 것이요” (이사야 40:31)\n주님을 바라보며 지치지 않는 영적 새 힘을 얻으시는 오늘 되길 기도합니다.",
+        "“사랑하는 자여 네 영혼이 잘됨 같이 네가 범사에 잘되고 강건하기를 내가 간구하노라” (요한삼서 1:2)\n오늘도 성도님들의 영혼과 육신, 가정과 일터에 강건함과 평강이 임하길 축복합니다."
+    ];
+
+    async function ensureDailyPastorJesusTalkPost(existingCloudItems) {
+        try {
+            const now = new Date();
+            if (now.getHours() < 10) return; // 매일 아침 10시 이후부터 자동 게시
+
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            const todayKey = `${y}-${m}-${d}`;
+            const scope = getWordToJesusScope();
+            const dailyId = `wj_pastor_daily_${todayKey}`;
+
+            const curList = Array.isArray(existingCloudItems) ? existingCloudItems : getCachedWordToJesusList();
+            if (curList.some(it => it && it.id === dailyId)) return;
+
+            let pastorName = (localStorage.getItem("yetalk_pastor_name") || "").trim();
+            if (scope.isChurch && scope.churchName.replace(/\s+/g, "") === "부산제일감리교회" && !pastorName) {
+                pastorName = "정찬석";
+            }
+            const authorLabel = pastorName
+                ? (pastorName.includes("목사") ? pastorName : (pastorName + " 담임목사"))
+                : "담임목사";
+
+            const dayIndex = Math.floor(new Date(y, now.getMonth(), now.getDate()).getTime() / 86400000);
+            const wordText = DAILY_PASTOR_JESUSTALK_WORDS[dayIndex % DAILY_PASTOR_JESUSTALK_WORDS.length];
+            const tenAmTs = new Date(y, now.getMonth(), now.getDate(), 10, 0, 0).getTime();
+
+            const newItem = {
+                id: dailyId,
+                author: authorLabel,
+                text: wordText,
+                img: "",
+                youtubeUrl: "",
+                createdAt: tenAmTs,
+                isDailyPastorWord: true,
+                replies: []
+            };
+
+            const merged = [newItem, ...curList].sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0)).slice(0, 100);
+            saveCachedWordToJesusList(merged);
+            renderWordToJesusList(merged);
+
+            if (window.yetalkDb && window.yetalkFs) {
+                const { doc, getDoc, setDoc } = window.yetalkFs;
+                const ref = doc(window.yetalkDb, "yetalk_global_config", scope.docId);
+                const snap = await getDoc(ref);
+                const cloudItems = (snap && snap.exists() && Array.isArray(snap.data()?.items)) ? snap.data().items : [];
+                if (cloudItems.some(it => it && it.id === dailyId)) return;
+                const map = new Map();
+                [newItem, ...cloudItems].forEach(it => {
+                    if (it && it.id && !map.has(it.id)) map.set(it.id, it);
+                });
+                const finalArr = Array.from(map.values())
+                    .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+                    .slice(0, 100);
+                await setDoc(ref, { items: finalArr, updatedAt: Date.now() }, { merge: true });
+                saveCachedWordToJesusList(finalArr);
+                renderWordToJesusList(finalArr);
+            }
+        } catch (e) {}
+    }
 
     function closeWordToJesusModal(fromPopstate) {
         const scope = getWordToJesusScope();
