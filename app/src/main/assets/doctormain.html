@@ -1913,11 +1913,14 @@
                     </div>
                     <p style="font-size:11px; color:#64748b; font-weight:750; margin-top:2px;">간호사 · 데스크 실시간 모니터</p>
                 </div>
-                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:3px;">
-                    <span style="display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:900; color:#16a34a; background:#dcfce7; padding:2px 8px; border-radius:12px;">
-                        <span style="width:7px; height:7px; border-radius:50%; background:#22c55e; display:inline-block; box-shadow:0 0 6px #22c55e;"></span>
-                        LIVE
-                    </span>
+                <div style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        <button type="button" onclick="openTodayNurseReserveFromRight()" style="background:#15803d; color:#ffffff; border:none; border-radius:8px; padding:4px 9px; font-size:11px; font-weight:950; cursor:pointer; white-space:nowrap;">📞 직원 예약 접수</button>
+                        <span style="display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:900; color:#16a34a; background:#dcfce7; padding:2px 8px; border-radius:12px;">
+                            <span style="width:7px; height:7px; border-radius:50%; background:#22c55e; display:inline-block; box-shadow:0 0 6px #22c55e;"></span>
+                            LIVE
+                        </span>
+                    </div>
                     <span id="dispPcNurseTotalCount" style="font-size:11.5px; font-weight:950; color:#0284c7;">대기 0건</span>
                 </div>
             </div>
@@ -7227,16 +7230,39 @@ function filterClinicInquiriesByDate(val) {
     clinicInquiryDateFilter = val || "all";
     renderClinicInquiryList();
 }
-function toggleNursePhoneReserveForm() {
+function openReserveWeekMonthPicker() {
+    const el = document.getElementById("inpReserveCheckCalendar");
+    if (!el) return;
+    try {
+        if (typeof el.showPicker === "function") el.showPicker();
+        else el.click();
+    } catch(e) {
+        try { el.click(); } catch(e2) {}
+    }
+}
+function openTodayNurseReserveFromRight() {
+    const dObj = new Date();
+    const todayStr = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+    if (typeof switchDoctorSection === "function") switchDoctorSection("reserve");
+    setTimeout(() => toggleNursePhoneReserveForm(todayStr), 60);
+}
+function toggleNursePhoneReserveForm(targetDate) {
     const box = document.getElementById("nursePhoneReserveBox");
     if (!box) return;
-    const willOpen = (box.style.display === "none" || !box.style.display);
+    const isClosed = (box.style.display === "none" || !box.style.display);
+    const willOpen = targetDate ? true : isClosed;
     box.style.display = willOpen ? "flex" : "none";
     if (willOpen) {
         const dEl = document.getElementById("inpNurseResDate");
         const tEl = document.getElementById("inpNurseResTime");
-        if (dEl && !dEl.value) dEl.value = new Date().toISOString().slice(0, 10);
+        const dObj = new Date();
+        const todayStr = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+        if (dEl) {
+            if (targetDate) dEl.value = targetDate;
+            else if (!dEl.value) dEl.value = todayStr;
+        }
         if (tEl && !tEl.value) tEl.value = "10:00";
+        try { box.scrollIntoView({ behavior: "smooth", block: "nearest" }); } catch(e) {}
         document.getElementById("inpNurseResName")?.focus();
     }
 }
@@ -7349,7 +7375,12 @@ function renderClinicInquiryList() {
                 <button type="button" onclick="filterClinicInquiriesByDate('all')" style="height:32px; padding:0 10px; border-radius:8px; border:1.5px solid ${clinicInquiryDateFilter==='all'?'#0284c7':'#cbd5e1'}; background:${clinicInquiryDateFilter==='all'?'#0284c7':'#ffffff'}; color:${clinicInquiryDateFilter==='all'?'#ffffff':'#334155'}; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0; cursor:pointer;">전체</button>
                 <button type="button" onclick="filterClinicInquiriesByDate('today')" style="height:32px; padding:0 10px; border-radius:8px; border:1.5px solid ${clinicInquiryDateFilter==='today'?'#0284c7':'#cbd5e1'}; background:${clinicInquiryDateFilter==='today'?'#0284c7':'#ffffff'}; color:${clinicInquiryDateFilter==='today'?'#ffffff':'#334155'}; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0; cursor:pointer;">오늘</button>
                 <button type="button" onclick="filterClinicInquiriesByDate('tomorrow')" style="height:32px; padding:0 10px; border-radius:8px; border:1.5px solid ${clinicInquiryDateFilter==='tomorrow'?'#0284c7':'#cbd5e1'}; background:${clinicInquiryDateFilter==='tomorrow'?'#0284c7':'#ffffff'}; color:${clinicInquiryDateFilter==='tomorrow'?'#ffffff':'#334155'}; font-size:12px; font-weight:900; white-space:nowrap; flex-shrink:0; cursor:pointer;">내일</button>
-                <input type="date" id="inpReserveCheckCalendar" value="${calVal}" onchange="filterClinicInquiriesByDate(this.value)" style="height:32px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12px; font-weight:850; color:#0f172a; background:#ffffff; flex-shrink:0;">
+                <div style="position:relative; display:inline-flex; align-items:center; flex-shrink:0;">
+                    <button type="button" onclick="openReserveWeekMonthPicker()" style="height:32px; padding:0 11px; border-radius:8px; border:1.5px solid ${/^\d{4}-\d{2}-\d{2}$/.test(clinicInquiryDateFilter)?'#0284c7':'#cbd5e1'}; background:${/^\d{4}-\d{2}-\d{2}$/.test(clinicInquiryDateFilter)?'#eff6ff':'#ffffff'}; color:${/^\d{4}-\d{2}-\d{2}$/.test(clinicInquiryDateFilter)?'#0284c7':'#334155'}; font-size:12px; font-weight:900; display:inline-flex; align-items:center; gap:5px; white-space:nowrap; cursor:pointer;">
+                        <span>📅</span><span>${/^\d{4}-\d{2}-\d{2}$/.test(clinicInquiryDateFilter) ? ('주월단위 (' + clinicInquiryDateFilter.slice(5).replace('-', '.') + ')') : '주월단위 예약'}</span>
+                    </button>
+                    <input type="date" id="inpReserveCheckCalendar" value="${calVal}" onchange="filterClinicInquiriesByDate(this.value)" style="position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; border:none;">
+                </div>
             </div>
 
             <!-- 📞 직원 직접 전화예약 접수 입력 폼 -->
@@ -7405,8 +7436,8 @@ function renderClinicInquiryList() {
             const itemsForDate = groupedByDate[dateKey] || [];
             html += `
                 <div style="margin-top:10px; margin-bottom:2px; padding:5px 8px; background:#f1f5f9; border-left:3.5px solid #0284c7; border-radius:4px; font-size:12.5px; font-weight:950; color:#0f172a; display:flex; align-items:center; justify-content:space-between; gap:6px; white-space:nowrap;">
-                    <span style="display:inline-flex; align-items:center; gap:5px;"><span>📅</span><span>${escapeHtml(formatInquiryDateHeader(dateKey))}</span></span>
-                    ${dIdx === 0 ? `<button type="button" onclick="toggleNursePhoneReserveForm()" style="background:#15803d; color:#ffffff; border:none; border-radius:6px; padding:4px 9px; font-size:11.5px; font-weight:950; cursor:pointer; white-space:nowrap;">📞 직원 예약 접수</button>` : ''}
+                    <span onclick="toggleNursePhoneReserveForm('${dateKey}')" style="display:inline-flex; align-items:center; gap:5px; cursor:pointer;" title="클릭하여 ${escapeHtml(dateKey)} 예약 접수"><span>📅</span><span>${escapeHtml(formatInquiryDateHeader(dateKey))}</span></span>
+                    <button type="button" onclick="toggleNursePhoneReserveForm('${dateKey}')" style="background:#15803d; color:#ffffff; border:none; border-radius:6px; padding:4px 9px; font-size:11.5px; font-weight:950; cursor:pointer; white-space:nowrap;">📞 직원 예약 접수</button>
                 </div>
             `;
             if (itemsForDate.length === 0) {
