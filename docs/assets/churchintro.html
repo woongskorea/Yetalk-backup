@@ -213,16 +213,51 @@
                 border-radius: 16px !important;
             }
         }
+        .assistant-avatar-box {
+            width: 108px !important;
+            height: 136px !important;
+        }
+        @media (min-width: 600px) {
+            .assistant-avatar-box {
+                width: 152px !important;
+                height: 192px !important;
+            }
+        }
+        .assistant-photo-actions-row {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .assistant-vert-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .assistant-arrow-row {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+        .assistant-arrow-btn {
+            font-size: 16px !important;
+            line-height: 1 !important;
+            padding: 4px 10px !important;
+            font-weight: 900 !important;
+        }
         .pastor-hero-desc-scroll {
-            margin-top: 10px !important;
+            margin-top: 6px !important;
             background: #f8fafc !important;
             border: 1px solid #e2e8f0 !important;
             border-radius: 12px !important;
-            padding: 14px 16px !important;
-            font-size: 14.5px !important;
+            padding: 10px 12px !important;
+            font-size: 13.5px !important;
             font-weight: 600 !important;
             color: #1e293b !important;
-            line-height: 1.7 !important;
+            line-height: 1.55 !important;
             overflow: visible !important;
             max-height: none !important;
             box-shadow: none !important;
@@ -234,10 +269,10 @@
         .pastor-hero-desc-scroll p,
         .pastor-hero-desc-scroll .article-text-body {
             color: #1e293b !important;
-            font-size: 14.5px !important;
+            font-size: 13.5px !important;
             font-weight: 600 !important;
-            line-height: 1.7 !important;
-            margin-bottom: 8px !important;
+            line-height: 1.55 !important;
+            margin-bottom: 5px !important;
             text-shadow: none !important;
         }
         .pastor-hero-desc-scroll::-webkit-scrollbar { display: none !important; width: 0 !important; }
@@ -1215,19 +1250,25 @@ body[data-theme="white"] .article-text-body { color: #334155 !important; line-he
                 const clean = mName.replace(/\s+/g, '').replace(/(담임)?목사(님)?/g, '').replace(/(선교사|전도사|강도사|시무장로|은퇴장로|장로|안수집사|권사|집사|간사|사모|교회사무|성도)(님)?/g, '').trim();
                 if (!clean) return;
 
-                if (mRole === "부목사") {
+                if (mRole.includes("부목사")) {
                     if (!Array.isArray(churchSections.assistant_pastors)) churchSections.assistant_pastors = [];
+                    const hadSample = churchSections.assistant_pastors.some(a => a.name === "최수훈 부목사" || a.name === "서경원 부목사");
+                    if (hadSample) {
+                        churchSections.assistant_pastors = churchSections.assistant_pastors.filter(a => a.name !== "최수훈 부목사" && a.name !== "서경원 부목사");
+                        modified = true;
+                    }
                     if (!churchSections.assistant_pastors.some(a => (a.name || "").includes(clean))) {
+                        const apImg = (churchSections.assistant_pastors.length % 2 === 0) ? "images/korean_assistant_pastor_1.jpg" : "images/korean_assistant_pastor_2.jpg";
                         churchSections.assistant_pastors.push({
                             badge: "부목사",
                             name: clean + " 부목사",
                             role: "교구 목양 및 목회행정",
-                            img: "images/korean_assistant_pastor_1.jpg",
+                            img: apImg,
                             body: `“성도님 한 분 한 분을 주님의 심장으로 섬기며 따뜻한 사랑으로 동행하겠습니다.”\n\n할렐루야! ${churchName} ${clean} 부목사입니다.\n교회와 성도님들의 삶의 자리에 주님의 은혜와 평강이 넘쳐나도록 기도와 말씀으로 섬기겠습니다.`
                         });
                         modified = true;
                     }
-                } else if (mRole === "전도사") {
+                } else if (mRole.includes("전도사")) {
                     if (!Array.isArray(churchSections.evangelists)) churchSections.evangelists = [];
                     if (!churchSections.evangelists.some(e => (e.name || "").includes(clean))) {
                         churchSections.evangelists.push({
@@ -1755,30 +1796,32 @@ body[data-theme="white"] .article-text-body { color: #334155 !important; line-he
             }
             else if (tab.key === "assistant") {
                 const asList = churchSections.assistant_pastors || [];
+                const canAdminAp = isChurchAdmin();
                 asList.forEach((ap, idx) => {
-                    const apPhoto = ap.img || ap.bgImg || '';
+                    const apPhoto = ap.img || ap.bgImg || ((idx % 2 === 0) ? 'images/korean_assistant_pastor_1.jpg' : 'images/korean_assistant_pastor_2.jpg');
                     let apCardHtml = `
                         <div class="pastor-integrated-card">
                             <div class="pastor-hero-banner">
-                                <div class="pastor-top-row">
-                                    <div class="pastor-hero-top-actions">
-                                        <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
-                                            <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('assistant', ${idx}, -1, event)" title="선임(위)으로 순서 이동" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>▲ 선임</button>
-                                            <button type="button" class="btn-action-pill" onclick="moveLeaderDirect('assistant', ${idx}, 1, event)" title="후임(아래)으로 순서 이동" ${idx === asList.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>▼ 후임</button>
-                                            <button type="button" class="btn-action-pill edit" onclick="openLeaderEdit('assistant', ${idx})" title="수정" style="padding:5px 11px; font-size:12px;">✏️ 수정</button>
-                                            <button type="button" class="btn-action-pill add" onclick="openLeaderAdd('assistant')" title="부목사 추가">➕ 추가</button>
-                                            <button type="button" class="btn-action-pill delete" onclick="deleteLeaderDirect('assistant', ${idx})" title="부목사 삭제">🗑️ 삭제</button>
-                                        </div>
-                                    </div>
-                                </div>
                                 <div class="pastor-clean-split">
-                                    ${apPhoto ? `
-                                    <div class="pastor-hero-avatar-box">
-                                        <img src="${apPhoto}" alt="${ap.name}" onerror="this.onerror=null; this.src='images/church_hero_heaven.jpg';">
+                                    <div class="assistant-photo-actions-row">
+                                        ${apPhoto ? `
+                                        <div class="pastor-hero-avatar-box assistant-avatar-box">
+                                            <img src="${apPhoto}" alt="${ap.name}" onerror="this.onerror=null; this.src='images/korean_assistant_pastor_1.jpg';">
+                                        </div>
+                                        ` : ``}
+                                        ${canAdminAp ? `
+                                        <div class="assistant-vert-actions">
+                                            <div class="assistant-arrow-row">
+                                                <button type="button" class="btn-action-pill assistant-arrow-btn" onclick="moveLeaderDirect('assistant', ${idx}, -1, event)" title="위로 순서 이동" ${idx === 0 ? 'disabled style="opacity:0.35;"' : ''}>▲</button>
+                                                <button type="button" class="btn-action-pill assistant-arrow-btn" onclick="moveLeaderDirect('assistant', ${idx}, 1, event)" title="아래로 순서 이동" ${idx === asList.length - 1 ? 'disabled style="opacity:0.35;"' : ''}>▼</button>
+                                            </div>
+                                            <button type="button" class="btn-action-pill edit" onclick="openLeaderEdit('assistant', ${idx})" title="수정" style="padding:5px 10px; font-size:12px;">✏️ 수정</button>
+                                            <button type="button" class="btn-action-pill add" onclick="openLeaderAdd('assistant')" title="부목사 추가" style="padding:5px 10px; font-size:12px;">➕ 추가</button>
+                                            <button type="button" class="btn-action-pill delete" onclick="deleteLeaderDirect('assistant', ${idx})" title="부목사 삭제" style="padding:5px 10px; font-size:12px;">🗑️ 삭제</button>
+                                        </div>
+                                        ` : ``}
                                     </div>
-                                    ` : ``}
                                     <div class="pastor-bottom-info-block">
-                                        <span class="pastor-hero-tag">✝️ ${ap.badge || '부목사'} · 섬기는 종</span>
                                         <h2 class="pastor-hero-name">${ap.name}</h2>
                                         <div class="pastor-hero-role">${ap.role || '교구 목양 및 목회행정'}</div>
                                         <div class="pastor-hero-desc-scroll">
@@ -1969,7 +2012,7 @@ body[data-theme="white"] .article-text-body { color: #334155 !important; line-he
         return text.split('\n')
             .map(l => l.trim())
             .filter(l => l)
-            .map(l => `<div style="color:#1e293b !important; font-size:14px !important; font-weight:650 !important; line-height:1.65 !important; margin-bottom:6px !important; text-shadow:none !important; word-break:keep-all;">${l}</div>`)
+            .map(l => `<div style="color:#1e293b !important; font-size:13.5px !important; font-weight:650 !important; line-height:1.52 !important; margin-bottom:4px !important; text-shadow:none !important; word-break:keep-all;">${l}</div>`)
             .join('');
     }
 function renderFormattedBody(rawText, isHistory) {
@@ -2824,6 +2867,50 @@ function renderFormattedBody(rawText, isHistory) {
 
         loadSections();
     });
+</script>
+<script type="module">
+    import { db, collection, getDocs } from "./firebase.js";
+    (async () => {
+        try {
+            const qSnap = await getDocs(collection(db, "yetalk_church_members"));
+            const curChurch = (typeof getActiveChurchName === "function" ? getActiveChurchName() : "").trim();
+            const norm = (s) => String(s || "").replace(/\s+/g, "").replace(/교회$/, "").trim();
+            const curNorm = norm(curChurch);
+            if (!curNorm) return;
+            const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+            let updated = false;
+            qSnap.forEach(d => {
+                const data = d.data() || {};
+                const eName = (data.churchName || d.id.split("_")[0] || "").trim();
+                const eNorm = norm(eName);
+                if (!eNorm || !(eNorm === curNorm || eNorm.includes(curNorm) || curNorm.includes(eNorm))) return;
+                const cloudMembers = Array.isArray(data.members) ? data.members : [];
+                if (cloudMembers.length === 0) return;
+                if (!cMap[curChurch]) cMap[curChurch] = { key: curChurch, name: curChurch, members: [] };
+                if (!Array.isArray(cMap[curChurch].members)) cMap[curChurch].members = [];
+                cloudMembers.forEach(cm => {
+                    const nm = (typeof cm === "string" ? cm : (cm.nameOrId || cm.name || "")).trim();
+                    const rl = (typeof cm === "object" && cm.role) ? String(cm.role).trim() : "";
+                    if (!nm) return;
+                    const idx = cMap[curChurch].members.findIndex(m => ((m.nameOrId || m.name || "").trim()) === nm);
+                    if (idx === -1) {
+                        cMap[curChurch].members.push({ nameOrId: nm, role: rl || "성도" });
+                        updated = true;
+                    } else if (rl && (!cMap[curChurch].members[idx].role || cMap[curChurch].members[idx].role === "성도")) {
+                        cMap[curChurch].members[idx].role = rl;
+                        updated = true;
+                    }
+                });
+            });
+            if (updated) {
+                localStorage.setItem("yetalk_registered_churches", JSON.stringify(cMap));
+                if (typeof syncChurchMembersToIntro === "function") syncChurchMembersToIntro();
+                if (typeof renderViewport === "function") renderViewport();
+            }
+        } catch (e) {
+            console.warn("ChurchIntro Firestore members sync:", e);
+        }
+    })();
 </script>
 </body>
 </html>
