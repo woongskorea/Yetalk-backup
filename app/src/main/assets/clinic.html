@@ -3812,6 +3812,22 @@
                 localStorage.setItem("yetalk_admin_pw_hash", snap.data().pwHash);
             }
         } catch(e) {}
+        try {
+            const evSnap = await getDoc(doc(db, "yetalk_global_config", "clinic_event_notices"));
+            if (evSnap && evSnap.exists() && Array.isArray(evSnap.data()?.items)) {
+                const cloudEvs = evSnap.data().items;
+                let localArr = [];
+                try { localArr = JSON.parse(localStorage.getItem("yetalk_doctor_notices_board_v18") || "[]"); } catch(e) { localArr = []; }
+                if (!Array.isArray(localArr)) localArr = [];
+                const map = new Map();
+                [...cloudEvs, ...localArr].forEach(it => {
+                    if (it && it.id && !map.has(String(it.id))) map.set(String(it.id), it);
+                });
+                const merged = Array.from(map.values()).slice(0, 60);
+                localStorage.setItem("yetalk_doctor_notices_board_v18", JSON.stringify(merged));
+                if (typeof renderFavoriteNotices === "function") renderFavoriteNotices();
+            }
+        } catch(e) {}
     })();
 </script>
 </body>
