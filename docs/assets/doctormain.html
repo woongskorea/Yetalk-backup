@@ -6621,18 +6621,25 @@ function confirmPatientJoinAction() {
         localStorage.setItem("yetalkMemberGrade", "우수회원");
         localStorage.setItem("yetalkUserRole", "우수회원");
 
-        // 의원 회원 명단(yetalk_clinic_members_v2)에도 우수회원으로 자동 등록
+        // 의원 회원 명단(yetalk_clinic_members_v2)에도 우수회원으로 자동 등록 (전화번호 + 의원명 기준 구분)
+        const normClinic = (clinicName || "").replace(/\s+/g, "").toLowerCase();
         try {
             let memberList = loadClinicMemberList();
-            const exists = memberList.find(m => m.phone === phone || m.name === name);
+            const exists = memberList.find(m => {
+                const mClinic = (m.clinicName || (m.note || "").replace(/^의사 회원 \(|\)$/g, "")).replace(/\s+/g, "").toLowerCase();
+                if (normClinic && mClinic && normClinic !== mClinic) return false;
+                return phone ? (m.phone === phone) : (m.name === name && (!normClinic || mClinic === normClinic));
+            });
             if (exists) {
                 exists.role = "우수회원";
+                exists.clinicName = clinicName;
                 exists.note = "의사 회원 (" + clinicName + ")";
             } else {
                 memberList.unshift({
                     id: "m_" + Date.now(),
                     name: name,
                     phone: phone,
+                    clinicName: clinicName,
                     role: "우수회원",
                     joinDate: new Date().toLocaleDateString('ko-KR').replace(/\.$/, ''),
                     note: "의사 회원 (" + clinicName + ")"
@@ -6641,17 +6648,23 @@ function confirmPatientJoinAction() {
             saveClinicMemberList(memberList);
         } catch(e) {}
 
-        // doctoradmin 환자 명단에도 우수회원으로 등록
+        // doctoradmin 환자 명단에도 우수회원으로 등록 (전화번호 + 의원명 기준 구분)
         try {
             let pList = JSON.parse(localStorage.getItem("yetalk_patients_list_v1")) || [];
-            const exists = pList.find(p => p.phone === phone || p.name === name);
+            const exists = pList.find(p => {
+                const pClinic = (p.clinicName || "").replace(/\s+/g, "").toLowerCase();
+                if (normClinic && pClinic && normClinic !== pClinic) return false;
+                return phone ? (p.phone === phone) : (p.name === name && (!normClinic || pClinic === normClinic));
+            });
             if (exists) {
                 exists.role = "우수회원";
+                exists.clinicName = clinicName;
             } else {
                 pList.unshift({
                     id: Date.now(),
                     name: name,
                     phone: phone,
+                    clinicName: clinicName,
                     role: "우수회원",
                     birth: birth,
                     lastVisit: new Date().toLocaleDateString('ko-KR').replace(/\.$/, '')
@@ -6675,10 +6688,10 @@ function confirmPatientJoinAction() {
         localStorage.setItem("yetalk_app_entry_mode", "clinic");
         localStorage.setItem("yetalk_default_clinic_name", localStorage.getItem("yetalkDoctorName") || "부산 예톡의원");
 
-        // 의원 회원 명단(yetalk_clinic_members_v2)에도 정회원으로 자동 등록
+        // 의원 회원 명단(yetalk_clinic_members_v2)에도 정회원으로 자동 등록 (전화번호 기준 구분)
         try {
             let memberList = loadClinicMemberList();
-            const exists = memberList.find(m => m.phone === phone || m.name === name);
+            const exists = memberList.find(m => phone ? (m.phone === phone) : (m.name === name));
             if (!exists) {
                 memberList.unshift({
                     id: "m_" + Date.now(),
@@ -6692,10 +6705,10 @@ function confirmPatientJoinAction() {
             }
         } catch(e) {}
 
-        // doctoradmin 환자 명단에도 자동 반영
+        // doctoradmin 환자 명단에도 자동 반영 (전화번호 기준 구분)
         try {
             let pList = JSON.parse(localStorage.getItem("yetalk_patients_list_v1")) || [];
-            const exists = pList.find(p => p.phone === phone || p.name === name);
+            const exists = pList.find(p => phone ? (p.phone === phone) : (p.name === name));
             if (!exists) {
                 pList.unshift({
                     id: Date.now(),
