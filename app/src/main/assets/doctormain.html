@@ -2152,7 +2152,7 @@
 <!-- ===== 기타 기존 기능 모달들 (닥톡/원내톡/공지/고객가입) ===== -->
 
 <!-- 🌟 [사용자 요청] 고객 간편가입 모달 (이름, 핸드폰, 생년월일, 지금 가입하시겠습니까? 예) -->
-<div class="modal-overlay" id="modalPatientJoin" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999; align-items:center; justify-content:center; padding:14px 14px calc(var(--bottom-ad-h, 100px) + 18px) 14px; box-sizing:border-box;">
+<div class="modal-overlay" id="modalPatientJoin" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.65); z-index:9999999 !important; align-items:center; justify-content:center; padding:14px 14px calc(var(--bottom-ad-h, 100px) + 18px) 14px; box-sizing:border-box;">
     <style>
         #modalPatientJoin input::placeholder { color:#94a3b8; font-weight:600; opacity:1; }
     </style>
@@ -2170,12 +2170,16 @@
                 <input type="text" id="inpJoinPatientName" placeholder="이름을 입력하세요" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:950; color:#334155; margin-bottom:4px;">핸드폰 번호</label>
-                <input type="tel" id="inpJoinPatientPhone" placeholder="010-1234-5678" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
+                <label style="display:block; font-size:12.5px; font-weight:950; color:#334155; margin-bottom:4px;">휴대폰 끝 4자리 <span style="font-size:11px; color:#64748b; font-weight:700;">(선택)</span></label>
+                <input type="tel" id="inpJoinPatientPhone" maxlength="4" placeholder="끝 4자리만 입력 (예: 1234 · 선택)" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:950; color:#334155; margin-bottom:4px;">생년월일</label>
-                <input type="text" id="inpJoinPatientBirth" placeholder="예: 1980.01.01 (또는 6자리)" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
+                <label style="display:block; font-size:12.5px; font-weight:950; color:#334155; margin-bottom:4px;">생년월일 <span style="font-size:11px; color:#64748b; font-weight:700;">(6자리)</span></label>
+                <input type="text" id="inpJoinPatientBirth" maxlength="6" placeholder="예: 700202 (생년월일 6자리)" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
+            </div>
+            <div>
+                <label style="display:block; font-size:12.5px; font-weight:950; color:#334155; margin-bottom:4px;">사는 지역 (시·구) <span style="font-size:11px; color:#64748b; font-weight:700;">(선택)</span></label>
+                <input type="text" id="inpJoinPatientAddress" placeholder="예: 부산시 해운대구 (선택)" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
             </div>
 
             <!-- 의원앱 내에서는 환자와 직원 전용이므로 의사 회원 체크 숨김 -->
@@ -2207,7 +2211,7 @@
 
             <div style="display:flex; gap:8px; margin-top:4px; padding-bottom:6px;">
                 <button type="button" style="flex:1; height:46px; background:#e2e8f0; color:#475569; border:none; border-radius:10px; font-size:14px; font-weight:900; cursor:pointer;" onclick="document.getElementById('modalPatientJoin').style.display='none'; closeModal('modalPatientJoin');">아니오</button>
-                <button type="button" style="flex:1.5; height:46px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#fff; border:none; border-radius:10px; font-size:15px; font-weight:950; cursor:pointer; box-shadow:0 3px 10px rgba(2,132,199,0.3);" onclick="confirmPatientJoinAction()">예 (가입하기)</button>
+                <button type="button" style="flex:1.5; height:46px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#fff; border:none; border-radius:10px; font-size:15px; font-weight:950; cursor:pointer; box-shadow:0 3px 10px rgba(2,132,199,0.3);" onclick="confirmPatientJoinAction()">예 (수정하기)</button>
             </div>
         </div>
     </div>
@@ -3763,11 +3767,21 @@ function updateClinicBrandDisplay() {
         const officialBadge = document.getElementById("badgeClinicOfficialOrVirtual");
         if (officialBadge) {
             let isOfficial = !isVirtualPreview;
+            let isOwnerClaimed = false;
             try {
                 const cList = JSON.parse(localStorage.getItem("yetalk_custom_clinics_v1") || "[]");
                 const curTitle = (document.getElementById("dispClinicTitle")?.innerText || "").replace(/\s+/g, "").toLowerCase();
-                const foundCustom = cList.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === curTitle);
-                if (foundCustom && foundCustom.registeredByPatient && !foundCustom.ownerClaimed) {
+                const curRegion = (localStorage.getItem("yetalk_clinic_region") || localStorage.getItem("yetalk_user_address") || "").replace(/\s+/g, "").toLowerCase();
+                const foundCustom = cList.find(c => {
+                    const cNorm = (c.name || "").replace(/\s+/g, "").toLowerCase();
+                    if (cNorm !== curTitle) return false;
+                    const cReg = (c.region || "").replace(/\s+/g, "").toLowerCase();
+                    return !curRegion || !cReg || cReg === curRegion;
+                });
+                if (foundCustom && foundCustom.ownerClaimed) {
+                    isOfficial = true;
+                    isOwnerClaimed = true;
+                } else if (foundCustom && foundCustom.registeredByPatient && !foundCustom.ownerClaimed) {
                     isOfficial = false;
                 }
             } catch(e) {}
@@ -3786,7 +3800,7 @@ function updateClinicBrandDisplay() {
             }
         }
         let banner = document.getElementById("modelPreviewJoinBanner");
-        if (isModelPreview || isVirtualPreview) {
+        if (isModelPreview || (isVirtualPreview && !isOwnerClaimed)) {
             if (!banner) {
                 banner = document.createElement("div");
                 banner.id = "modelPreviewJoinBanner";
@@ -6582,6 +6596,14 @@ function openPatientJoinModal() {
     const nameEl = document.getElementById("inpJoinPatientName");
     const phoneEl = document.getElementById("inpJoinPatientPhone");
     const birthEl = document.getElementById("inpJoinPatientBirth");
+    const addrEl = document.getElementById("inpJoinPatientAddress");
+    if (nameEl) nameEl.value = localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalk_patient_pay_name") || "";
+    if (phoneEl) {
+        const rawPh = (localStorage.getItem("yetalk_patient_phone") || localStorage.getItem("yetalk_user_phone") || "").replace(/[^0-9]/g, "");
+        phoneEl.value = rawPh.length > 4 ? rawPh.slice(-4) : rawPh;
+    }
+    if (birthEl) birthEl.value = localStorage.getItem("yetalk_patient_birth") || localStorage.getItem("yetalk_user_birth") || "";
+    if (addrEl) addrEl.value = localStorage.getItem("yetalk_user_address") || "";
     const chkDoc = document.getElementById("chkJoinDoctorMember");
 
     if (nameEl) nameEl.value = myName;
@@ -6598,8 +6620,9 @@ function openPatientJoinModal() {
 
 function confirmPatientJoinAction() {
     const name = document.getElementById("inpJoinPatientName")?.value.trim() || "";
-    const phone = document.getElementById("inpJoinPatientPhone")?.value.trim() || "";
+    const phone = (document.getElementById("inpJoinPatientPhone")?.value.trim() || "").replace(/[^0-9]/g, "").slice(-4);
     const birth = document.getElementById("inpJoinPatientBirth")?.value.trim() || "";
+    const address = document.getElementById("inpJoinPatientAddress")?.value.trim() || "";
     const isDoctor = document.getElementById("chkJoinDoctorMember")?.checked || false;
     const clinicName = document.getElementById("inpJoinDoctorClinicName")?.value.trim() || "";
     const clinicPhone = document.getElementById("inpJoinDoctorClinicPhone")?.value.trim() || "";
@@ -6608,11 +6631,6 @@ function confirmPatientJoinAction() {
     if (!name) {
         alert("이름(성함)을 입력해 주세요.");
         document.getElementById("inpJoinPatientName")?.focus();
-        return;
-    }
-    if (!phone) {
-        alert("핸드폰 번호를 입력해 주세요.");
-        document.getElementById("inpJoinPatientPhone")?.focus();
         return;
     }
     if (!agreeReq) {
@@ -6639,6 +6657,7 @@ function confirmPatientJoinAction() {
     localStorage.setItem("yetalk_registered_patient_phone", phone);
     localStorage.setItem("yetalk_patient_birth", birth);
     localStorage.setItem("yetalk_user_birth", birth);
+    if (address) localStorage.setItem("yetalk_user_address", address);
     localStorage.setItem("yetalkUserName", name);
     if (!(localStorage.getItem("yetalk_user_name") || "").trim()) localStorage.setItem("yetalk_user_name", name);
     if (!(localStorage.getItem("yetalk_user_phone") || "").trim()) localStorage.setItem("yetalk_user_phone", phone);
@@ -6973,42 +6992,42 @@ function loadClinicInquiryList() {
         const day2Str = fmtD(2);
         const modelSamples = [
             {
-                id: "model_live_1", name: "이서연", phone: "010-3456-7890", date: todayStr, time: "09:40",
+                id: "model_live_1", name: "이서연", birth: "920514", phone: "7890", date: todayStr, time: "09:40",
                 part: "의원 도착 확인", content: "피부 레이저 및 탄력 관리 상담",
                 isArrival: true, status: "도착", isDone: false
             },
             {
-                id: "model_live_2", name: "김민수", phone: "010-2345-6789", date: todayStr, time: "10:05",
+                id: "model_live_2", name: "김민수", birth: "881103", phone: "6789", date: todayStr, time: "10:05",
                 part: "지금 접수 (약 10분 후)", content: "약 10분 후 방문 예정 · 일반 감기/목 따가움",
                 status: "대기중", isDone: false
             },
             {
-                id: "model_live_3", name: "정하은", phone: "010-5512-3344", date: todayStr, time: "10:30",
+                id: "model_live_3", name: "정하은", birth: "950321", phone: "3344", date: todayStr, time: "10:30",
                 part: "지금 접수 (약 30분 후)", content: "약 30분 후 방문 예정 · 내과 건강검진 결과 상담",
                 status: "대기중", isDone: false
             },
             {
-                id: "model_live_4", name: "윤서준", phone: "010-7788-9900", date: todayStr, time: "11:20",
+                id: "model_live_4", name: "윤서준", birth: "700202", phone: "9900", date: todayStr, time: "11:20",
                 part: "전화예약", content: "간호사 전화 예약 · 일반 내과 진료 및 처방",
                 status: "대기중", isDone: false
             },
             {
-                id: "model_live_5", name: "박준호", phone: "010-4567-8901", date: todayStr, time: "14:30",
+                id: "model_live_5", name: "박준호", birth: "810719", phone: "8901", date: todayStr, time: "14:30",
                 part: "오늘 14시 30분 예약 희망", content: "보톡스·피부 맞춤 상담 희망",
                 status: "대기중", isDone: false
             },
             {
-                id: "model_live_6", name: "최도윤", phone: "010-6622-1188", date: todayStr, time: "09:10",
+                id: "model_live_6", name: "최도윤", birth: "791208", phone: "1188", date: todayStr, time: "09:10",
                 part: "사전예약", content: "독감 예방접종 및 컨디션 체크 완료",
                 status: "완료", isDone: true
             },
             {
-                id: "model_live_7", name: "강지우", phone: "010-8899-2211", date: tomorrowStr, time: "10:00",
+                id: "model_live_7", name: "강지우", birth: "940815", phone: "2211", date: tomorrowStr, time: "10:00",
                 part: "사전예약", content: "내일 오전 · 필러 및 피부 탄력 맞춤 상담",
                 status: "대기중", isDone: false
             },
             {
-                id: "model_live_8", name: "한소희", phone: "010-3311-4455", date: tomorrowStr, time: "15:00",
+                id: "model_live_8", name: "한소희", birth: "960122", phone: "4455", date: tomorrowStr, time: "15:00",
                 part: "전화예약", content: "간호사 전화 예약 · 피부 트러블 진정 케어",
                 status: "대기중", isDone: false
             },
@@ -7573,7 +7592,7 @@ function renderClinicInquiryList() {
                                 <strong style="font-size:15px; font-weight:950; color:${nameColor}; white-space:nowrap; flex-shrink:0; ${isCancelled ? 'text-decoration:line-through;' : ''}">
                                     ${escapeHtml(item.name)}
                                 </strong>
-                                <a href="tel:${cleanPhone}" onclick="event.stopPropagation();" style="font-size:11.5px; color:#64748b; font-weight:800; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.phone)}</a>
+                                <span style="font-size:11.5px; color:#64748b; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.birth || item.phone || '')}</span>
                             </div>
                             <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
                                 <span style="font-size:11px; font-weight:950; padding:2px 7px; border-radius:6px; background:${typeBadgeBg}; color:${typeBadgeColor}; border:1.5px solid ${typeBadgeBorder}; white-space:nowrap;">
@@ -7583,12 +7602,10 @@ function renderClinicInquiryList() {
                             </div>
                         </div>
 
-                        <!-- 2줄: 전화 / 문자 / 도착 / 진료이전(완료) / 상세 -->
+                        <!-- 2줄: 도착 / 진료이전(완료) / 상세 -->
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:nowrap;">
                             <div style="display:flex; align-items:center; gap:4px; flex-wrap:nowrap; flex-shrink:0;">
-                                <a href="tel:${cleanPhone}" style="height:29px; padding:0 7px; background:#ffffff; border:1.2px solid #cbd5e1; color:#0284c7; text-decoration:none; font-size:11px; font-weight:900; border-radius:6px; display:inline-flex; align-items:center; white-space:nowrap;">📞 전화</a>
-                                <a href="sms:${cleanPhone}" style="height:29px; padding:0 7px; background:#ffffff; border:1.2px solid #cbd5e1; color:#475569; text-decoration:none; font-size:11px; font-weight:900; border-radius:6px; display:inline-flex; align-items:center; white-space:nowrap;">✉️ 문자</a>
-                                ${!isCancelled ? `<button type="button" onclick="markClinicPatientArrived('${item.id}')" style="height:29px; padding:0 7px; background:${isArrived ? '#fef08a' : '#ffffff'}; border:1.2px solid ${isArrived ? '#eab308' : '#cbd5e1'}; color:${isArrived ? '#854d0e' : '#64748b'}; border-radius:999px; font-size:11px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">${isArrived ? '🟡 도착' : '⚪ 도착'}</button>` : ''}
+                                ${!isCancelled ? `<button type="button" onclick="markClinicPatientArrived('${item.id}')" style="height:29px; padding:0 9px; background:${isArrived ? '#fef08a' : '#ffffff'}; border:1.2px solid ${isArrived ? '#eab308' : '#cbd5e1'}; color:${isArrived ? '#854d0e' : '#64748b'}; border-radius:999px; font-size:11px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; white-space:nowrap;">${isArrived ? '🟡 도착' : '⚪ 도착'}</button>` : ''}
                             </div>
                             <div style="display:flex; align-items:center; gap:4px; flex-wrap:nowrap; flex-shrink:0;">
                                 ${!isCancelled ? `
@@ -7606,9 +7623,10 @@ function renderClinicInquiryList() {
                             </div>
                         </div>
 
-                        <!-- 3줄: 답변을 아래로 분리 (누르면 세로로 크게 전체화면 답변창 오픈) -->
-                        <button type="button" onclick="openInquiryFullscreenReplyModal('${item.id}')" style="width:100%; text-align:left; padding:8px 11px; background:${item.reply ? '#f0fdf4' : '#f8fafc'}; border:1.2px solid ${item.reply ? '#86efac' : '#cbd5e1'}; border-radius:8px; color:${item.reply ? '#15803d' : '#0369a1'}; font-size:12.5px; font-weight:850; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                            ${item.reply ? `✅ 답변완료: ${escapeHtml(item.reply)}` : '✏️ 답변 작성하기 (터치하면 크게 열림)'}
+                        <!-- 3줄: 답변톡 (누르면 세로로 크게 전체화면 답변톡 창 오픈) -->
+                        <button type="button" onclick="openInquiryFullscreenReplyModal('${item.id}')" style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; padding:8px 11px; background:${item.reply ? '#f0fdf4' : '#f8fafc'}; border:1.2px solid ${item.reply ? '#86efac' : '#cbd5e1'}; border-radius:8px; color:${item.reply ? '#15803d' : '#0369a1'}; font-size:12.5px; font-weight:850; cursor:pointer;">
+                            <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.reply ? `💬 답변톡: ${escapeHtml(item.reply)}` : '💬 답변톡'}</span>
+                            ${((Array.isArray(item.replyHistory) ? item.replyHistory.length : (item.reply ? 1 : 0)) > 0) ? `<span style="background:#ef4444; color:#ffffff; font-size:11px; font-weight:950; padding:1px 7px; border-radius:999px; flex-shrink:0;">${Array.isArray(item.replyHistory) ? item.replyHistory.length : 1}</span>` : ''}
                         </button>
 
                         <!-- 진료내용 상세 (토글) -->
@@ -9245,7 +9263,7 @@ function renderPcNurseLiveList(skipReload) {
                 <div style="display:flex; flex-direction:column; gap:6px;">
                     <div style="display:flex; align-items:center; flex-wrap:wrap; gap:6px;">
                         <strong style="font-size:15px; font-weight:950; color:${nameColor}; ${isCancelled ? 'text-decoration:line-through;' : ''}">👤 ${escapeHtml(item.name || '환자')}</strong>
-                        <span style="font-size:12px; color:#64748b; font-weight:750;">${escapeHtml(item.phone || '')}</span>
+                        <span style="font-size:12px; color:#64748b; font-weight:750;">${escapeHtml(item.birth || item.phone || '')}</span>
                     </div>
                     <div style="display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end;">
                         ${!isCancelled ? `
@@ -9673,7 +9691,12 @@ function renderDocHomeReplies() {
             }
         });
     } catch(e) {}
-    if (badge) badge.innerText = `답변 ${list.length}건 ↓`;
+    if (badge) {
+        const talkTotal = list.reduce((sum, it) => sum + (Array.isArray(it.replyHistory) ? it.replyHistory.length : (it.reply ? 1 : 0)), 0);
+        badge.innerHTML = talkTotal > 0
+            ? `💬 답변톡 <span style="background:#ef4444;color:#ffffff;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:950;margin-left:2px;">${talkTotal}</span> ↓`
+            : `💬 답변톡 ${list.length}건 ↓`;
+    }
     if (!host) return;
     if (list.length === 0) {
         host.innerHTML = `<div style="padding:14px; background:#f8fafc; border:1px dashed #cbd5e1; border-radius:10px; font-size:13.5px; color:#64748b; text-align:center;">접수 또는 예약을 남기시면 이곳에 의원의 답변이 표시됩니다.</div>`;

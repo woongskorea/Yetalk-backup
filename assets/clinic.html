@@ -1437,7 +1437,7 @@
         </div>
         <div class="clinic-modal-body" id="clinicMemberModalBody">
             <div id="clinicMemberTopNotice" style="background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:9px 12px; font-size:12px; font-weight:750; color:#0369a1; line-height:1.4;">
-                💡 <b>정회원 안내</b>: 성함, 아이디, 주소(시·구), 연락처 및 개인정보 동의를 모두 작성하시면 <b>[정회원]</b>으로 승급되며 단골의원 우선예약 및 맞춤 진료 서비스를 이용하실 수 있습니다.
+                💡 <b>정회원 안내</b>: 성함과 주소(시·구)만 입력하셔도 <b>[정회원]</b>으로 등록되며, 단골의원 우선예약 및 맞춤 진료 서비스를 바로 이용하실 수 있습니다.
             </div>
 
             <div class="clinic-input-group">
@@ -1463,9 +1463,9 @@
 
             <div class="clinic-input-group">
                 <label class="clinic-input-label" for="inpClinicRegPhone">
-                    <span>휴대폰 번호 <span style="font-size:11px; color:#64748b; font-weight:800;">(선택)</span></span>
+                    <span>휴대폰 끝 4자리 <span style="font-size:11px; color:#64748b; font-weight:800;">(선택)</span></span>
                 </label>
-                <input type="tel" id="inpClinicRegPhone" class="clinic-input-control" placeholder="휴대폰 번호 (선택 입력)">
+                <input type="tel" id="inpClinicRegPhone" maxlength="4" class="clinic-input-control" placeholder="끝 4자리만 입력 (예: 1234 · 선택)">
             </div>
 
             <!-- 🌟 [사용자 요청] 의사회원 가입 (불필요한 박스 제거 + 한 화면에 기본정보/의원명/전화번호 깔끔 배치) -->
@@ -1811,8 +1811,7 @@
             return;
         }
 
-        const isFull = Boolean(name && addr && agree);
-        const newRole = isFull ? "정회원" : "준회원";
+        const newRole = "정회원";
 
         localStorage.setItem("yetalk_clinic_user_name", name);
         localStorage.setItem("yetalk_clinic_user_id", id);
@@ -1855,13 +1854,9 @@
         renderClinicCards();
 
         const maskedName = (name.length > 1) ? (name[0] + "XX") : name;
-        addNewLiveMember(isFull ? "정" : "준", maskedName, addr || "대한민국", "방금 전");
+        addNewLiveMember("정", maskedName, addr || "대한민국", "방금 전");
 
-        if (isFull) {
-            showClinicWelcomeCard(name, docClinicName);
-        } else {
-            showToast(`ℹ️ [${name}] 님, [준회원]으로 저장되었습니다. 주소/연락처/동의를 모두 입력하시면 정회원이 됩니다.`);
-        }
+        showClinicWelcomeCard(name, docClinicName);
     }
 
     function showClinicWelcomeCard(userName, clinicName) {
@@ -2179,37 +2174,44 @@
         }
 
         const norm = raw.replace(/\s+/g, "").toLowerCase();
+        const userRegion = (localStorage.getItem("yetalk_user_address") || "").replace(/\s+/g, "").toLowerCase();
         const all = getAllClinics();
-        const exact = all.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm && c.ownerClaimed !== false);
+        const exactMatches = all.filter(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm && c.ownerClaimed !== false);
+        const exact = (userRegion && exactMatches.find(c => {
+            const cReg = (c.region || "").replace(/\s+/g, "").toLowerCase();
+            return cReg && (cReg.includes(userRegion) || userRegion.includes(cReg));
+        })) || exactMatches[0];
         const partial = all.filter(c => (c.name || "").replace(/\s+/g, "").toLowerCase().includes(norm) && c.ownerClaimed !== false);
 
         if (exact) {
             if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
             currentClinicSearchQuery = raw;
+            localStorage.setItem("yetalk_clinic_member_role", "정회원");
+            initClinicHeaderUI();
             const favs = getFavoriteClinics();
             if (!favs.includes(exact.id)) {
                 favs.push(exact.id);
                 saveFavoriteClinics(favs);
             }
             renderClinicCards();
-            showToast(`⭐ [${exact.name}] 단골 리스트에서 바로 예약하실 수 있습니다.`);
+            showToast(`⭐ [${exact.name}] 정회원으로 등록되었습니다. 단골 리스트에서 바로 예약하실 수 있습니다.`);
             return;
         }
 
         if (partial.length > 0) {
             if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
             currentClinicSearchQuery = raw;
+            localStorage.setItem("yetalk_clinic_member_role", "정회원");
+            initClinicHeaderUI();
             renderClinicCards();
-            showToast(`🔍 '${raw}' 검색 결과 ${partial.length}건을 찾았습니다.`);
+            showToast(`🔍 '${raw}' 검색 결과 ${partial.length}건을 찾았습니다. (정회원 등록)`);
             return;
         }
 
-        // 미등록 의원: 관리자 창이나 단골 목록에 저장하지 않고, 가상 홈페이지 미리보기 + 구글 검색 결과만 바로 표시
-        if (!localStorage.getItem("yetalk_clinic_member_role")) {
-            localStorage.setItem("yetalk_clinic_member_role", "준회원");
-            initClinicHeaderUI();
-            if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
-        }
+        // 미등록 의원: 정회원 처리 후 가상 홈페이지 미리보기 + 구글 검색 결과 표시 (의사 원장님 동일 이름+지역 가입 시 공식 운영 전환)
+        localStorage.setItem("yetalk_clinic_member_role", "정회원");
+        initClinicHeaderUI();
+        if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
         currentClinicSearchQuery = "";
 
         const safeName = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
