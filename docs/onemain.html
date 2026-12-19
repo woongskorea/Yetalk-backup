@@ -39,13 +39,10 @@
             overflow: hidden;
         }
 
-        /* 🌟 [사용자 요청] 컴퓨터(PC) 화면: 애드몹 0px 적용으로 세로 창 길이를 시원하게 확장 */
+        /* 🌟 [사용자 요청] 애드몹 하단 고정은 기본 노출 유지 */
         @media (min-width: 768px) {
             :root {
-                --admob-h: 0px !important;
-                --safe-bottom: 0px !important;
-                --admob-total: 0px !important;
-                --view-h: calc(100vh - 16px - var(--header-h) - var(--nav-h)) !important;
+                --view-h: calc(100vh - 16px - var(--header-h) - var(--nav-h) - var(--admob-total)) !important;
             }
         }
         @media (min-width: 1024px) {
@@ -1462,29 +1459,9 @@
             display: none !important;
         }
 
-        /* 🌟 [사용자 요청] PC 환경에서는 구글 정책 준수를 위해 모든 애드몹 슬롯 완전 비노출 */
-        @media (min-width: 768px) {
-            .one-fixed-admob-100,
-            .ending-admob-250,
-            .mobile-admob-100-slot,
-            .ftb-card-admob,
-            .today-notice-admob-slot,
-            .chat-win-admob,
-            .bottom-fixed-admob-footer,
-            [class*="admob"],
-            [id*="admob"] {
-                display: none !important;
-            }
-        }
-        body.is-pc-frame .bottom-fixed-admob-footer,
-        html.is-pc-env .bottom-fixed-admob-footer,
-        body.is-pc-frame [class*="admob"],
-        html.is-pc-env [class*="admob"] {
-            display: none !important;
-            height: 0 !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            visibility: hidden !important;
+        /* 🌟 [사용자 요청] 화면 하단 고정 100 애드몹(.bottom-fixed-admob-footer) 기본 노출 */
+        .bottom-fixed-admob-footer {
+            display: flex !important;
         }
 
         /* 🪟 개인 채팅창 (모바일: 고정 하단 애드몹 바로 위까지 확장되어 중복 방지, PC: 이동/크기조절 가능) */
@@ -2574,11 +2551,12 @@
         </div>
     </header>
 
-    <!-- 2층 가로 메뉴 칩 바: [사용자 요청] 1. 나에게 톡(공지,칭찬) | 2. 예톡 연락처 | 3. 하루 일정 (자물쇠 제거) -->
+    <!-- 2층 가로 메뉴 칩 바: 1. 나에게 톡(공지,칭찬) | 2. 예톡 연락처 | 3. 하루 일정 | 4. 메모장 -->
     <nav class="one-nav-bar" id="oneNavBar">
         <button type="button" class="one-nav-chip active" id="chip_notice" onclick="handleNoticeChipClick()">1. 나에게 톡<small style="font-size:10.5px; opacity:0.9;">(공지,칭찬)</small></button>
         <button type="button" class="one-nav-chip" id="chip_friends" onclick="switchSection('friends')">2. 예톡 연락처 <span id="badgeDangolCountChip" style="background:#ef4444; color:#fff; font-size:10.5px; font-weight:900; padding:1px 6px; border-radius:10px; margin-left:3px; display:none;">0</span></button>
         <button type="button" class="one-nav-chip" id="chip_calendar" onclick="switchSection('calendar')">3. 하루 일정</button>
+        <button type="button" class="one-nav-chip" id="chip_memo" onclick="switchSection('memo')">4. 메모장</button>
     </nav>
 
     <!-- 3층 독립 탭별 세로 스크롤 컨테이너 -->
@@ -2912,20 +2890,34 @@
             </div>
         </div>
 
-        <!-- 🌟 2. 예톡 단골친구 (가로 4대 탭: [📞 전화번호] | [⭐ 친구] | [🏢 사업처] | [💬 예톡그룹채팅]) -->
+        <!-- 🌟 4. 메모장 (새글 적기) -->
+        <div class="one-tab-page-container" id="sec_memo" style="display:none; overflow-y:auto !important; padding:14px 12px 130px 12px !important; background:#f8fafc;">
+            <div style="background:#ffffff; border:1.5px solid #cbd5e1; border-radius:14px; padding:14px; margin-bottom:12px; box-shadow:0 2px 8px rgba(15,23,42,0.04);">
+                <div style="font-size:15px; font-weight:950; color:#0f172a; margin-bottom:8px; display:flex; align-items:center; gap:6px;">
+                    <span>📝</span><span>메모장 새글 적기</span>
+                </div>
+                <textarea id="inpOnemainMemoNew" rows="3" placeholder="오늘의 메모, 기도 제목, 할 일을 적어보세요..." style="width:100%; box-sizing:border-box; padding:10px 12px; border:1.5px solid #cbd5e1; border-radius:10px; font-size:14px; font-weight:700; color:#0f172a; background:#ffffff; outline:none; resize:vertical; font-family:inherit; line-height:1.5;"></textarea>
+                <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+                    <button type="button" onclick="saveOnemainMemo()" style="height:38px; padding:0 18px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; box-shadow:0 2px 6px rgba(37,99,235,0.25);">✏️ 새글 저장</button>
+                </div>
+            </div>
+            <div id="onemainMemoListContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <!-- 🌟 2. 예톡 연락처 (교우 친구 리스트 전용) -->
         <div class="one-tab-page-container" id="sec_friends" style="scroll-snap-type:none !important; overflow-y:auto !important; padding-bottom:130px !important;">
             <!-- 🌟 1. 한줄 검색창 (맨 위 고정) -->
             <div id="boxFriendsTopSearch" style="padding:10px 12px 6px 12px; background:#ffffff; position:sticky; top:0; z-index:102; border-bottom:1px solid #f1f5f9;">
                 <div style="display:flex; position:relative; align-items:center;">
-                    <input type="text" id="inpContactSearch" class="contact-search-input" placeholder="🔍 이름 또는 전화번호 검색..." oninput="handleContactSearch(this.value)" style="width:100%; height:40px; border-radius:10px; padding:0 36px 0 14px; font-size:13.5px; outline:none; box-sizing:border-box; border:1.5px solid #cbd5e1; background:#ffffff;">
+                    <input type="text" id="inpContactSearch" class="contact-search-input" placeholder="🔍 교우 친구 이름 검색..." oninput="handleContactSearch(this.value)" style="width:100%; height:40px; border-radius:10px; padding:0 36px 0 14px; font-size:13.5px; outline:none; box-sizing:border-box; border:1.5px solid #cbd5e1; background:#ffffff;">
                     <button type="button" id="btnSearchClear" onclick="clearContactSearch()" style="display:none; position:absolute; right:10px; background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; font-weight:900;">✕</button>
                 </div>
             </div>
 
-            <!-- 🌟 2. 검색창 바로 밑 가로 4대 탭 한 줄: [📞 전체] | [⭐] | [⭐⭐] | [⭐⭐⭐] -->
+            <!-- 🌟 2. 검색창 바로 밑 가로 4대 탭 한 줄: [👥 교우 전체] | [⭐] | [⭐⭐] | [⭐⭐⭐] -->
             <div class="thin-friend-quad-tabs" style="display:flex; border-bottom:1.5px solid #e2e8f0; position:sticky; top:56px; z-index:100; background:rgba(255,255,255,0.98); backdrop-filter:blur(8px);">
                 <button type="button" class="btn-thin-quad-tab active" id="tabBtnContacts" onclick="switchFriendMainTab('contacts')" style="flex:1; padding:11px 2px; font-size:13.5px; font-weight:950; text-align:center; background:none; border:none; color:#0284c7; border-bottom:3px solid #0284c7; cursor:pointer; white-space:nowrap; position:relative;">
-                    📞 전체 <span id="dispTabContactsCount" style="font-size:11.5px; font-weight:900; opacity:0.9;">(0)</span>
+                    👥 교우 <span id="dispTabContactsCount" style="font-size:11.5px; font-weight:900; opacity:0.9;">(0)</span>
                     <span id="badgeTabContactsUnread" class="tab-red-unread-badge" style="display:none;">0</span>
                 </button>
                 <button type="button" class="btn-thin-quad-tab" id="tabBtnFriends" onclick="switchFriendMainTab('friends')" style="flex:1; padding:11px 2px; font-size:13.5px; font-weight:950; text-align:center; background:none; border:none; color:#64748b; border-bottom:3px solid transparent; cursor:pointer; white-space:nowrap; position:relative;">
@@ -3573,14 +3565,15 @@
     const STORAGE_KEY_TALK = "yetalk_chat_friend_v2_";
     const MY_BANK_STORAGE_KEY = "yetalk_my_registered_bank_info";
 
-    // 🌟 [사용자 요청] 나만의 비공개 공간 3대 핵심 메뉴 (1. 공지알림 ➔ 2. 예톡 연락처 ➔ 3. 하루 일정 🔒)
-    const OWNER_SECTION_ORDER = ["notice", "friends", "calendar"];
-    const GUEST_SECTION_ORDER = ["notice", "friends", "calendar"];
+    // 🌟 [사용자 요청] 나만의 비공개 공간 4대 핵심 메뉴 (1. 나에게 톡 ➔ 2. 예톡 연락처 ➔ 3. 하루 일정 ➔ 4. 메모장)
+    const OWNER_SECTION_ORDER = ["notice", "friends", "calendar", "memo"];
+    const GUEST_SECTION_ORDER = ["notice", "friends", "calendar", "memo"];
     let SECTION_ORDER = OWNER_SECTION_ORDER;
     const SECTION_TITLES = {
         notice: "1. 공지알림",
         friends: "2. 예톡 연락처",
-        calendar: "3. 하루 일정 🔒"
+        calendar: "3. 하루 일정 🔒",
+        memo: "4. 메모장"
     };
 
     /* 📸 나만의 사진(최대 5장) & 묵상글 스토리지 키 */
@@ -3969,37 +3962,68 @@
             calendarSchedules = {};
         }
 
-        // [사용자 요청] 기존 가짜 인물(f1~f8)은 완전 폐기하고 진짜 기기 연락처만 사용
-        const savedFriends = localStorage.getItem(STORAGE_KEY_FRIENDS);
-        if (savedFriends) {
+        // 🌟 [사용자 요청] 예톡 연락처는 우리교회 교우 친구 리스트만 표시 (기기 주소록/카톡 연결 비활성화)
+        function loadChurchFriendsOnly() {
+            const churchMembers = [];
+            const seen = new Set();
+            const addMember = (name, role, starLevel) => {
+                const clean = (name || "").trim();
+                if (!clean) return;
+                const key = clean.replace(/\s+/g, "").toLowerCase();
+                if (seen.has(key)) return;
+                seen.add(key);
+                churchMembers.push({
+                    id: "church_" + key,
+                    name: clean,
+                    role: (role || "성도").trim(),
+                    phone: "",
+                    starLevel: starLevel || 0
+                });
+            };
             try {
-                const parsed = JSON.parse(savedFriends);
-                const hasLegacyDummy = Array.isArray(parsed) && parsed.some(f => f.id && f.id.match(/^f[1-8]$/));
-                if (!hasLegacyDummy) {
-                    myFriends = parsed;
-                } else {
-                    myFriends = [];
-                    localStorage.setItem(STORAGE_KEY_FRIENDS, JSON.stringify([]));
+                const churchName = (localStorage.getItem("yetalk_church_name") || "").trim();
+                const pastor = (localStorage.getItem("yetalk_pastor_name") || "").trim();
+                const mapRaw = localStorage.getItem("yetalk_registered_church_map");
+                if (mapRaw) {
+                    const cMap = JSON.parse(mapRaw);
+                    const cKey = Object.keys(cMap).find(k => churchName && k.includes(churchName)) || Object.keys(cMap)[0];
+                    if (cKey && cMap[cKey]) {
+                        if (cMap[cKey].pastor) {
+                            const pName = cMap[cKey].pastor.replace(/(담임)?목사님?/g, "").trim();
+                            if (pName) addMember(pName + " 목사", "담임목사", 3);
+                        }
+                        if (Array.isArray(cMap[cKey].members)) {
+                            cMap[cKey].members.forEach(m => {
+                                const mName = typeof m === "string" ? m : (m.nameOrId || m.name || "");
+                                const mRole = typeof m === "object" ? (m.role || "성도") : "성도";
+                                addMember(mName, mRole, 0);
+                            });
+                        }
+                    }
                 }
-            } catch(e){
-                myFriends = [];
-            }
-        }
-
-        // 안드로이드 앱에 캐시된 연락처가 있으면 즉시 로드
-        if (window.AndroidBridge && window.AndroidBridge.getCachedDeviceContactsJson) {
+                if (pastor) {
+                    const pClean = pastor.replace(/(담임)?목사님?/g, "").trim();
+                    if (pClean) addMember(pClean + " 목사", "담임목사", 3);
+                }
+            } catch(e) {}
+            // 기존 별표 상태 유지
             try {
-                const cached = window.AndroidBridge.getCachedDeviceContactsJson();
-                if (cached && cached !== "[]") {
-                    window.onDeviceContactsLoaded(cached);
+                const savedFriends = JSON.parse(localStorage.getItem(STORAGE_KEY_FRIENDS) || "[]");
+                if (Array.isArray(savedFriends)) {
+                    const starMap = {};
+                    savedFriends.forEach(f => {
+                        if (f && f.name) starMap[f.name.replace(/\s+/g, "").toLowerCase()] = f.starLevel || (f.isFav ? 1 : 0);
+                    });
+                    churchMembers.forEach(cm => {
+                        const k = cm.name.replace(/\s+/g, "").toLowerCase();
+                        if (starMap[k] !== undefined) cm.starLevel = starMap[k];
+                    });
                 }
-            } catch(e){}
+            } catch(e) {}
+            myFriends = churchMembers;
+            localStorage.setItem(STORAGE_KEY_FRIENDS, JSON.stringify(myFriends));
         }
-
-        // 폰의 실제 연락처 주소록 자동 요청 (무료 0원 기기 연동)
-        setTimeout(() => {
-            importDeviceContacts();
-        }, 150);
+        loadChurchFriendsOnly();
 
         const myName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "최베드로").trim();
         const headerTitleEl = document.getElementById("txtOneMainHeaderTitle");
@@ -4019,6 +4043,7 @@
         try { updateDangolBadgeChip(); } catch(e){ console.error(e); }
         try { renderTodayTalkBoxes(); } catch(e){ console.error(e); }
         try { renderOnemainNotices(); } catch(e){ console.error(e); }
+        try { renderOnemainMemos(); } catch(e){ console.error(e); }
         try { renderPersonalPhotos(); } catch(e){ console.error(e); }
         try { attachEndingScrollListeners(); } catch(e){ console.error(e); }
 
@@ -4540,7 +4565,7 @@
         if (defHdr) defHdr.style.display = "flex";
         if (notiHdr) notiHdr.style.display = "none";
         if (navBarEl) navBarEl.style.display = "flex";
-        if (bottomAdmobFooter && !document.documentElement.classList.contains("is-pc-env")) {
+        if (bottomAdmobFooter) {
             bottomAdmobFooter.style.display = "flex";
         }
         if (hostEl) {
@@ -4574,7 +4599,7 @@
         if (defHdr) defHdr.style.display = "flex";
         if (navBarEl) navBarEl.style.display = "flex";
 
-        if (bottomAdmobFooter && !document.documentElement.classList.contains("is-pc-env")) {
+        if (bottomAdmobFooter) {
             bottomAdmobFooter.style.display = "flex";
         }
         if (hostEl) hostEl.style.height = "";
@@ -7542,10 +7567,9 @@
             if (myFriends.length === 0 && friendMainTabMode === 'contacts') {
                 host.innerHTML = `
                     <div style="text-align:center; padding:28px 14px; background:#ffffff; border:1px dashed #cbd5e1; border-radius:12px; margin-top:8px;">
-                        <div style="font-size:32px; margin-bottom:6px;">📱</div>
-                        <strong style="font-size:14.5px; color:#0f172a;">내 휴대폰 주소록을 불러오는 중입니다</strong>
-                        <p style="font-size:12px; color:#64748b; margin-top:4px; line-height:1.5;">연락처 접근 권한이 허용되면 내 폰에 저장된 모든 지인이 자동으로 표시됩니다.</p>
-                        <button type="button" onclick="importDeviceContacts()" style="margin-top:12px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#fff; border:none; padding:8px 18px; border-radius:8px; font-size:13px; font-weight:900; cursor:pointer;">📱 연락처 다시 불러오기</button>
+                        <div style="font-size:32px; margin-bottom:6px;">⛪</div>
+                        <strong style="font-size:14.5px; color:#0f172a;">등록된 우리교회 교우 친구가 없습니다</strong>
+                        <p style="font-size:12px; color:#64748b; margin-top:4px; line-height:1.5;">교회앱의 [우리교회 교우초청 &amp; 명단]에서 교우를 등록하시면 이곳에 자동으로 표시됩니다.</p>
                     </div>
                 `;
             } else {
@@ -7613,27 +7637,15 @@
             }
 
             card.innerHTML = `
-                <!-- 1라인: [구분 배지] 이름  전화번호 -->
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <!-- 1라인: [구분 배지] 이름 + 직분 + 예톡 대화 버튼 (카톡/전화/문자 제거) -->
+                <div onclick="openFloatingChatWindow('${f.id}')" style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;">
                     <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
                         ${levelBtnHtml}
                         <strong class="kf-contact-name" style="font-size:15px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(f.name)}</strong>
-                        <span class="kf-contact-phone" style="font-size:13px; font-weight:800; color:#64748b; font-family:monospace; white-space:nowrap; flex-shrink:0;">${phone}</span>
+                        ${f.role ? `<span style="font-size:11px; font-weight:850; color:#0369a1; background:#e0f2fe; border:1px solid #bae6fd; padding:1px 6px; border-radius:5px; white-space:nowrap; flex-shrink:0;">${escapeHtml(f.role)}</span>` : ''}
                     </div>
-                </div>
-                <!-- 2라인: 문자  전화  예톡  카톡 4개 버튼 -->
-                <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px;">
-                    <button type="button" onclick="sendInviteSms('${phone}')" style="height:32px; font-size:12.5px; font-weight:950; background:#f8fafc; color:#334155; border:1.2px solid #cbd5e1; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:3px;">
-                        <span>✉️</span> 문자
-                    </button>
-                    <button type="button" onclick="window.location.href='tel:${phone}'" style="height:32px; font-size:12.5px; font-weight:950; background:#f0fdf4; color:#16a34a; border:1.2px solid #bbf7d0; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:3px;">
-                        <span>📞</span> 전화
-                    </button>
-                    <button type="button" onclick="openFloatingChatWindow('${f.id}')" style="height:32px; font-size:12.5px; font-weight:950; background:#f0f9ff; color:#0284c7; border:1.2px solid #bae6fd; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:3px; position:relative;">
-                        <span>💬</span> 예톡 ${unreadCount > 0 ? `<span style="background:#ef4444; color:#ffffff; font-size:10px; font-weight:950; padding:1px 5px; border-radius:9px; line-height:1.2; box-shadow:0 1px 3px rgba(239,68,68,0.4);">${unreadCount}</span>` : ''}
-                    </button>
-                    <button type="button" onclick="shareInviteKakao('${phone}')" style="height:32px; font-size:12.5px; font-weight:950; background:#fee500; color:#191919; border:1.2px solid #eab308; border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:3px;">
-                        <span>🟡</span> 카톡
+                    <button type="button" onclick="event.stopPropagation(); openFloatingChatWindow('${f.id}')" style="height:32px; padding:0 12px; font-size:12.5px; font-weight:950; background:#0284c7; color:#ffffff; border:none; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; flex-shrink:0; box-shadow:0 1px 4px rgba(2,132,199,0.25);">
+                        <span>💬</span> 예톡 ${unreadCount > 0 ? `<span style="background:#ef4444; color:#ffffff; font-size:10px; font-weight:950; padding:1px 5px; border-radius:9px; line-height:1.2;">${unreadCount}</span>` : ''}
                     </button>
                 </div>
             `;
@@ -7816,23 +7828,64 @@
         }
     }
 
-    /* 🌟 [사용자 요청] 카톡 클릭 시 alert/toast 없이 카카오톡 친구/대화방 선택 창 직통 실행 */
+    /* 🌟 [사용자 요청] 카톡 연결 비활성화 + 4. 메모장 새글 적기 */
     function shareInviteKakao(phone) {
-        if (window.AndroidBridge && window.AndroidBridge.openKakaoTalk) {
-            window.AndroidBridge.openKakaoTalk(phone || "", YETALK_INVITE_MESSAGE);
-            return;
-        }
-        if (window.AndroidBridge && window.AndroidBridge.shareToKakaoFriends) {
-            window.AndroidBridge.shareToKakaoFriends(YETALK_INVITE_MESSAGE);
-            return;
-        }
+        showToast("💬 카톡 연결은 종료되었습니다. 예톡 친구 대화방을 이용해 주세요.");
+    }
+
+    const STORAGE_KEY_ONEMAIN_MEMOS = "yetalk_onemain_memos_v1";
+    function renderOnemainMemos() {
+        const container = document.getElementById("onemainMemoListContainer");
+        if (!container) return;
+        let memos = [];
         try {
-            // 외부 웹 브라우저 환경에서도 alert 없이 카카오톡 앱 즉시 호출
-            const kakaoIntentUrl = `intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT=${encodeURIComponent(YETALK_INVITE_MESSAGE)};package=com.kakao.talk;end;`;
-            window.location.href = kakaoIntentUrl;
-        } catch(e) {
-            window.location.href = "kakaotalk://send?text=" + encodeURIComponent(YETALK_INVITE_MESSAGE);
+            memos = JSON.parse(localStorage.getItem(STORAGE_KEY_ONEMAIN_MEMOS) || "[]");
+        } catch(e) { memos = []; }
+        if (!Array.isArray(memos) || memos.length === 0) {
+            container.innerHTML = `<div style="text-align:center; padding:24px 12px; color:#64748b; font-size:13px; background:#ffffff; border:1px dashed #cbd5e1; border-radius:12px;">작성된 메모가 없습니다. 위 입력창에 새글을 적어보세요!</div>`;
+            return;
         }
+        container.innerHTML = memos.map(m => `
+            <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:12px; padding:12px; box-shadow:0 1px 4px rgba(15,23,42,0.03);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                    <span style="font-size:11.5px; font-weight:850; color:#0284c7;">📝 ${escapeHtml(m.time || '')}</span>
+                    <button type="button" onclick="deleteOnemainMemo('${m.id}')" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:6px; font-size:11px; font-weight:900; padding:2px 7px; cursor:pointer;">삭제</button>
+                </div>
+                <div style="font-size:14px; font-weight:750; color:#0f172a; line-height:1.55; white-space:pre-wrap; word-break:break-word;">${escapeHtml(m.text || '')}</div>
+            </div>
+        `).join("");
+    }
+    function saveOnemainMemo() {
+        const inp = document.getElementById("inpOnemainMemoNew");
+        const text = (inp ? inp.value : "").trim();
+        if (!text) {
+            showToast("📝 메모 내용을 입력해 주세요.");
+            if (inp) inp.focus();
+            return;
+        }
+        let memos = [];
+        try {
+            memos = JSON.parse(localStorage.getItem(STORAGE_KEY_ONEMAIN_MEMOS) || "[]");
+        } catch(e) { memos = []; }
+        if (!Array.isArray(memos)) memos = [];
+        const now = new Date();
+        const timeStr = `${now.getFullYear()}.${String(now.getMonth()+1).padStart(2,'0')}.${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        memos.unshift({ id: "memo_" + Date.now(), text: text, time: timeStr });
+        localStorage.setItem(STORAGE_KEY_ONEMAIN_MEMOS, JSON.stringify(memos));
+        if (inp) inp.value = "";
+        renderOnemainMemos();
+        showToast("✅ 새 메모가 저장되었습니다!");
+    }
+    function deleteOnemainMemo(id) {
+        let memos = [];
+        try {
+            memos = JSON.parse(localStorage.getItem(STORAGE_KEY_ONEMAIN_MEMOS) || "[]");
+        } catch(e) { memos = []; }
+        if (!Array.isArray(memos)) return;
+        memos = memos.filter(m => m.id !== id);
+        localStorage.setItem(STORAGE_KEY_ONEMAIN_MEMOS, JSON.stringify(memos));
+        renderOnemainMemos();
+        showToast("🗑️ 메모가 삭제되었습니다.");
     }
 
     function importDeviceContacts(silent = true) {

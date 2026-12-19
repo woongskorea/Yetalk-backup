@@ -8155,15 +8155,10 @@
                         플레이스토어에서 우리교회앱 예톡 다운 받으세요.
                     </span>
                 </div>
-                <!-- 🌟 [사용자 요청] 링크 복사 후 카톡 보내기 순서로 배치 (링크 복사 먼저, 카톡 보내기 다음) -->
                 <div style="display:flex; gap:8px; margin-bottom:10px;">
                     <button type="button" id="btnCopyInviteAction" onclick="copyChristianInvite()" style="flex:1; height:42px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:14px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 6px rgba(2,132,199,0.25); white-space:nowrap; transition:all 0.15s ease;">
                         <span style="font-size:15px;">🔗</span>
-                        <span>링크 복사</span>
-                    </button>
-                    <button type="button" id="btnSendKakaoAction" onclick="shareChristianInviteKakao()" style="flex:1.25; height:42px; background:#fee500; color:#191919; border:none; border-radius:10px; font-size:14px; font-weight:950; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; box-shadow:0 2px 6px rgba(254,229,0,0.35); transition:all 0.15s ease;">
-                        <span style="font-size:16px;">💬</span>
-                        <span>카톡으로 초청장 보내기</span>
+                        <span>예톡 초청 링크 복사</span>
                     </button>
                 </div>
                 <!-- 🌟 [사용자 요청] 새 교우/친구 바로 등록 입력창 (상단부터 공간 활용) -->
@@ -21453,39 +21448,48 @@ ${inviteUrl}`;
         const isAdminAuth = (localStorage.getItem("yetalk_admin_auth") === "true");
         const isLeader = isAdminAuth || myRole.includes("목사") || myRole.includes("장로");
 
-        // 교우 목록 동적 렌더링
+        // 교우 목록 동적 렌더링 (카톡 제거 · 예톡 친구 리스트 클릭 대화 + 새글 숫자 표기)
         const row = document.getElementById("christianRegisteredMembersRow");
         if (row) {
             row.innerHTML = members.map((m) => {
                 const isMe = (getCleanPersonName(m.nameOrId) === getCleanPersonName(myName));
                 const isStarred = starredFriends.includes(m.nameOrId);
+                let unreadCnt = 0;
+                try {
+                    const chatRaw = localStorage.getItem("yetalk_private_chat_" + m.nameOrId);
+                    if (!chatRaw) {
+                        unreadCnt = isMe ? 0 : 1;
+                    } else {
+                        const chatMsgs = JSON.parse(chatRaw);
+                        if (Array.isArray(chatMsgs)) {
+                            unreadCnt = chatMsgs.filter(cm => !cm.isMe && cm.read !== true).length;
+                        }
+                    }
+                } catch(e) { unreadCnt = isMe ? 0 : 1; }
                 return `
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; gap:8px; background:${isStarred ? '#fffbeb' : '#ffffff'}; border:${isStarred ? '1.5px solid #fde047' : '1px solid #e2e8f0'}; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,0.03); transition:all 0.15s ease;">
+                <div onclick="openMemberPrivateChat('${m.nameOrId}', '${m.role || ''}')" style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; gap:8px; background:${isStarred ? '#fffbeb' : '#ffffff'}; border:${isStarred ? '1.5px solid #fde047' : '1px solid #e2e8f0'}; border-radius:10px; box-shadow:0 1px 3px rgba(0,0,0,0.03); transition:all 0.15s ease; cursor:pointer;">
                     <div style="display:flex; align-items:center; gap:6px; min-width:0; flex-grow:1;">
                         <!-- 별표 토글 버튼 -->
-                        <button type="button" onclick="toggleStarChristianFriend('${m.nameOrId}')" title="${isStarred ? '상단 고정 별표 해제' : '최상단 고정 별표 등록'}" style="background:none; border:none; cursor:pointer; font-size:16px; padding:0 2px; line-height:1; color:${isStarred ? '#f59e0b' : '#cbd5e1'}; flex-shrink:0;">
+                        <button type="button" onclick="event.stopPropagation(); toggleStarChristianFriend('${m.nameOrId}')" title="${isStarred ? '상단 고정 별표 해제' : '최상단 고정 별표 등록'}" style="background:none; border:none; cursor:pointer; font-size:16px; padding:0 2px; line-height:1; color:${isStarred ? '#f59e0b' : '#cbd5e1'}; flex-shrink:0;">
                             ${isStarred ? '★' : '☆'}
                         </button>
                         <!-- 이름과 직분/나 배지 -->
                         <div style="display:flex; align-items:center; gap:5px; min-width:0; flex-grow:1;">
                             <span style="font-size:13.5px; font-weight:900; color:#0f172a; white-space:nowrap; overflow:visible;">${m.nameOrId}</span>
-                            <button type="button" onclick="${isMe ? `openApplyAppModal(true)` : (isLeader ? `openEditChristianRoleModal('${m.nameOrId}', '${m.role || '성도'}')` : `showBibleToast('🔒 교우 직분 변경은 교회 관리자(목사님, 장로님)만 가능합니다.')`)}" title="${isMe ? '나 (터치 시 내 정보 수정)' : (isLeader ? '터치하여 직분 변경 (관리자/교역자 권한)' : `${m.role || '성도'}`)}" style="font-size:10px; font-weight:900; color:${isMe ? '#059669' : '#0369a1'}; background:${isMe ? '#dcfce7' : '#e0f2fe'}; border:1px solid ${isMe ? '#86efac' : '#bae6fd'}; padding:1.5px 6px; border-radius:5px; flex-shrink:0; cursor:pointer; display:inline-flex; align-items:center; gap:2px;">
+                            <button type="button" onclick="event.stopPropagation(); ${isMe ? `openApplyAppModal(true)` : (isLeader ? `openEditChristianRoleModal('${m.nameOrId}', '${m.role || '성도'}')` : `showBibleToast('🔒 교우 직분 변경은 교회 관리자(목사님, 장로님)만 가능합니다.')`)}" title="${isMe ? '나 (터치 시 내 정보 수정)' : (isLeader ? '터치하여 직분 변경 (관리자/교역자 권한)' : `${m.role || '성도'}`)}" style="font-size:10px; font-weight:900; color:${isMe ? '#059669' : '#0369a1'}; background:${isMe ? '#dcfce7' : '#e0f2fe'}; border:1px solid ${isMe ? '#86efac' : '#bae6fd'}; padding:1.5px 6px; border-radius:5px; flex-shrink:0; cursor:pointer; display:inline-flex; align-items:center; gap:2px;">
                                 <span>${isMe ? '나' : ((m.role && m.role.includes('장로')) ? '장로' : (m.role || '성도'))}</span>
                                 ${!isMe && isLeader ? '<span style="font-size:8px; opacity:0.8; margin-left:1px;">✎</span>' : ''}
                             </button>
                         </div>
                     </div>
-                    <!-- 예톡, 카톡, 삭제 버튼 -->
-                    <div style="display:flex; gap:4px; align-items:center; flex-shrink:0;">
-                        <button type="button" onclick="openMemberPrivateChat('${m.nameOrId}', '${m.role || ''}')" style="padding:4px 7px; background:#0284c7; color:#ffffff; border:none; border-radius:6px; font-size:11px; font-weight:900; cursor:pointer; display:flex; align-items:center; gap:3px; box-shadow:0 1px 3px rgba(2,132,199,0.2);">
-                            <span>예톡</span>
-                            <span style="background:#ef4444; color:#fff; font-size:9px; font-weight:950; padding:1px 3.5px; border-radius:6px; line-height:1;">1</span>
-                        </button>
-                        <button type="button" onclick="shareChristianInviteKakao('${m.nameOrId}')" style="padding:4px 7px; background:#fee500; color:#191919; border:none; border-radius:6px; font-size:11px; font-weight:900; cursor:pointer; box-shadow:0 1px 3px rgba(254,229,0,0.25);">
-                            카톡
+                    <!-- 예톡 대화 + 새글 숫자 표기, 삭제 버튼 (카톡 제거) -->
+                    <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;">
+                        <button type="button" onclick="event.stopPropagation(); openMemberPrivateChat('${m.nameOrId}', '${m.role || ''}')" style="padding:5px 9px; background:#0284c7; color:#ffffff; border:none; border-radius:7px; font-size:11.5px; font-weight:900; cursor:pointer; display:flex; align-items:center; gap:4px; box-shadow:0 1px 3px rgba(2,132,199,0.2);">
+                            <span>💬 예톡</span>
+                            ${unreadCnt > 0 ? `<span style="background:#ef4444; color:#fff; font-size:10px; font-weight:950; padding:1px 5px; border-radius:999px; line-height:1.1;">${unreadCnt}</span>` : ''}
                         </button>
                         ${!isMe ? `
-                        <button type="button" onclick="deleteChristianFriend('${m.nameOrId}')" title="${m.nameOrId} 교우 목록에서 삭제" style="padding:4px 6px; background:#f8fafc; color:#94a3b8; border:1px solid #cbd5e1; border-radius:6px; font-size:11px; font-weight:900; cursor:pointer; line-height:1; transition:all 0.15s ease;" onmouseover="this.style.color='#ef4444';this.style.background='#fee2e2';this.style.borderColor='#fca5a5';" onmouseout="this.style.color='#94a3b8';this.style.background='#f8fafc';this.style.borderColor='#cbd5e1';">
+                        <button type="button" onclick="event.stopPropagation(); deleteChristianFriend('${m.nameOrId}')" title="${m.nameOrId} 교우 목록에서 삭제" style="padding:5px 7px; background:#f8fafc; color:#94a3b8; border:1px solid #cbd5e1; border-radius:6px; font-size:11px; font-weight:900; cursor:pointer; line-height:1; transition:all 0.15s ease;" onmouseover="this.style.color='#ef4444';this.style.background='#fee2e2';this.style.borderColor='#fca5a5';" onmouseout="this.style.color='#94a3b8';this.style.background='#f8fafc';this.style.borderColor='#cbd5e1';">
                             ✕
                         </button>
                         ` : ''}
@@ -22032,10 +22036,14 @@ https://woongskorea.github.io/Yetalk-backup/
 
         if (messages.length === 0) {
             messages = [
-                { id: 1, sender: currentChatPartner, isMe: false, text: `샬롬! 안녕하십니까? 예톡 1:1 대화방입니다. 주 안에서 평안하시길 소망합니다 🙏`, time: "오전 10:00" },
-                { id: 2, sender: currentChatPartner, isMe: false, text: `우리교회 홈페이지와 앱에서 함께 말씀과 은혜 나누어요!`, time: "오전 10:01" }
+                { id: 1, sender: currentChatPartner, isMe: false, read: true, text: `샬롬! 안녕하십니까? 예톡 1:1 대화방입니다. 주 안에서 평안하시길 소망합니다 🙏`, time: "오전 10:00" },
+                { id: 2, sender: currentChatPartner, isMe: false, read: true, text: `우리교회 홈페이지와 앱에서 함께 말씀과 은혜 나누어요!`, time: "오전 10:01" }
             ];
             localStorage.setItem(getPrivateChatKey(), JSON.stringify(messages));
+        } else {
+            let changed = false;
+            messages.forEach(m => { if (!m.isMe && m.read !== true) { m.read = true; changed = true; } });
+            if (changed) localStorage.setItem(getPrivateChatKey(), JSON.stringify(messages));
         }
 
         body.innerHTML = messages.map(m => {
