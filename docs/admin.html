@@ -1473,13 +1473,28 @@
             const addClinic = (name, note, url, dateStr) => {
                 const nm = (name || "").trim();
                 if (!nm || FAKE_CLINIC_BLACKLIST.some(f => nm.includes(f))) return;
-                if (!list.some(c => c.name === nm)) {
-                    list.push({ name: nm, note: note || "등록 의원", url: url || "doctormain.html", date: String(dateStr || "").slice(0, 10) });
+                const norm = nm.replace(/\s+/g, "").toLowerCase();
+                if (!list.some(c => c.name.replace(/\s+/g, "").toLowerCase() === norm)) {
+                    list.push({ name: nm, note: note || "등록 의원", url: url || ("doctormain.html?clinic=" + encodeURIComponent(nm)), date: String(dateStr || "").slice(0, 10) });
                 }
             };
             addClinic("부산자가진피재생술", "예톡 공식 연결 의원", "doctormain.html", "");
+            [
+                "예톡우리들의원", "예톡사랑받는의원", "예톡내과의원",
+                "바른정형외과의원", "행복한이비인후과", "맑은눈안과의원", "미소드림치과의원"
+            ].forEach(nm => addClinic(nm, "원장님 직영", `doctormain.html?clinic=${encodeURIComponent(nm)}`, ""));
+            try {
+                const customClinics = JSON.parse(localStorage.getItem("yetalk_custom_clinics_v1") || "[]");
+                if (Array.isArray(customClinics)) {
+                    customClinics.forEach(c => {
+                        if (c && c.name && c.ownerClaimed) {
+                            addClinic(c.name, c.ownerDoctor ? `원장님 직영 · ${c.ownerDoctor}` : "등록 의원", `doctormain.html?clinic=${encodeURIComponent(c.name)}`, "");
+                        }
+                    });
+                }
+            } catch(e){}
             const docName = (localStorage.getItem("yetalkDoctorName") || "").trim();
-            if (docName) addClinic(docName, "등록 의원", "doctormain.html", "");
+            if (docName) addClinic(docName, "등록 의원", `doctormain.html?clinic=${encodeURIComponent(docName)}`, "");
             try {
                 const created = JSON.parse(localStorage.getItem("yetalk_my_created_apps") || "[]");
                 created.forEach(app => {
