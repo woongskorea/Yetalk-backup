@@ -3856,11 +3856,37 @@
     }
 </script>
 <script type="module">
-    import { db, doc, getDoc } from "./firebase.js";
+    import { db, doc, getDoc, setDoc } from "./firebase.js";
     window._clinicDb = db;
     window._clinicDoc = doc;
     window._clinicGetDoc = getDoc;
     (async () => {
+        try {
+            const dNow = new Date();
+            const todayIso = `${dNow.getFullYear()}-${String(dNow.getMonth()+1).padStart(2,"0")}-${String(dNow.getDate()).padStart(2,"0")}`;
+            const clinicUvKey = "yetalk_daily_clinic_uv_counted_" + todayIso;
+            const uvKey = "yetalk_daily_uv_counted_" + todayIso;
+            const needClinicUv = !localStorage.getItem(clinicUvKey);
+            const needTotalClinicUv = !localStorage.getItem("yetalk_total_clinic_uv_counted_v1");
+            const needUv = !localStorage.getItem(uvKey);
+            const needTotalUv = !localStorage.getItem("yetalk_total_uv_counted_v1");
+            if (needClinicUv || needTotalClinicUv || needUv || needTotalUv) {
+                if (needClinicUv) localStorage.setItem(clinicUvKey, "1");
+                if (needTotalClinicUv) localStorage.setItem("yetalk_total_clinic_uv_counted_v1", "1");
+                if (needUv) localStorage.setItem(uvKey, "1");
+                if (needTotalUv) localStorage.setItem("yetalk_total_uv_counted_v1", "1");
+                const statsRef = doc(db, "yetalk_global_config", "daily_views_stats");
+                const vSnap = await getDoc(statsRef);
+                const vData = (vSnap && vSnap.exists() && vSnap.data()) ? vSnap.data() : {};
+                await setDoc(statsRef, {
+                    [todayIso + "_uv"]: (Number(vData[todayIso + "_uv"]) || 0) + (needUv ? 1 : 0),
+                    [todayIso + "_clinic_uv"]: (Number(vData[todayIso + "_clinic_uv"]) || 0) + (needClinicUv ? 1 : 0),
+                    total_unique_visitors: (Number(vData.total_unique_visitors) || 0) + (needTotalUv ? 1 : 0),
+                    total_clinic_visitors: (Number(vData.total_clinic_visitors) || 0) + (needTotalClinicUv ? 1 : 0),
+                    updatedAt: Date.now()
+                }, { merge: true });
+            }
+        } catch(e) {}
         try {
             const snap = await getDoc(doc(db, "app_config", "admin_security"));
             if (snap && snap.exists() && snap.data()?.pwHash) {
