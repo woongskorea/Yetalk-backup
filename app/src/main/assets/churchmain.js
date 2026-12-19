@@ -1542,9 +1542,11 @@ function applyChurchMottoBanner(secId, slideIdx) {
     const badge = document.getElementById("churchHeroMottoBadge");
     const textEl = document.getElementById("churchHeroMottoText");
     if (!banner) return;
-    const motto = getChurchMottoText();
-    const style = getChurchMottoStyle();
-    if (!motto || style === "none" || slideIdx !== 0) {
+    const idx = (typeof slideIdx === "number") ? slideIdx : (currentSlideIndices[0] || 0);
+    const slide = (churchSlideData[0] || [])[idx];
+    const motto = (slide && slide.motto !== undefined) ? String(slide.motto).trim() : getChurchMottoText();
+    const style = (slide && slide.mottoStyle) ? slide.mottoStyle : getChurchMottoStyle();
+    if (!motto || style === "none") {
         banner.style.display = "none";
         return;
     }
@@ -1556,6 +1558,34 @@ function applyChurchMottoBanner(secId, slideIdx) {
         textEl.style.color = colors.textColor;
     }
 }
+
+function highlightMottoStyleOption(style) {
+    const styles = {
+        gold: { bg: "#fef3c7", border: "#d97706", color: "#78350f", activeBg: "#d97706", activeColor: "#ffffff" },
+        sky:  { bg: "#f0f9ff", border: "#0284c7", color: "#0369a1", activeBg: "#0284c7", activeColor: "#ffffff" },
+        pink: { bg: "#fdf2f8", border: "#db2777", color: "#be185d", activeBg: "#db2777", activeColor: "#ffffff" },
+        none: { bg: "#f8fafc", border: "#64748b", color: "#475569", activeBg: "#475569", activeColor: "#ffffff" }
+    };
+    Object.keys(styles).forEach(k => {
+        const lbl = document.getElementById("lblMottoStyle_" + k);
+        const rad = lbl ? lbl.querySelector("input[type='radio']") : null;
+        if (rad) rad.checked = (k === style);
+        if (!lbl) return;
+        const c = styles[k];
+        if (k === style) {
+            lbl.style.background = c.activeBg;
+            lbl.style.color = c.activeColor;
+            lbl.style.border = `2.5px solid ${c.border}`;
+            lbl.style.boxShadow = "0 2px 6px rgba(15,23,42,0.18)";
+        } else {
+            lbl.style.background = c.bg;
+            lbl.style.color = c.color;
+            lbl.style.border = `1.5px solid ${c.border}`;
+            lbl.style.boxShadow = "none";
+        }
+    });
+}
+window.highlightMottoStyleOption = highlightMottoStyleOption;
 
 function jumpToCardSlide(secId, idx) {
     const slides = churchSlideData[secId];
@@ -1612,11 +1642,12 @@ function openCurrentSlideEdit() {
     if (mottoSec) {
         mottoSec.style.display = (activeSecId === 0) ? "block" : "none";
         const inpMotto = document.getElementById("inpChurchMotto");
-        if (inpMotto && activeSecId === 0) inpMotto.value = getChurchMottoText();
-        const curStyle = getChurchMottoStyle();
+        if (inpMotto && activeSecId === 0) inpMotto.value = (cur.motto !== undefined) ? cur.motto : getChurchMottoText();
+        const curStyle = (cur.mottoStyle) ? cur.mottoStyle : getChurchMottoStyle();
         document.querySelectorAll("input[name='radChurchMottoStyle']").forEach(r => {
             r.checked = (r.value === curStyle);
         });
+        highlightMottoStyleOption(curStyle);
     }
     document.getElementById("inpCardTitle").value = cur.title || "";
     document.getElementById("inpCardVerse").value = cur.verse || "";
@@ -1627,7 +1658,7 @@ function openCurrentSlideEdit() {
     const savedYt = (cur.yt || "").trim();
     const isWorshipFirst = (activeSecId === 1 && slideIdx === 0);
     const mediaTypeSec = document.getElementById("editMediaTypeSection");
-    if (mediaTypeSec) mediaTypeSec.style.display = isWorshipFirst ? "none" : "block";
+    if (mediaTypeSec) mediaTypeSec.style.display = "none";
     const isDefaultVideo = !isWorshipFirst && (cur.mediaType === "video");
     setEditModalMediaType(isDefaultVideo ? "video" : "image");
 
@@ -1729,12 +1760,18 @@ function saveCurrentCardData() {
     if (activeSecId === 0) {
         const inpMotto = document.getElementById("inpChurchMotto");
         if (inpMotto) {
-            const newMotto = inpMotto.value.trim() || "주님과 함께 일어나 빛을 발하라";
-            localStorage.setItem(getChurchMottoKey(), newMotto);
+            const newMotto = inpMotto.value.trim();
+            target.motto = newMotto;
+            if (slideIdx === 0) {
+                localStorage.setItem(getChurchMottoKey(), newMotto || "주님과 함께 일어나 빛을 발하라");
+            }
         }
         const checkedStyle = document.querySelector("input[name='radChurchMottoStyle']:checked");
         if (checkedStyle) {
-            localStorage.setItem(getChurchMottoStyleKey(), checkedStyle.value);
+            target.mottoStyle = checkedStyle.value;
+            if (slideIdx === 0) {
+                localStorage.setItem(getChurchMottoStyleKey(), checkedStyle.value);
+            }
         }
         applyChurchMottoBanner(0, slideIdx);
     }
