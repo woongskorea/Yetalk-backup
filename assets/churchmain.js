@@ -253,11 +253,12 @@ function initChurchData() {
 
     MENU_DEFINITIONS.forEach(m => {
         if (m.id === 0) {
-            // 🌟 교회 (0번 메뉴): 7개 슬라이드 완전 보장 & 한줄 행사/소제목 적용
+            // 🌟 교회 (0번 메뉴): 4개 화면만 유지
             const list0 = churchSlideData[0];
-            if (!list0 || !Array.isArray(list0) || list0.length < 7 || list0.some(isDoctorDirtySlide) || needVerseMigration) {
-                churchSlideData[0] = createDefaultSlides("교회", false);
+            if (!list0 || !Array.isArray(list0) || list0.length < 4 || list0.some(isDoctorDirtySlide) || needVerseMigration) {
+                churchSlideData[0] = createDefaultSlides("교회", false).slice(0, 4);
             } else {
+                churchSlideData[0] = list0.slice(0, 4);
                 churchSlideData[0].forEach(s => {
                     if (s.title === "교회의꿈" || (s.title && (s.title.includes("1:") || s.title.includes("은혜의 비전")))) {
                         s.title = "교회";
@@ -266,16 +267,21 @@ function initChurchData() {
             }
         } else if (m.id === 1) {
             const list1 = churchSlideData[1];
-            if (!list1 || !Array.isArray(list1) || list1.length < 3 || list1.some(isDoctorDirtySlide) || needVerseMigration) {
-                churchSlideData[1] = createDefaultSlides("예배", false);
-            } else if (list1[0] && (!list1[0].yt || list1[0].yt.includes("9TtnEcppkvk") || list1[0].yt.includes("92oktJl3-Fo"))) {
-                list1[0].mediaType = "image";
-                list1[0].yt = "";
+            if (!list1 || !Array.isArray(list1) || list1.length < 1 || list1.some(isDoctorDirtySlide) || needVerseMigration) {
+                churchSlideData[1] = [createDefaultSlides("예배", false)[0]];
+            } else {
+                churchSlideData[1] = [list1[0]];
+                if (churchSlideData[1][0] && (!churchSlideData[1][0].yt || churchSlideData[1][0].yt.includes("9TtnEcppkvk") || churchSlideData[1][0].yt.includes("92oktJl3-Fo"))) {
+                    churchSlideData[1][0].mediaType = "image";
+                    churchSlideData[1][0].yt = "";
+                }
             }
         } else if (m.id === 3) {
             const list3 = churchSlideData[3];
-            if (!list3 || !Array.isArray(list3) || list3.length < 3 || !list3[list3.length - 1].isAdmob250 || list3.some(isDoctorDirtySlide) || needVerseMigration) {
-                churchSlideData[3] = createDefaultSlides("공지알림", false);
+            if (!list3 || !Array.isArray(list3) || list3.length < 1 || list3.some(isDoctorDirtySlide) || needVerseMigration) {
+                churchSlideData[3] = [createDefaultSlides("공지알림", false)[0]];
+            } else {
+                churchSlideData[3] = [list3[0]];
             }
             // 🌟 [사용자 요청] 예톡 본부 공지가 활성화되어 있으면 공지알림(3번 카드) 0번 슬라이드에 최우선 배치!
             try {
@@ -290,37 +296,36 @@ function initChurchData() {
                             yt: "",
                             img: "https://images.unsplash.com/photo-1438232992991-995b7058bbb3?auto=format&fit=crop&w=1600&q=90"
                         };
-                        churchSlideData[3] = [hqSlide, ...churchSlideData[3].filter(s => !s.verse || !s.verse.includes("[예톡공지]"))];
+                        churchSlideData[3] = [hqSlide];
                     }
                 }
             } catch(e) {}
         } else if (m.id === 7) {
-            // 🌟 소모임방 (성도 교제 및 셀 모임): 마지막 슬라이드에 250 애드몹 보장!
             const list7 = churchSlideData[7];
-            if (!list7 || !Array.isArray(list7) || list7.length < 3 || !list7[list7.length - 1].isAdmob250 || list7.some(isDoctorDirtySlide) || needVerseMigration) {
-                churchSlideData[7] = createDefaultSlides("소모임방", false);
+            if (!list7 || !Array.isArray(list7) || list7.length < 1 || list7.some(isDoctorDirtySlide) || needVerseMigration) {
+                churchSlideData[7] = [createDefaultSlides("소모임방", false)[0]];
             } else {
-                churchSlideData[7].forEach(s => {
-                    if (s.title === "보배성도" || !s.title) s.title = "소모임방";
-                });
+                churchSlideData[7] = [list7[0]];
+                if (churchSlideData[7][0].title === "보배성도" || !churchSlideData[7][0].title) churchSlideData[7][0].title = "소모임방";
             }
         } else if (m.id === 6) {
             const list6 = churchSlideData[6];
-            if (!list6 || !Array.isArray(list6) || list6.length < 3 || list6.some(isDoctorDirtySlide) || needVerseMigration) {
-                churchSlideData[6] = createDefaultSlides("예수동행", false);
+            if (!list6 || !Array.isArray(list6) || list6.length < 1 || list6.some(isDoctorDirtySlide) || needVerseMigration) {
+                churchSlideData[6] = [createDefaultSlides("예수동행", false)[0]];
+            } else {
+                churchSlideData[6] = [list6[0]];
             }
         } else {
             const currentList = churchSlideData[m.id];
             const hasDirtyData = Array.isArray(currentList) && currentList.some(isDoctorDirtySlide);
-            if (!currentList || !Array.isArray(currentList) || currentList.length < 3 || hasDirtyData || needVerseMigration) {
-                churchSlideData[m.id] = createDefaultSlides(m.cat, false);
+            if (!currentList || !Array.isArray(currentList) || currentList.length < 1 || hasDirtyData || needVerseMigration) {
+                churchSlideData[m.id] = [createDefaultSlides(m.cat, false)[0]];
             } else {
-                // 이전 데이터의 "1: 은혜의 비전" 등의 수식어 정제
-                churchSlideData[m.id].forEach(s => {
-                    if (s.title && (s.title.includes("1:") || s.title.includes("2:") || s.title.includes("3:") || s.title.includes("은혜의 비전") || s.title.includes("은혜의 비젼"))) {
-                        s.title = m.cat;
-                    }
-                });
+                churchSlideData[m.id] = [currentList[0]];
+                const s = churchSlideData[m.id][0];
+                if (s && s.title && (s.title.includes("1:") || s.title.includes("2:") || s.title.includes("3:") || s.title.includes("은혜의 비전") || s.title.includes("은혜의 비젼"))) {
+                    s.title = m.cat;
+                }
             }
         }
         currentSlideIndices[m.id] = 0;
@@ -634,11 +639,13 @@ function renderChurchView() {
                 const diffX = e.changedTouches[0].clientX - cardTouchStartX;
                 const diffY = e.changedTouches[0].clientY - cardTouchStartY;
                 if (Math.abs(diffX) > 40 && Math.abs(diffX) > Math.abs(diffY) * 1.2) {
-                    hasSwipedHoriz = true;
-                    if (diffX < 0) {
-                        changeCardSlide(sec.id, 1);
-                    } else {
-                        changeCardSlide(sec.id, -1);
+                    if ((churchSlideData[sec.id] || []).length > 1) {
+                        hasSwipedHoriz = true;
+                        if (diffX < 0) {
+                            changeCardSlide(sec.id, 1);
+                        } else {
+                            changeCardSlide(sec.id, -1);
+                        }
                     }
                 }
             }
@@ -681,8 +688,7 @@ function renderChurchView() {
                     <div style="margin-top:10px; padding:4px 12px; background:rgba(56,189,248,0.15); border:1px solid rgba(56,189,248,0.4); border-radius:18px; font-size:10px; font-weight:800; color:#38bdf8;">미디어 선교 후원 배너</div>
                 </div>
 
-                <button type="button" class="slide-arrow-btn slide-arrow-left" ontouchstart="event.stopPropagation();" ontouchend="event.stopPropagation(); changeCardSlide(${sec.id}, -1);" onclick="event.stopPropagation(); changeCardSlide(${sec.id}, -1);">‹</button>
-                <button type="button" class="slide-arrow-btn slide-arrow-right" ontouchstart="event.stopPropagation();" ontouchend="event.stopPropagation(); changeCardSlide(${sec.id}, 1);" onclick="event.stopPropagation(); changeCardSlide(${sec.id}, 1);">›</button>
+                <!-- 좌우 화살표 삼각형 제거됨 -->
 
                 <!-- 🌟 카드 상단: 좌측 메뉴 타이틀 + 우측 관리/화면수정 버튼 (관리자 전용) -->
                 <div class="card-top-content">
@@ -830,8 +836,8 @@ function renderChurchView() {
                     </div>
                 </div>
 
-                <div class="slide-dots" id="dots_${sec.id}">
-                    ${slides.map((_, i) => `<div class="dot ${i === 0 ? 'active' : ''}"></div>`).join('')}
+                <div class="slide-dots" id="dots_${sec.id}" style="${slides.length <= 1 ? 'display:none;' : ''}">
+                    ${slides.map((_, i) => `<div class="dot ${i === 0 ? 'active' : ''}" onclick="event.stopPropagation(); jumpToCardSlide(${sec.id}, ${i});" style="cursor:pointer;"></div>`).join('')}
                 </div>
             </div>
         `;
@@ -1546,6 +1552,22 @@ function applyChurchMottoBanner(secId, slideIdx) {
     }
 }
 
+function jumpToCardSlide(secId, idx) {
+    const slides = churchSlideData[secId];
+    if (!slides || slides.length <= 1) return;
+    const safeIdx = Math.max(0, Math.min(idx, slides.length - 1));
+    currentSlideIndices[secId] = safeIdx;
+    updateSlideContent(secId, safeIdx);
+}
+
+function selectEditSlideTab(idx) {
+    const slides = churchSlideData[activeSecId] || [];
+    const safeIdx = Math.max(0, Math.min(idx, slides.length - 1));
+    currentSlideIndices[activeSecId] = safeIdx;
+    if (typeof updateSlideContent === "function") updateSlideContent(activeSecId, safeIdx);
+    openCurrentSlideEdit();
+}
+
 function openCurrentSlideEdit() {
     if (!checkIsSubAdminOrAbove()) return;
     if (typeof notifyParentMenuChange === "function") {
@@ -1556,7 +1578,31 @@ function openCurrentSlideEdit() {
     const cur = churchSlideData[activeSecId][slideIdx];
     const menu = MENU_DEFINITIONS[activeSecId] || MENU_DEFINITIONS[0];
 
-    document.getElementById("modalCardTitleLabel").innerText = `✏️ [${menu.cat}] #${slideIdx + 1} 화면 수정`;
+    const tabsBar = document.getElementById("editSlideTabsBar");
+    const titleLbl = document.getElementById("modalCardTitleLabel");
+    if (activeSecId === 0) {
+        if (tabsBar) tabsBar.style.display = "flex";
+        if (titleLbl) titleLbl.style.display = "none";
+        [0, 1, 2, 3].forEach(i => {
+            const b = document.getElementById("btnEditSlideTab_" + i);
+            if (!b) return;
+            if (i === slideIdx) {
+                b.style.background = "#0284c7";
+                b.style.color = "#ffffff";
+                b.style.borderColor = "#0284c7";
+            } else {
+                b.style.background = "#f8fafc";
+                b.style.color = "#334155";
+                b.style.borderColor = "#cbd5e1";
+            }
+        });
+    } else {
+        if (tabsBar) tabsBar.style.display = "none";
+        if (titleLbl) {
+            titleLbl.style.display = "inline-block";
+            titleLbl.innerText = `✏️ [${menu.cat}] 화면 수정`;
+        }
+    }
     const mottoSec = document.getElementById("editChurchMottoSection");
     if (mottoSec) {
         mottoSec.style.display = (activeSecId === 0) ? "block" : "none";
@@ -1728,8 +1774,12 @@ function saveCurrentCardData() {
 
     saveChurchConfigToCloud();
     updateSlideContent(activeSecId, slideIdx);
-    closeModal("churchMainEditModal");
-    showToast("🎉 수정 내용이 반영되었습니다!");
+    if (activeSecId === 0) {
+        showToast(`✅ ${slideIdx + 1}번 화면이 저장되었습니다! 다른 번호 탭을 눌러 이어서 수정하세요.`);
+    } else {
+        closeModal("churchMainEditModal");
+        showToast("🎉 수정 내용이 반영되었습니다!");
+    }
 }
 
 let _tempVideoModalMediaType = "video";
