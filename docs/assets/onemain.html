@@ -7637,16 +7637,21 @@
             }
 
             card.innerHTML = `
-                <!-- 1라인: [구분 배지] 이름 + 직분 + 예톡 대화 버튼 (카톡/전화/문자 제거) -->
-                <div onclick="openFloatingChatWindow('${f.id}')" style="display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;">
-                    <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+                <!-- 1라인: [구분 배지] 이름 + 직분 + 예톡/카톡 버튼 -->
+                <div onclick="openFloatingChatWindow('${f.id}')" style="display:flex; align-items:center; justify-content:space-between; gap:6px; cursor:pointer;">
+                    <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
                         ${levelBtnHtml}
                         <strong class="kf-contact-name" style="font-size:15px; font-weight:950; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(f.name)}</strong>
                         ${f.role ? `<span style="font-size:11px; font-weight:850; color:#0369a1; background:#e0f2fe; border:1px solid #bae6fd; padding:1px 6px; border-radius:5px; white-space:nowrap; flex-shrink:0;">${escapeHtml(f.role)}</span>` : ''}
                     </div>
-                    <button type="button" onclick="event.stopPropagation(); openFloatingChatWindow('${f.id}')" style="height:32px; padding:0 12px; font-size:12.5px; font-weight:950; background:#0284c7; color:#ffffff; border:none; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; flex-shrink:0; box-shadow:0 1px 4px rgba(2,132,199,0.25);">
-                        <span>💬</span> 예톡 ${unreadCount > 0 ? `<span style="background:#ef4444; color:#ffffff; font-size:10px; font-weight:950; padding:1px 5px; border-radius:9px; line-height:1.2;">${unreadCount}</span>` : ''}
-                    </button>
+                    <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                        <button type="button" onclick="event.stopPropagation(); openFloatingChatWindow('${f.id}')" style="height:32px; padding:0 10px; font-size:12px; font-weight:950; background:#0284c7; color:#ffffff; border:none; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px; box-shadow:0 1px 4px rgba(2,132,199,0.25);">
+                            <span>💬</span> 예톡 ${unreadCount > 0 ? `<span style="background:#ef4444; color:#ffffff; font-size:10px; font-weight:950; padding:1px 5px; border-radius:9px; line-height:1.2;">${unreadCount}</span>` : ''}
+                        </button>
+                        <button type="button" onclick="event.stopPropagation(); shareInviteKakao()" title="내 카톡창 열기" style="height:32px; padding:0 9px; font-size:12px; font-weight:950; background:#fee500; color:#191919; border:1px solid #eab308; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:3px;">
+                            <span>🟡</span> 카톡
+                        </button>
+                    </div>
                 </div>
             `;
             host.appendChild(card);
@@ -7828,9 +7833,26 @@
         }
     }
 
-    /* 🌟 [사용자 요청] 카톡 연결 비활성화 + 4. 메모장 새글 적기 */
+    /* 🌟 [사용자 요청] 개인정보 연동 없이 본인 카톡창(나에게 보내기/친구 선택)만 열어주는 공유 + 4. 메모장 */
     function shareInviteKakao(phone) {
-        showToast("💬 카톡 연결은 종료되었습니다. 예톡 친구 대화방을 이용해 주세요.");
+        if (window.AndroidBridge && window.AndroidBridge.shareToKakaoFriends) {
+            window.AndroidBridge.shareToKakaoFriends(YETALK_INVITE_MESSAGE);
+            return;
+        }
+        if (window.AndroidBridge && window.AndroidBridge.openKakaoTalk) {
+            window.AndroidBridge.openKakaoTalk("", YETALK_INVITE_MESSAGE);
+            return;
+        }
+        if (navigator.share) {
+            navigator.share({ title: "예톡", text: YETALK_INVITE_MESSAGE }).catch(() => {});
+            return;
+        }
+        try {
+            const kakaoIntentUrl = `intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT=${encodeURIComponent(YETALK_INVITE_MESSAGE)};package=com.kakao.talk;end;`;
+            window.location.href = kakaoIntentUrl;
+        } catch(e) {
+            window.location.href = "kakaotalk://send?text=" + encodeURIComponent(YETALK_INVITE_MESSAGE);
+        }
     }
 
     const STORAGE_KEY_ONEMAIN_MEMOS = "yetalk_onemain_memos_v1";
