@@ -12411,9 +12411,10 @@ const BIBLICAL_TIME_SLOTS = [
                 return numSpan && numSpan.textContent.trim().replace(/\./g, '') === String(verseNum);
             });
             if (verseEl) {
-                if (typeof placeBibleVersionBarAbove === 'function') placeBibleVersionBarAbove(null);
-                verseEl.style.scrollMarginTop = '16px';
-                verseEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                const verBar = (typeof placeBibleVersionBarAbove === 'function') ? placeBibleVersionBarAbove(verseEl) : null;
+                const scrollTarget = verBar || verseEl;
+                scrollTarget.style.scrollMarginTop = '12px';
+                scrollTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 if (typeof highlightFoundBibleVerse === 'function') {
                     highlightFoundBibleVerse(verseEl);
                 } else {
@@ -29627,9 +29628,37 @@ window.openLiveWorshipView = openLiveWorshipView;
         const body = document.getElementById("bbrContentBody");
         if (!verBar) return null;
         verBar.style.display = "flex";
-        if (!targetEl) updateBibleVersionBarButtons("krv");
-        if (body && body.parentNode && verBar.nextSibling !== body) {
-            body.parentNode.insertBefore(verBar, body);
+        if (targetEl && targetEl.parentNode) {
+            targetEl.parentNode.insertBefore(verBar, targetEl);
+            window._verBarTempActive = true;
+            window._verBarPlacedAt = Date.now();
+            if (!window._verBarScrollResetBound) {
+                window._verBarScrollResetBound = true;
+                const onUserScrollReset = () => {
+                    if (!window._verBarTempActive) return;
+                    if (Date.now() - (window._verBarPlacedAt || 0) < 800) return;
+                    window._verBarTempActive = false;
+                    const portal = document.getElementById("portalBody");
+                    const barH = verBar.offsetHeight || 0;
+                    const b = document.getElementById("bbrContentBody");
+                    if (b && b.parentNode && verBar.nextSibling !== b) {
+                        const prevScroll = portal ? portal.scrollTop : window.scrollY;
+                        b.parentNode.insertBefore(verBar, b);
+                        if (portal && barH > 0) {
+                            portal.scrollTop = Math.max(0, prevScroll - barH);
+                        }
+                    }
+                };
+                const portal = document.getElementById("portalBody");
+                if (portal) portal.addEventListener("scroll", onUserScrollReset, { passive: true });
+                window.addEventListener("scroll", onUserScrollReset, { passive: true });
+            }
+        } else {
+            window._verBarTempActive = false;
+            updateBibleVersionBarButtons("krv");
+            if (body && body.parentNode && verBar.nextSibling !== body) {
+                body.parentNode.insertBefore(verBar, body);
+            }
         }
         return verBar;
     }
@@ -29789,9 +29818,10 @@ window.openLiveWorshipView = openLiveWorshipView;
             if (typeof showBibleToast === "function") showBibleToast(`현재 장에는 ${vNum}절이 없습니다.`);
             return;
         }
-        placeBibleVersionBarAbove(null);
-        target.style.scrollMarginTop = "16px";
-        target.scrollIntoView({ behavior: "smooth", block: "start" });
+        const verBar = placeBibleVersionBarAbove(target);
+        const scrollTarget = verBar || target;
+        scrollTarget.style.scrollMarginTop = "12px";
+        scrollTarget.scrollIntoView({ behavior: "smooth", block: "start" });
         highlightFoundBibleVerse(target);
         inp.blur();
     }
@@ -29878,13 +29908,16 @@ window.openLiveWorshipView = openLiveWorshipView;
                     return numSpan && numSpan.textContent.trim().replace(/\./g, "") === String(vNum);
                 });
                 if (target) {
-                    placeBibleVersionBarAbove(null);
-                    target.style.scrollMarginTop = "16px";
-                    target.scrollIntoView({ behavior: "auto", block: "start" });
+                    const verBar = placeBibleVersionBarAbove(target);
+                    const scrollTarget = verBar || target;
+                    scrollTarget.style.scrollMarginTop = "12px";
+                    scrollTarget.scrollIntoView({ behavior: "auto", block: "start" });
                     highlightFoundBibleVerse(target);
-                    // 모바일 키보드가 닫히며 화면 높이가 바뀐 뒤에도 sticky 버튼 아래로 찾은 절이 유지되도록 처리
+                    // 모바일 키보드가 닫히며 화면 높이가 바뀐 뒤에도 찾은 절 바로 위 버튼 바가 유지되도록 처리
                     setTimeout(() => {
-                        target.scrollIntoView({ behavior: "auto", block: "start" });
+                        if (window._verBarTempActive && scrollTarget) {
+                            scrollTarget.scrollIntoView({ behavior: "auto", block: "start" });
+                        }
                     }, 320);
                     return;
                 } else if (typeof showBibleToast === "function") {
