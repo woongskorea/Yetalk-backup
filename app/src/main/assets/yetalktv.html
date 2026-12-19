@@ -5949,10 +5949,15 @@
                     <strong style="font-size:14px; color:#0f172a; font-weight:950;">📺 <span id="lblStudioTenSlotsTitle">말씀1</span> 1~30번 영상 (번호순 연속 재생)</strong>
                     <span style="font-size:11px; background:#e0f2fe; color:#0369a1; font-weight:900; padding:3px 8px; border-radius:999px;">1번→30번 순서</span>
                 </div>
-                <!-- 🌟 1번 맨 위 삽입 + 기존 1~29번 자동 한 칸씩 밀어내기 -->
-                <div style="display:flex; gap:6px; align-items:center; padding:6px 2px 10px 2px; margin-bottom:6px; border-bottom:1.5px dashed #bae6fd;">
-                    <input type="text" inputmode="none" id="inpInsertTopSlot1" placeholder="새 유튜브 주소를 넣으면 1번이 되고 기존은 한 칸씩 내려갑니다" style="flex:1; min-width:0; height:38px; box-sizing:border-box; border:1.5px solid #0284c7; border-radius:8px; padding:0 10px; font-size:12.5px; font-weight:800; color:#0f172a; background:#f0f9ff; outline:none;">
-                    <button type="button" onclick="insertUrlIntoSlot1()" style="background:linear-gradient(135deg,#0284c7,#2563eb); border:none; color:#ffffff; font-size:12px; font-weight:950; padding:0 12px; height:38px; border-radius:8px; cursor:pointer; white-space:nowrap; flex-shrink:0;">⬆️ 1번으로</button>
+                <!-- 🌟 원하는 번호(1~30번) 선택 삽입 + 기존 영상 자동 한 칸씩 밀어내기 -->
+                <div style="display:flex; gap:5px; align-items:center; padding:6px 2px 10px 2px; margin-bottom:6px; border-bottom:1.5px dashed #bae6fd;">
+                    <input type="text" inputmode="none" id="inpInsertTopSlot1" placeholder="새 유튜브 주소를 넣고 번호를 선택해 올리세요" style="flex:1; min-width:0; height:38px; box-sizing:border-box; border:1.5px solid #0284c7; border-radius:8px; padding:0 10px; font-size:12.5px; font-weight:800; color:#0f172a; background:#f0f9ff; outline:none;">
+                    <select id="selInsertTargetSlot" title="올릴 번호 선택" style="height:38px; border:1.5px solid #0284c7; border-radius:8px; padding:0 6px; font-size:12px; font-weight:950; color:#0369a1; background:#ffffff; outline:none; flex-shrink:0; cursor:pointer;">
+                        <option value="1">1번</option><option value="2">2번</option><option value="3">3번</option><option value="4">4번</option><option value="5">5번</option><option value="6">6번</option><option value="7">7번</option><option value="8">8번</option><option value="9">9번</option><option value="10">10번</option>
+                        <option value="11">11번</option><option value="12">12번</option><option value="13">13번</option><option value="14">14번</option><option value="15">15번</option><option value="16">16번</option><option value="17">17번</option><option value="18">18번</option><option value="19">19번</option><option value="20">20번</option>
+                        <option value="21">21번</option><option value="22">22번</option><option value="23">23번</option><option value="24">24번</option><option value="25">25번</option><option value="26">26번</option><option value="27">27번</option><option value="28">28번</option><option value="29">29번</option><option value="30">30번</option>
+                    </select>
+                    <button type="button" onclick="insertUrlIntoSlot1()" style="background:linear-gradient(135deg,#0284c7,#2563eb); border:none; color:#ffffff; font-size:12px; font-weight:950; padding:0 11px; height:38px; border-radius:8px; cursor:pointer; white-space:nowrap; flex-shrink:0;">⬆️ 올리기</button>
                 </div>
                 <div id="studioTenSlotsContainer" style="display:flex; flex-direction:column; gap:0; max-height:46vh; overflow-y:auto;">
                     <!-- JS로 1~30번 입력 칸 동적 렌더링 -->
@@ -9565,9 +9570,10 @@
     function insertUrlIntoSlot1() {
         const inp = document.getElementById('inpInsertTopSlot1');
         if (!inp) return;
+        const targetSlot = Math.max(1, Math.min(30, parseInt(document.getElementById('selInsertTargetSlot')?.value || '1', 10) || 1));
         const raw = (inp.value || '').trim();
         if (!raw) {
-            showToast('⚠️ 1번에 넣을 유튜브 주소를 입력해 주세요.');
+            showToast(`⚠️ ${targetSlot}번에 넣을 유튜브 주소를 입력해 주세요.`);
             inp.focus();
             return;
         }
@@ -9602,7 +9608,7 @@
             const sTitle = sVid ? `${cat} ${i}번 영상` : '';
             currentSlots.push(sVid ? { id: i, label: `${cat} ${i}`, title: sTitle, videoId: sVid, rawUrl: sRaw, videos: [{ videoId: sVid, title: sTitle }] } : { id: i, label: `${cat} ${i}`, title: '', videoId: '', rawUrl: '', videos: [] });
         }
-        currentSlots.unshift({ id: 1, label: `${cat} 1`, title: `${cat} 1번 영상`, videoId: vid, rawUrl: raw, videos: [{ videoId: vid, title: `${cat} 1번 영상` }] });
+        currentSlots.splice(targetSlot - 1, 0, { id: targetSlot, label: `${cat} ${targetSlot}`, title: `${cat} ${targetSlot}번 영상`, videoId: vid, rawUrl: raw, videos: [{ videoId: vid, title: `${cat} ${targetSlot}번 영상` }] });
         ch.slots = currentSlots.slice(0, 30).map((s, idx) => {
             const t = s.videoId ? `${cat} ${idx + 1}번 영상` : '';
             return {
