@@ -2204,37 +2204,13 @@
             return;
         }
 
-        // 미등록 의원: 가상의원 등록 + 가상 홈페이지 보기 버튼 + 구글 검색 결과 바로 표시
-        const custom = getCustomClinics();
-        let targetClinic = custom.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm);
-        if (!targetClinic) {
-            targetClinic = {
-                id: "custom_" + Date.now(),
-                name: raw,
-                dept: "단골의원",
-                desc: "실제 예약되지 않는 미완성 가상의 의원입니다.",
-                isRegularMember: false,
-                ownerClaimed: false,
-                registeredByPatient: true,
-                createdAt: new Date().toISOString()
-            };
-            custom.unshift(targetClinic);
-            saveCustomClinics(custom);
-        }
-
-        const favs = getFavoriteClinics();
-        if (!favs.includes(targetClinic.id)) {
-            favs.unshift(targetClinic.id);
-            saveFavoriteClinics(favs);
-        }
+        // 미등록 의원: 관리자 창이나 단골 목록에 저장하지 않고, 가상 홈페이지 미리보기 + 구글 검색 결과만 바로 표시
         if (!localStorage.getItem("yetalk_clinic_member_role")) {
             localStorage.setItem("yetalk_clinic_member_role", "준회원");
             initClinicHeaderUI();
             if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
         }
         currentClinicSearchQuery = "";
-        renderClinicCards();
-        renderMainQuickFavoriteTabs();
 
         const safeName = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         const virtualUrl = "doctormain.html?clinic=" + encodeURIComponent(raw) + "&virtual_preview=1";
@@ -3783,7 +3759,7 @@
     function renderSuperAdminClinicList() {
         const box = document.getElementById("superAdminClinicDetailList");
         if (!box) return;
-        const list = getAllClinics();
+        const list = getAllClinics().filter(c => c && c.ownerClaimed);
         if (list.length === 0) {
             box.innerHTML = `<div style="padding:14px; text-align:center; color:#64748b; font-size:13px;">아직 등록된 실제 의원이 없습니다.</div>`;
             return;
@@ -3835,7 +3811,7 @@
         if (cntEl) cntEl.innerText = String(getClinicAdminInquiries().length);
         const stEl = document.getElementById("modalSuperAdminClinicStats");
         if (stEl) {
-            const totalCnt = getAllClinics().length;
+            const totalCnt = getAllClinics().filter(c => c && c.ownerClaimed).length;
             stEl.innerText = `가입·등록 의원 ${totalCnt}곳`;
         }
         const totMemEl = document.getElementById("txtSuperAdminTotalClinicUsersCount");
