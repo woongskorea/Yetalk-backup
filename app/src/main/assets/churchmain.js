@@ -99,11 +99,12 @@ function getCurrentViewingChurchNameSafe() {
 
 function isSuperAdminForOurChurch() {
     const curChurch = getCurrentViewingChurchNameSafe();
-    if (!curChurch.includes("부산제일감리교회")) return false;
+    if (!curChurch.includes("부산제일감리교회") && !curChurch.includes("예톡우리교회")) return false;
     const isMaster = sessionStorage.getItem("yetalk_admin_auth") === "true" ||
-                     localStorage.getItem("yetalk_admin_auth") === "true";
+                     localStorage.getItem("yetalk_admin_auth") === "true" ||
+                     localStorage.getItem("yetalk_super_admin_verified") === "true";
     const name = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
-    return isMaster || name === "최베드로" || name === "최웅식" || name === "최예톡";
+    return isMaster || name === "최베드로" || name === "최웅식" || name === "최예톡" || name === "총관리자";
 }
 
 function hasRegisteredPastorForChurch(churchName) {
@@ -140,7 +141,7 @@ function hasRegisteredPastorForChurch(churchName) {
 function openChurchAdminRoom() {
     const curChurch = getCurrentViewingChurchNameSafe();
     if (isSuperAdminForOurChurch()) {
-        location.href = "churchadmin.html";
+        location.href = curChurch ? ("churchadmin.html?churchName=" + encodeURIComponent(curChurch)) : "churchadmin.html";
         return;
     }
     const role = (localStorage.getItem("yetalk_church_role") || localStorage.getItem("yetalkUserRole") || "").trim();
