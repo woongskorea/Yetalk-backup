@@ -408,12 +408,17 @@ window.addEventListener("pageshow", () => {
 
 let churchSlide0Timer = null;
 function startCard0AutoSlide() {
-    if (churchSlide0Timer) clearInterval(churchSlide0Timer);
-    churchSlide0Timer = setInterval(() => {
-        const editModal = document.getElementById("cardSlideEditModal");
-        if (editModal && editModal.style.display === "flex") return;
+    if (churchSlide0Timer) clearTimeout(churchSlide0Timer);
+    const curIdx = currentSlideIndices[0] || 0;
+    const delayMs = (curIdx === 0) ? 6000 : 4500;
+    churchSlide0Timer = setTimeout(() => {
+        const editModal = document.getElementById("churchMainEditModal") || document.getElementById("cardSlideEditModal");
+        if (editModal && editModal.style.display === "flex") {
+            startCard0AutoSlide();
+            return;
+        }
         changeCardSlide(0, 1);
-    }, 4000);
+    }, delayMs);
 }
 
 function extractYoutubeVideoId(url) {
