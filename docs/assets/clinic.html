@@ -1279,6 +1279,20 @@
          ======================================================== -->
     <section class="favorite-clinic-banner-section" style="margin-top:0;">
         <div class="favorite-clinic-list-panel" id="favoriteClinicListPanel" style="display:block; margin-top:4px;">
+            <!-- 🌟 [사용자 요청] 단골의원명 검색을 맨 위(한 칸 위)로 올리고 강조하여 누구나 한 번 쳐보도록 유도 -->
+            <div style="background:linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%); border:2px solid #0284c7; border-radius:14px; padding:10px 10px 11px 10px; margin:2px 0 10px 0; box-shadow:0 3px 10px rgba(2,132,199,0.12);">
+                <div style="font-size:13px; font-weight:950; color:#0369a1; margin-bottom:6px; display:flex; align-items:center; gap:5px;">
+                    <span>🔍</span><span>다니시는 단골의원을 검색해 보세요!</span>
+                </div>
+                <div style="display:flex; gap:6px; align-items:center;">
+                    <input type="text" id="inpQuickClinicSearch" placeholder="단골의원명 입력 (예: 서울내과, 미소치과)" oninput="currentClinicSearchQuery = this.value; renderClinicCards();" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchOrRegisterCustomClinic(); }" style="flex:1; height:42px; border:1.8px solid #0284c7; border-radius:10px; padding:0 12px; font-size:14px; font-weight:850; color:#0f172a; background:#ffffff; outline:none; min-width:0;">
+                    <button type="button" onclick="searchOrRegisterCustomClinic()" style="height:42px; padding:0 18px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0; box-shadow:0 2px 6px rgba(37,99,235,0.28);">확인</button>
+                </div>
+            </div>
+
+            <!-- 🌟 [사용자 요청] 미등록 의원 검색 시 가상의원 안내 + 가상 홈페이지 보기 + 구글 검색 결과 연동 영역 -->
+            <div id="clinicVirtualSearchResultBox" style="display:none; background:#ffffff; border:2px solid #f59e0b; border-radius:14px; padding:12px; margin-bottom:10px; box-shadow:0 4px 12px rgba(245,158,11,0.14);"></div>
+
             <div class="view-mode-tabs-clean">
                 <button type="button" class="btn-clean-tab active" id="tabViewList" onclick="switchClinicViewMode('list')">
                     단골의원보기
@@ -1298,12 +1312,6 @@
                 <button type="button" class="dept-chip" onclick="filterByDept('기타전문과목')">기타전문과목</button>
                 <button type="button" class="dept-chip" onclick="filterByDept('치과')">치과</button>
                 <button type="button" class="dept-chip" onclick="filterByDept('한의원')">한의원</button>
-            </div>
-
-            <!-- 🌟 [사용자 요청] 가로 꽉 찬 단골의원명 입력 + 확인 (있는지 확인 및 내 단골 등록) -->
-            <div style="display:flex; gap:6px; align-items:center; margin:8px 0 10px 0;">
-                <input type="text" id="inpQuickClinicSearch" placeholder="단골의원명 입력 (없으면 내 단골 등록)" oninput="currentClinicSearchQuery = this.value; renderClinicCards();" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchOrRegisterCustomClinic(); }" style="flex:1; height:42px; border:1.8px solid #0284c7; border-radius:10px; padding:0 12px; font-size:14px; font-weight:850; color:#0f172a; background:#ffffff; outline:none; min-width:0;">
-                <button type="button" onclick="searchOrRegisterCustomClinic()" style="height:42px; padding:0 18px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">확인</button>
             </div>
 
             <!-- 정렬 규칙 적용된 의원 카드 리스트 (내 단골의원 최상단) -->
@@ -2147,19 +2155,22 @@
         const inp = document.getElementById("inpQuickClinicSearch");
         if (!inp) return;
         const raw = (inp.value || "").trim();
+        const resBox = document.getElementById("clinicVirtualSearchResultBox");
         if (!raw) {
             currentClinicSearchQuery = "";
+            if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
             renderClinicCards();
-            showToast("의원명을 입력하시면 검색하거나 바로 개설해 드립니다.");
+            showToast("의원명을 입력하시면 검색하거나 가상 홈페이지 및 구글 검색 결과를 보실 수 있습니다.");
             return;
         }
 
         const norm = raw.replace(/\s+/g, "").toLowerCase();
         const all = getAllClinics();
-        const exact = all.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm);
-        const partial = all.filter(c => (c.name || "").replace(/\s+/g, "").toLowerCase().includes(norm));
+        const exact = all.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm && c.ownerClaimed !== false);
+        const partial = all.filter(c => (c.name || "").replace(/\s+/g, "").toLowerCase().includes(norm) && c.ownerClaimed !== false);
 
         if (exact) {
+            if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
             currentClinicSearchQuery = raw;
             const favs = getFavoriteClinics();
             if (!favs.includes(exact.id)) {
@@ -2172,43 +2183,81 @@
         }
 
         if (partial.length > 0) {
+            if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
             currentClinicSearchQuery = raw;
             renderClinicCards();
             showToast(`🔍 '${raw}' 검색 결과 ${partial.length}건을 찾았습니다.`);
             return;
         }
 
-        // 없는 의원이면 자동 개설 (미리 등록한 환자는 의원앱 구경용 준회원 자격만 부여)
-        const newClinic = {
-            id: "custom_" + Date.now(),
-            name: raw,
-            dept: "단골의원",
-            desc: "환자 선등록 의원 · 원장님 개설 시 운영권 자동 이관",
-            isRegularMember: false,
-            ownerClaimed: false,
-            registeredByPatient: true,
-            createdAt: new Date().toISOString()
-        };
+        // 미등록 의원: 가상의원 등록 + 가상 홈페이지 보기 버튼 + 구글 검색 결과 바로 표시
         const custom = getCustomClinics();
-        custom.unshift(newClinic);
-        saveCustomClinics(custom);
+        let targetClinic = custom.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm);
+        if (!targetClinic) {
+            targetClinic = {
+                id: "custom_" + Date.now(),
+                name: raw,
+                dept: "단골의원",
+                desc: "실제 예약되지 않는 미완성 가상의 의원입니다.",
+                isRegularMember: false,
+                ownerClaimed: false,
+                registeredByPatient: true,
+                createdAt: new Date().toISOString()
+            };
+            custom.unshift(targetClinic);
+            saveCustomClinics(custom);
+        }
 
         const favs = getFavoriteClinics();
-        if (!favs.includes(newClinic.id)) {
-            favs.unshift(newClinic.id);
+        if (!favs.includes(targetClinic.id)) {
+            favs.unshift(targetClinic.id);
             saveFavoriteClinics(favs);
         }
         if (!localStorage.getItem("yetalk_clinic_member_role")) {
             localStorage.setItem("yetalk_clinic_member_role", "준회원");
             initClinicHeaderUI();
-        if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
+            if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
         }
         currentClinicSearchQuery = "";
-        inp.value = "";
         renderClinicCards();
         renderMainQuickFavoriteTabs();
-        showToast(`🏥 [${raw}] 의원이 자동 개설되었습니다! (구경용 준회원 자격 부여 · 원장님 개설 시 운영권 이관)`);
-        openClinicReserveFullscreen(newClinic.id, newClinic.name);
+
+        const safeName = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const virtualUrl = "doctormain.html?clinic=" + encodeURIComponent(raw) + "&virtual_preview=1";
+        const googleSearchUrl = "https://www.google.com/search?q=" + encodeURIComponent(raw + " 의원");
+        const googleEmbedUrl = "https://www.google.com/search?igu=1&q=" + encodeURIComponent(raw + " 의원");
+
+        if (resBox) {
+            resBox.style.display = "block";
+            resBox.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:8px;">
+                    <div>
+                        <div style="font-size:15.5px; font-weight:950; color:#0f172a;">🏥 ${safeName}</div>
+                        <div style="font-size:12.5px; font-weight:900; color:#b45309; background:#fef3c7; border:1px solid #fcd34d; border-radius:8px; padding:5px 9px; margin-top:5px; line-height:1.45;">
+                            ⚠️ 실제 예약되지 않는 미완성 가상의 의원입니다.
+                        </div>
+                    </div>
+                    <button type="button" onclick="document.getElementById('clinicVirtualSearchResultBox').style.display='none';" style="background:none; border:none; font-size:18px; font-weight:900; color:#64748b; cursor:pointer; padding:2px;">✕</button>
+                </div>
+                <div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:10px;">
+                    <button type="button" onclick="location.href='${virtualUrl}'" style="flex:1; min-width:140px; height:40px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; box-shadow:0 2px 8px rgba(37,99,235,0.25);">
+                        🏥 가상 홈페이지 보기 (의원가기)
+                    </button>
+                    <button type="button" onclick="window.open('${googleSearchUrl}', '_blank')" style="flex:1; min-width:140px; height:40px; background:#eff6ff; color:#1d4ed8; border:1.5px solid #93c5fd; border-radius:10px; font-size:13px; font-weight:950; cursor:pointer;">
+                        🔍 구글 '${safeName}' 검색 ↗
+                    </button>
+                </div>
+                <div style="border:1px solid #cbd5e1; border-radius:10px; overflow:hidden; background:#f8fafc;">
+                    <div style="padding:6px 10px; background:#f1f5f9; border-bottom:1px solid #cbd5e1; font-size:11.5px; font-weight:900; color:#334155; display:flex; justify-content:space-between; align-items:center;">
+                        <span>🌐 구글 '${safeName}' 검색 결과</span>
+                        <a href="${googleSearchUrl}" target="_blank" style="color:#1d4ed8; text-decoration:none; font-weight:950;">새창으로 크게 보기 ↗</a>
+                    </div>
+                    <iframe src="${googleEmbedUrl}" style="width:100%; height:360px; border:none; background:#ffffff;" loading="lazy"></iframe>
+                </div>
+            `;
+            resBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+        showToast("⚠️ 실제 예약되지 않는 미완성 가상의 의원입니다. 가상 홈페이지와 구글 검색 결과를 확인하세요.");
     }
 
     function getFavoriteClinics() {
