@@ -97,6 +97,15 @@ function getCurrentViewingChurchNameSafe() {
             "").trim();
 }
 
+function isMasterAdminOnly() {
+    const isMaster = sessionStorage.getItem("yetalk_admin_auth") === "true" ||
+                     localStorage.getItem("yetalk_admin_auth") === "true" ||
+                     localStorage.getItem("yetalk_super_admin_verified") === "true" ||
+                     localStorage.getItem("yetalk_master_admin_logged_in") === "true";
+    const name = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+    return isMaster || name === "최베드로" || name === "최웅식" || name === "최예톡" || name === "총관리자";
+}
+
 function isSuperAdminForOurChurch() {
     const curChurch = getCurrentViewingChurchNameSafe();
     if (!curChurch.includes("부산제일감리교회") && !curChurch.includes("예톡우리교회")) return false;
@@ -701,6 +710,7 @@ function renderChurchView() {
                         <h2 class="card-title-main" id="slide_title_${sec.id}">${sec.id === 7 ? '소모임방' : (cur.title || sec.cat)}</h2>
                         ${checkIsSubAdminOrAbove() ? `
                             <div class="card-top-admin-group">
+                                ${isMasterAdminOnly() ? `<button type="button" onclick="event.stopPropagation(); openMasterAllChurchesStyleModal();" title="총관리자 전용 · 전체 교회 홈페이지 스타일 설정" style="width:28px; height:28px; border-radius:50%; background:#ef4444; border:2px solid #ffffff; color:#ffffff; font-size:11px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(239,68,68,0.55); flex-shrink:0; padding:0;">●</button>` : ''}
                                 <button type="button" class="btn-card-admin-room" onclick="event.stopPropagation(); openChurchAdminRoom();" title="교회 관리실 이동">🏛️ 관리</button>
                                 <button type="button" class="btn-card-admin-edit" onclick="event.stopPropagation(); openCardSlideEdit(${sec.id});" title="현재 카드 슬라이드 수정">✏️ 화면수정</button>
                             </div>
@@ -1602,6 +1612,114 @@ function selectEditSlideTab(idx) {
     if (typeof updateSlideContent === "function") updateSlideContent(activeSecId, safeIdx);
     openCurrentSlideEdit();
 }
+
+function openMasterAllChurchesStyleModal() {
+    if (!isMasterAdminOnly()) return;
+    const sel = document.getElementById("selMasterTargetChurch");
+    const msgEl = document.getElementById("masterTargetSaveMsg");
+    if (msgEl) msgEl.style.display = "none";
+    if (sel) {
+        const keys = new Map();
+        const addChurchOpt = (k, label) => {
+            const clean = (label || k || "").trim();
+            if (!clean) return;
+            const norm = clean.replace(/\s+/g, "");
+            if (!keys.has(norm)) keys.set(norm, { key: k || clean, name: clean });
+        };
+        try {
+            const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+            Object.keys(cMap).forEach(k => {
+                const entry = cMap[k];
+                addChurchOpt(k, (entry && entry.name) ? entry.name : k);
+            });
+        } catch(e) {}
+        const myHome = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "").trim();
+        if (myHome) addChurchOpt(localStorage.getItem("yetalk_church_key") || myHome, myHome);
+        addChurchOpt("부산제일감리교회", "부산제일감리교회");
+        addChurchOpt("예톡우리교회", "예톡우리교회");
+
+        const curView = getCurrentViewingChurchNameSafe();
+        sel.innerHTML = Array.from(keys.values()).map(item =>
+            `<option value="${String(item.key).replace(/"/g, '&quot;')}">${item.name}</option>`
+        ).join("");
+        const matchOpt = Array.from(sel.options).find(o => o.text === curView || o.value === curView);
+        if (matchOpt) sel.value = matchOpt.value;
+    }
+    loadMasterTargetChurchStyle();
+    openModal("masterAllChurchesStyleModal");
+}
+window.openMasterAllChurchesStyleModal = openMasterAllChurchesStyleModal;
+
+function loadMasterTargetChurchStyle() {
+    const sel = document.getElementById("selMasterTargetChurch");
+    const urlInp = document.getElementById("inpMasterTargetHomepageUrl");
+    const rdYt = document.getElementById("rdMasterLinkYetalk");
+    const rdExt = document.getElementById("rdMasterLinkExternal");
+    const msgEl = document.getElementById("masterTargetSaveMsg");
+    if (msgEl) msgEl.style.display = "none";
+    if (!sel) return;
+    const key = sel.value;
+    const name = sel.options[sel.selectedIndex]?.text || key;
+    let mode = "yetalk";
+    let url = "";
+    try {
+        const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+        const entry = cMap[key] || Object.values(cMap).find(e => e && e.name === name);
+        if (entry) {
+            if (entry.linkMode) mode = entry.linkMode;
+            if (entry.homepageUrl) url = entry.homepageUrl;
+        }
+    } catch(e) {}
+    if (urlInp) urlInp.value = url;
+    if (mode === "external" && rdExt) rdExt.checked = true;
+    else if (rdYt) rdYt.checked = true;
+}
+window.loadMasterTargetChurchStyle = loadMasterTargetChurchStyle;
+
+function saveMasterTargetChurchStyle() {
+    if (!isMasterAdminOnly()) return;
+    const sel = document.getElementById("selMasterTargetChurch");
+    if (!sel) return;
+    const key = sel.value;
+    const name = sel.options[sel.selectedIndex]?.text || key;
+    const mode = document.querySelector('input[name="masterChurchLinkMode"]:checked')?.value || "yetalk";
+    let url = (document.getElementById("inpMasterTargetHomepageUrl")?.value || "").trim();
+    if (mode === "external" && !url) {
+        alert("기존 교회 홈페이지 주소를 입력해 주세요.");
+        document.getElementById("inpMasterTargetHomepageUrl")?.focus();
+        return;
+    }
+    if (url && !/^https?:\/\//i.test(url)) {
+        url = "https://" + url;
+        const inp = document.getElementById("inpMasterTargetHomepageUrl");
+        if (inp) inp.value = url;
+    }
+    try {
+        const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+        if (!cMap[key]) {
+            cMap[key] = { key: key, name: name, members: [] };
+        }
+        cMap[key].linkMode = mode;
+        cMap[key].homepageUrl = url;
+        localStorage.setItem("yetalk_registered_churches", JSON.stringify(cMap));
+
+        const curKey = localStorage.getItem("yetalk_church_key") || "";
+        const curName = localStorage.getItem("yetalk_church_name") || "";
+        if (key === curKey || name === curName) {
+            localStorage.setItem("yetalk_church_link_mode", mode);
+            localStorage.setItem("yetalk_existing_church_url", url);
+        }
+    } catch(e) {}
+    const msgEl = document.getElementById("masterTargetSaveMsg");
+    if (msgEl) {
+        msgEl.innerText = `✅ [${name}] 설정 저장 완료 (${mode === "external" ? "기존 홈페이지: " + url : "예톡 교회앱"})`;
+        msgEl.style.display = "block";
+    }
+    if (typeof showToast === "function") {
+        showToast(`✅ [${name}] 홈페이지 스타일이 저장되었습니다!`);
+    }
+}
+window.saveMasterTargetChurchStyle = saveMasterTargetChurchStyle;
 
 function openCurrentSlideEdit() {
     if (!checkIsSubAdminOrAbove()) return;
