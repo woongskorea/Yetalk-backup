@@ -6040,7 +6040,7 @@
             <!-- 🌟 찬송가 전용 번호 검색 바 (305 고정 및 추천칩 제거, 바로 숫자 입력 가능) -->
             <div class="hymn-control-bar" id="hymnControlBar" style="display:none; background:transparent; border:none; padding:6px 0; box-shadow:none;">
                 <div class="hymn-input-row" style="width:100%;">
-                    <input type="text" id="inpHymnNum" inputmode="text" class="inp-hymn-num" placeholder="번호 또는 제목/가사 (예: 305, 나 같은 죄인)" onfocus="if(this.value){this.placeholder=this.value; this.value='';}" onblur="if(!this.value){this.placeholder='번호 또는 제목/가사 (예: 305, 나 같은 죄인)';}" onkeydown="if(event.key==='Enter'){event.preventDefault(); searchHymnByInput();}" style="flex:1; height:42px; font-size:14.5px; font-weight:900;">
+                    <input type="text" id="inpHymnNum" inputmode="text" class="inp-hymn-num" placeholder="찬송가 번호·제목 또는 찬양곡 검색 (예: 305, 은혜)" onfocus="if(this.value){this.placeholder=this.value; this.value='';}" onblur="if(!this.value){this.placeholder='찬송가 번호·제목 또는 찬양곡 검색 (예: 305, 은혜)';}" onkeydown="if(event.key==='Enter'){event.preventDefault(); searchHymnByInput();}" style="flex:1; height:42px; font-size:14.5px; font-weight:900;">
                     <button type="button" class="btn-hymn-search" onclick="searchHymnByInput()" style="height:42px; padding:0 18px; font-size:14.5px; font-weight:950;">🔍 찾기</button>
                 </div>
                 <div id="hymnSearchResultsBar" style="display:none; flex-wrap:wrap; gap:6px; margin-top:6px; padding:4px 0;"></div>
@@ -11997,15 +11997,20 @@ const BIBLICAL_TIME_SLOTS = [
 
         if (matches.length === 0) {
             if (resBar) { resBar.style.display = "none"; resBar.innerHTML = ""; }
-            alert(`'${raw}'와(과) 일치하는 찬송가(제목)를 찾지 못했습니다.`);
-            inp.focus();
+            searchPraiseSongWithGoogleAndYoutube(raw);
+            inp.value = "";
+            inp.placeholder = `${raw} (새 검색 입력)`;
+            inp.blur();
             return;
         }
 
         if (resBar) {
+            const safeRawEsc = raw.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+            const safeRawHtml = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
             resBar.innerHTML = matches.map(m =>
                 `<button type="button" onclick="displayHymn(${m.num}, true); document.getElementById('hymnSearchResultsBar').style.display='none';" style="background:#f5f3ff; color:#5b21b6; border:1px solid #c4b5fd; border-radius:999px; padding:5px 10px; font-size:12px; font-weight:900; cursor:pointer;">${m.num}장 ${m.title}</button>`
-            ).join("");
+            ).join("") +
+            `<button type="button" onclick="searchPraiseSongWithGoogleAndYoutube('${safeRawEsc}'); document.getElementById('hymnSearchResultsBar').style.display='none';" style="background:#fef3c7; color:#92400e; border:1px solid #f59e0b; border-radius:999px; padding:5px 10px; font-size:12px; font-weight:950; cursor:pointer;">🎵 '${safeRawHtml}' 찬양곡 가사·유튜브 찾기</button>`;
             resBar.style.display = "flex";
         }
         displayHymn(matches[0].num, true);
@@ -12013,6 +12018,50 @@ const BIBLICAL_TIME_SLOTS = [
         inp.placeholder = `${matches[0].num}장 ${matches[0].title} (새 검색 입력)`;
         inp.blur();
     }
+
+    function searchPraiseSongWithGoogleAndYoutube(rawQuery) {
+        const cleanQ = String(rawQuery || "").replace(/\s+/g, " ").trim();
+        if (!cleanQ) return;
+        const safeQ = cleanQ.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const googleLyricsEmbedUrl = "https://www.google.com/search?igu=1&q=" + encodeURIComponent(cleanQ + " 찬양 가사");
+        const googleLyricsOpenUrl = "https://www.google.com/search?q=" + encodeURIComponent(cleanQ + " 찬양 가사");
+        const ytSearchEmbedUrl = "https://www.youtube.com/embed?listType=search&list=" + encodeURIComponent(cleanQ + " 찬양") + "&playsinline=1";
+        const ytOpenUrl = "https://www.youtube.com/results?search_query=" + encodeURIComponent(cleanQ + " 찬양");
+
+        const contentEl = document.getElementById("bbrContentBody");
+        if (contentEl) {
+            contentEl.innerHTML = `
+                <div style="background:#faf5ff; border:1.5px solid #d8b4fe; border-radius:14px; padding:14px 12px; margin-bottom:10px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                        <div style="font-size:17px; font-weight:950; color:#6b21a8; word-break:keep-all;">🎵 ${safeQ}</div>
+                        <button type="button" onclick="window.open('${googleLyricsOpenUrl}', '_blank')" style="background:#eff6ff; border:1px solid #60a5fa; color:#1d4ed8; border-radius:8px; padding:5px 9px; font-size:12px; font-weight:900; cursor:pointer; white-space:nowrap; flex-shrink:0;">가사 새창 ↗</button>
+                    </div>
+                    <div style="font-size:12px; font-weight:800; color:#475569; margin-bottom:6px;">📜 구글 찬양 가사 검색 결과</div>
+                    <iframe src="${googleLyricsEmbedUrl}" style="width:100%; height:280px; border:1px solid #cbd5e1; border-radius:10px; background:#ffffff; display:block;" loading="lazy"></iframe>
+                </div>
+                <div style="background:#ffffff; border:1.5px solid #e2e8f0; border-radius:14px; padding:12px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+                        <div style="font-size:14px; font-weight:950; color:#0f172a;">📺 '${safeQ}' 찬양 유튜브 영상</div>
+                        <button type="button" onclick="window.open('${ytOpenUrl}', '_blank')" style="background:#fff1f2; border:1px solid #fda4af; color:#dc2626; border-radius:8px; padding:5px 9px; font-size:12px; font-weight:900; cursor:pointer; white-space:nowrap; flex-shrink:0;">유튜브 앱 ↗</button>
+                    </div>
+                    <div style="width:100%; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:#000000;">
+                        <iframe src="${ytSearchEmbedUrl}" style="width:100%; height:100%; border:none; display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                    </div>
+                </div>
+            `;
+        }
+        const inlineVideo = document.getElementById("hymnInlineVideoSection");
+        if (inlineVideo) inlineVideo.style.display = "none";
+        const metaRow = document.getElementById("bbrBottomMetaRow");
+        if (metaRow) metaRow.style.display = "none";
+        const ytWrap = document.getElementById("hymnYtDirectLinkWrap");
+        if (ytWrap) ytWrap.style.display = "none";
+        const bottomNavBar = document.querySelector(".bible-bottom-nav-bar");
+        if (bottomNavBar) bottomNavBar.style.display = "none";
+        const headerBookEl = document.getElementById("bbrCurrentBookTitle");
+        if (headerBookEl) headerBookEl.innerText = `🎵 ${cleanQ}`;
+    }
+    window.searchPraiseSongWithGoogleAndYoutube = searchPraiseSongWithGoogleAndYoutube;
 
     function playHymnYouTube(num, encodedTitle) {
         const title = decodeURIComponent(encodedTitle || "");
