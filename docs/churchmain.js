@@ -97,6 +97,18 @@ function getCurrentViewingChurchNameSafe() {
             "").trim();
 }
 
+(function sanitizeLeftoverAdminAuth() {
+    try {
+        const uName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+        const isExplicitMaster = (localStorage.getItem("yetalk_super_admin_verified") === "true") ||
+            uName.includes("최베드로") || uName.includes("최웅식") || uName.includes("최용식") || uName === "총관리자";
+        if (!isExplicitMaster) {
+            localStorage.removeItem("yetalk_admin_auth");
+            localStorage.removeItem("yetalk_is_admin");
+        }
+    } catch(e) {}
+})();
+
 function isMasterAdminOnly() {
     const isMaster = sessionStorage.getItem("yetalk_admin_auth") === "true" ||
                      localStorage.getItem("yetalk_admin_auth") === "true" ||
