@@ -11387,11 +11387,16 @@ const BIBLICAL_TIME_SLOTS = [
 
     window.copyBibleStudyBox = function(btn) {
         try {
-            const box = btn ? btn.closest(".bible-easy-context-box, .bible-orig-study-box") : null;
-            if (!box) return;
-            const clone = box.cloneNode(true);
-            clone.querySelectorAll("button").forEach(b => b.remove());
-            const text = (clone.innerText || clone.textContent || "").trim();
+            const bodyEl = btn ? btn.closest(".bible-verse-body") : null;
+            const targets = bodyEl
+                ? Array.from(bodyEl.querySelectorAll(".bible-orig-study-box, .bible-easy-context-box"))
+                : [btn ? btn.closest(".bible-easy-context-box, .bible-orig-study-box") : null].filter(Boolean);
+            const parts = targets.map(box => {
+                const clone = box.cloneNode(true);
+                clone.querySelectorAll("button").forEach(b => b.remove());
+                return (clone.innerText || clone.textContent || "").trim();
+            }).filter(Boolean);
+            const text = parts.join("\n\n");
             if (!text) return;
             if (window.AndroidBridge && window.AndroidBridge.copyToClipboard) {
                 window.AndroidBridge.copyToClipboard(text);
@@ -11406,7 +11411,7 @@ const BIBLICAL_TIME_SLOTS = [
                 try { document.execCommand("copy"); } catch(e) {}
                 document.body.removeChild(ta);
             }
-            if (typeof showBibleToast === "function") showBibleToast("📋 본문 풀이가 복사되었습니다!");
+            if (typeof showBibleToast === "function") showBibleToast("📋 핵심 원어 + 쉬운 본문 풀이가 복사되었습니다!");
             if (btn) {
                 const prev = btn.innerText;
                 btn.innerText = "✅ 복사됨";
