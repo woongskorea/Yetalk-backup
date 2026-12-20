@@ -11385,6 +11385,36 @@ const BIBLICAL_TIME_SLOTS = [
         return notes.join("<br>");
     }
 
+    window.copyBibleStudyBox = function(btn) {
+        try {
+            const box = btn ? btn.closest(".bible-easy-context-box, .bible-orig-study-box") : null;
+            if (!box) return;
+            const clone = box.cloneNode(true);
+            clone.querySelectorAll("button").forEach(b => b.remove());
+            const text = (clone.innerText || clone.textContent || "").trim();
+            if (!text) return;
+            if (window.AndroidBridge && window.AndroidBridge.copyToClipboard) {
+                window.AndroidBridge.copyToClipboard(text);
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).catch(() => {});
+            } else {
+                const ta = document.createElement("textarea");
+                ta.value = text;
+                ta.style.cssText = "position:fixed; left:-9999px; opacity:0;";
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand("copy"); } catch(e) {}
+                document.body.removeChild(ta);
+            }
+            if (typeof showBibleToast === "function") showBibleToast("📋 본문 풀이가 복사되었습니다!");
+            if (btn) {
+                const prev = btn.innerText;
+                btn.innerText = "✅ 복사됨";
+                setTimeout(() => { btn.innerText = prev; }, 1500);
+            }
+        } catch(e) {}
+    };
+
     function applyKjvToVerseElement(el, verseKey) {
         if (!el || !verseKey) return;
         const p = parseVerseKey(verseKey);
@@ -11401,14 +11431,15 @@ const BIBLICAL_TIME_SLOTS = [
         const origNotesHtml = getVerseOriginalWordNotes(p.book, p.ch, p.verse, origPlain);
 
         const origStudyBlock = origNotesHtml
-            ? `<div class="bible-orig-study-box" style="margin-top:6px; padding:6px 9px; background:#f0fdf4; border-left:3px solid #10b981; border-radius:6px; font-size:13px; color:#065f46; line-height:1.55; font-weight:700;"><span style="font-weight:900; color:#047857;">💎 핵심 원어:</span><br>${origNotesHtml}</div>`
+            ? `<div class="bible-orig-study-box" style="margin-top:6px; padding:6px 9px; background:#f0fdf4; border-left:3px solid #10b981; border-radius:6px; font-size:13px; color:#065f46; line-height:1.55; font-weight:700;"><div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><span style="font-weight:900; color:#047857;">💎 핵심 원어:</span><button type="button" onclick="event.stopPropagation(); copyBibleStudyBox(this);" style="background:#dcfce7; border:1px solid #86efac; color:#065f46; border-radius:6px; padding:2px 7px; font-size:11px; font-weight:900; cursor:pointer; flex-shrink:0;">📋 복사</button></div>${origNotesHtml}</div>`
             : "";
 
         let easyContextBlock = "";
+        const copyEasyBtn = `<button type="button" onclick="event.stopPropagation(); copyBibleStudyBox(this);" style="background:#fef3c7; border:1px solid #fcd34d; color:#92400e; border-radius:6px; padding:2px 7px; font-size:11px; font-weight:900; cursor:pointer; flex-shrink:0;">📋 복사</button>`;
         if (typeof window.getBiblePassageEasyNote === "function") {
             const ctx = window.getBiblePassageEasyNote(p.book, p.ch, p.verse);
             if (ctx && ctx.note) {
-                easyContextBlock = `<div class="bible-easy-context-box" style="margin-top:6px; padding:6px 9px; background:#fffbeb; border-left:3px solid #f59e0b; border-radius:6px; font-size:13px; color:#78350f; line-height:1.55; font-weight:700;"><span style="font-weight:950; color:#b45309;">📖 쉬운 본문 풀이 (${ctx.label}):</span><br>${ctx.note}</div>`;
+                easyContextBlock = `<div class="bible-easy-context-box" style="margin-top:6px; padding:6px 9px; background:#fffbeb; border-left:3px solid #f59e0b; border-radius:6px; font-size:13px; color:#78350f; line-height:1.55; font-weight:700;"><div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#b45309;">📖 쉬운 본문 풀이 (${ctx.label}):</span>${copyEasyBtn}</div>${ctx.note}</div>`;
             }
             if (typeof window.loadBookCommentary === "function" && window.BIBLE_BOOK_CODES && !window.BIBLE_CHAPTER_COMMENTARY[window.BIBLE_BOOK_CODES[p.book]]) {
                 window.loadBookCommentary(p.book).then(loaded => {
@@ -11416,7 +11447,7 @@ const BIBLICAL_TIME_SLOTS = [
                     const updated = window.getBiblePassageEasyNote(p.book, p.ch, p.verse);
                     const box = el.querySelector(".bible-easy-context-box");
                     if (box && updated && updated.note) {
-                        box.innerHTML = `<span style="font-weight:950; color:#b45309;">📖 쉬운 본문 풀이 (${updated.label}):</span><br>${updated.note}`;
+                        box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#b45309;">📖 쉬운 본문 풀이 (${updated.label}):</span>${copyEasyBtn}</div>${updated.note}`;
                     }
                 });
             }
