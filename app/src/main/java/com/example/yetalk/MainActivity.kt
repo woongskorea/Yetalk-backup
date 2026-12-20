@@ -379,9 +379,14 @@ class MainActivity : AppCompatActivity() {
                 val url = request?.url ?: return null
                 val path = (url.path ?: "").lowercase()
                 val host = (url.host ?: "").lowercase()
-                // 🌟 온라인 시 HTML 및 원어 사전 JS는 yetalk.cc 서버 최신본 우선 로드 (오프라인 시 내장 assets 자동 폴백)
+                // 🌟 온라인 시 HTML, 사전/주석/교회 JS 및 성경 풀이 JSON은 yetalk.cc 서버 최신본 우선 로드 (오프라인 시 내장 assets 자동 폴백)
                 val isDynamicWebAsset = (host == "yetalk.cc" || host == "yetalk.kr") &&
-                    (path.endsWith(".html") || path.endsWith("bible_original_glossary.js") || path == "/assets/" || path == "/assets")
+                    (path.endsWith(".html") ||
+                        path.endsWith("bible_original_glossary.js") ||
+                        path.endsWith("bible_context_notes.js") ||
+                        path.endsWith("churchmain.js") ||
+                        (path.contains("/commentary/") && path.endsWith(".json")) ||
+                        path == "/assets/" || path == "/assets")
                 if (isDynamicWebAsset && isNetworkAvailable()) {
                     return null
                 }
