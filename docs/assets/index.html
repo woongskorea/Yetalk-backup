@@ -15132,6 +15132,7 @@ const BIBLICAL_TIME_SLOTS = [
         if (pw === "7777" || pw === "1234" || pw === "admin") {
             localStorage.setItem("yetalk_admin_auth", "true");
             localStorage.setItem("yetalk_is_admin", "true");
+            localStorage.setItem("yetalk_super_admin_verified", "true");
             const btn = document.getElementById("btnHeaderAdmin");
             if (btn) btn.style.display = "inline-flex";
             alert("👑 총관리자 모드가 활성화되었습니다.\n이제 내 폰에서는 관리자 버튼이 상단에 항상 표시됩니다.");
@@ -20041,11 +20042,19 @@ ${inviteUrl}`;
             cancelAutoSuiteTimer();
         } catch(e){}
 
-        // 🌟 [사용자 요청] 나에게만 보이는 관리자 버튼: 영구 인증 상태 복원 (명시적 종료 시에만 숨김)
-        if (localStorage.getItem("yetalk_admin_auth") !== "false") {
+        // 🌟 [사용자 요청] 나에게만 보이는 관리자 버튼 & 기도음악 관리: 일반 회원에게는 절대 노출 안 되도록 엄격 검증
+        const uNameAdminChk = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+        const isExplicitMaster = (localStorage.getItem("yetalk_super_admin_verified") === "true") ||
+            uNameAdminChk.includes("최베드로") || uNameAdminChk.includes("최웅식") || uNameAdminChk.includes("최용식") || uNameAdminChk === "총관리자";
+        if (isExplicitMaster) {
             localStorage.setItem("yetalk_admin_auth", "true");
             const btnAdmin = document.getElementById("btnHeaderAdmin");
             if (btnAdmin) btnAdmin.style.display = "inline-flex";
+        } else {
+            localStorage.removeItem("yetalk_admin_auth");
+            localStorage.removeItem("yetalk_is_admin");
+            const btnAdmin = document.getElementById("btnHeaderAdmin");
+            if (btnAdmin) btnAdmin.style.display = "none";
         }
 
         // 로고 롱프레스(1.2초 꾹 누름) 시 관리자 인증 연동
