@@ -11435,16 +11435,18 @@ const BIBLICAL_TIME_SLOTS = [
         const origPlain = origKrHtml.replace(/<[^>]+>/g, " ");
         const origNotesHtml = getVerseOriginalWordNotes(p.book, p.ch, p.verse, origPlain);
 
-        const origStudyBlock = origNotesHtml
-            ? `<div class="bible-orig-study-box" style="margin-top:6px; padding:6px 9px; background:#f0fdf4; border-left:3px solid #10b981; border-radius:6px; font-size:13px; color:#065f46; line-height:1.55; font-weight:700;"><div style="display:flex; justify-content:space-between; align-items:center; gap:6px;"><span style="font-weight:900; color:#047857;">💎 핵심 원어:</span><button type="button" onclick="event.stopPropagation(); copyBibleStudyBox(this);" style="background:#dcfce7; border:1px solid #86efac; color:#065f46; border-radius:6px; padding:2px 7px; font-size:11px; font-weight:900; cursor:pointer; flex-shrink:0;">📋 복사</button></div>${origNotesHtml}</div>`
+        const hasOrig = !!origNotesHtml;
+        const origStudyBlock = hasOrig
+            ? `<div class="bible-orig-study-box" style="margin:0; padding:7px 9px; background:#f0fdf4; border-left:3.5px solid #10b981; font-size:13px; color:#065f46; line-height:1.55; font-weight:700;"><div style="font-weight:900; color:#047857; margin-bottom:2px;">💎 핵심 원어:</div>${origNotesHtml}</div>`
             : "";
 
         let easyContextBlock = "";
-        const copyEasyBtn = `<button type="button" onclick="event.stopPropagation(); copyBibleStudyBox(this);" style="background:#fef3c7; border:1px solid #fcd34d; color:#92400e; border-radius:6px; padding:2px 7px; font-size:11px; font-weight:900; cursor:pointer; flex-shrink:0;">📋 복사</button>`;
+        const middleCopyBtn = `<div style="display:flex; align-items:center; justify-content:center; padding:3px 0; background:linear-gradient(180deg, #f0fdf4 0%, #fff1f2 100%); border-left:3.5px solid #ec4899;"><button type="button" onclick="event.stopPropagation(); copyBibleStudyBox(this);" style="background:#ffffff; border:1px solid #cbd5e1; color:#334155; border-radius:999px; padding:2px 12px; font-size:11.5px; font-weight:950; cursor:pointer; box-shadow:0 1px 3px rgba(15,23,42,0.08);">📋 복사</button></div>`;
+        const soloCopyBtn = `<button type="button" onclick="event.stopPropagation(); copyBibleStudyBox(this);" style="background:#ffffff; border:1px solid #fbcfe8; color:#be185d; border-radius:999px; padding:2px 9px; font-size:11px; font-weight:900; cursor:pointer; flex-shrink:0;">📋 복사</button>`;
         if (typeof window.getBiblePassageEasyNote === "function") {
             const ctx = window.getBiblePassageEasyNote(p.book, p.ch, p.verse);
             if (ctx && ctx.note) {
-                easyContextBlock = `<div class="bible-easy-context-box" style="margin-top:6px; padding:6px 9px; background:#fffbeb; border-left:3px solid #f59e0b; border-radius:6px; font-size:13px; color:#78350f; line-height:1.55; font-weight:700;"><div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#b45309;">📖 쉬운 본문 풀이 (${ctx.label}):</span>${copyEasyBtn}</div>${ctx.note}</div>`;
+                easyContextBlock = `<div class="bible-easy-context-box" style="margin:0; padding:7px 9px; background:#fff5f7; border-left:3.5px solid #ec4899; font-size:13px; color:#831843; line-height:1.55; font-weight:700;"><div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#be185d;">📖 쉬운 본문 풀이 (${ctx.label}):</span>${hasOrig ? '' : soloCopyBtn}</div>${ctx.note}</div>`;
             }
             if (typeof window.loadBookCommentary === "function" && window.BIBLE_BOOK_CODES && !window.BIBLE_CHAPTER_COMMENTARY[window.BIBLE_BOOK_CODES[p.book]]) {
                 window.loadBookCommentary(p.book).then(loaded => {
@@ -11452,18 +11454,21 @@ const BIBLICAL_TIME_SLOTS = [
                     const updated = window.getBiblePassageEasyNote(p.book, p.ch, p.verse);
                     const box = el.querySelector(".bible-easy-context-box");
                     if (box && updated && updated.note) {
-                        box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#b45309;">📖 쉬운 본문 풀이 (${updated.label}):</span>${copyEasyBtn}</div>${updated.note}`;
+                        box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#be185d;">📖 쉬운 본문 풀이 (${updated.label}):</span>${hasOrig ? '' : soloCopyBtn}</div>${updated.note}`;
                     }
                 });
             }
         }
+        const combinedStudyBlock = (origStudyBlock || easyContextBlock)
+            ? `<div class="bible-study-unified-wrap" style="margin-top:6px; border-radius:8px; overflow:hidden;">${origStudyBlock}${(origStudyBlock && easyContextBlock) ? middleCopyBtn : ''}${easyContextBlock}</div>`
+            : "";
 
         const kjvBlock = `<div class="kjv-verse-en" style="margin-top:6px; padding-top:5px; border-top:1px dashed #bae6fd; font-family:'Segoe UI',Roboto,Helvetica,sans-serif; font-size:14.5px; color:#0369a1; font-style:italic; font-weight:600; line-height:1.55; letter-spacing:-0.1px;">📖 ${kjvText}</div>`;
 
         if (bodyEl) {
-            bodyEl.innerHTML = `${origKrHtml}${origStudyBlock}${easyContextBlock}${kjvBlock}`;
+            bodyEl.innerHTML = `${origKrHtml}${combinedStudyBlock}${kjvBlock}`;
         } else {
-            el.innerHTML = `<span class="bible-verse-num" style="font-weight:700; margin-right:5px; color:#0284c7;">${p.verse}.</span><span class="bible-verse-body">${origKrHtml}${origStudyBlock}${easyContextBlock}${kjvBlock}</span>`;
+            el.innerHTML = `<span class="bible-verse-num" style="font-weight:700; margin-right:5px; color:#0284c7;">${p.verse}.</span><span class="bible-verse-body">${origKrHtml}${combinedStudyBlock}${kjvBlock}</span>`;
         }
     }
 
