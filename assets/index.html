@@ -20648,7 +20648,8 @@ ${inviteUrl}`;
         const inpChrAddr = document.getElementById("inpRegChristianAddress");
         const inpGenAddr = document.getElementById("inpRegGenAddress");
 
-        const savedName = localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalk_user_id") || localStorage.getItem("yetalkUserName") || localStorage.getItem("yetalkUserId") || "";
+        const rawSavedName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalk_user_id") || localStorage.getItem("yetalkUserName") || localStorage.getItem("yetalkUserId") || "").trim();
+        const savedName = /^(준회원|비회원|게스트|방문자|손님|성도)$/.test(rawSavedName) ? "" : rawSavedName;
         const savedChurch = localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || "";
         const savedPastor = localStorage.getItem("yetalk_pastor_name") || "";
         const savedRole = localStorage.getItem("yetalk_church_role") || "성도";
@@ -27667,9 +27668,16 @@ window.openLiveWorshipView = openLiveWorshipView;
         const musicUrl = getActivePrayerMusicUrl(trackNum);
         const ytId = extractYouTubeVideoId(musicUrl);
 
-        if (ytId) {
+        const isIOSDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (ytId && !isIOSDevice) {
             stopBuiltinPrayerPad();
             mountAndPlayHiddenYouTubeAudio(`https://www.youtube.com/embed/${ytId}?autoplay=1&loop=1&playlist=${ytId}&enablejsapi=1&playsinline=1`);
+            isDailyRepentPlaying = true;
+            updatePrayerMusicButtonsUI();
+            if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
+        } else if (ytId && isIOSDevice) {
+            // 🌟 아이폰(iOS Safari)은 숨김 유튜브 자동재생 소리를 차단하므로 내장 Web Audio 기도음악 엔진으로 즉시 재생
+            startBuiltinPrayerPad(modeForTrack);
             isDailyRepentPlaying = true;
             updatePrayerMusicButtonsUI();
             if (typeof updateDarkPrayerModeButtonsUI === "function") updateDarkPrayerModeButtonsUI();
