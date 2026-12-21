@@ -7956,6 +7956,26 @@ function submitFullscreenInquiryReply() {
         }
     } catch(e) {}
 
+    if (!isPatientSender) {
+        try {
+            const curClinicNm = (document.getElementById("dispClinicTitle")?.innerText || localStorage.getItem("yetalkDoctorName") || "예톡의원").trim();
+            const targetName = (ci && ci.name) || (findChatTargetRecord(currentFsInquiryId)?.item?.name) || "고객";
+            let alerts = JSON.parse(localStorage.getItem("yetalk_clinic_chat_alerts_v1") || "[]");
+            if (!Array.isArray(alerts)) alerts = [];
+            alerts.unshift({
+                id: "chat_alert_" + Date.now(),
+                clinicName: curClinicNm,
+                patientName: targetName,
+                message: replyText,
+                time: timeStr,
+                date: dateStr,
+                unread: true
+            });
+            if (alerts.length > 30) alerts = alerts.slice(0, 30);
+            localStorage.setItem("yetalk_clinic_chat_alerts_v1", JSON.stringify(alerts));
+        } catch(e) {}
+    }
+
     if (textEl) {
         textEl.value = "";
         textEl.focus();
