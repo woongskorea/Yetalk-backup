@@ -10614,14 +10614,26 @@ const BIBLICAL_TIME_SLOTS = [
     function setMealBiblePace(pace) {
         const p = parseInt(pace, 10) || 1;
         const validPace = Math.max(1, Math.min(3, p));
-        localStorage.setItem('yetalk_meal_bible_pace', String(validPace));
 
         // 🌟 [사용자 요청 핵심 개선] 한끼 1장/2장/3장 바꿀 때:
         // 바꾸기 전 당일 첫 번째 성경(예: 히브리서 13장)을 오늘 기준 앵커로 고정 보존!
-        // 과거 날짜 소급 곱셈으로 7장 등으로 되돌아가지 않고, 히브리서 13장부터 통일되어 새 분량으로 진행됨!
+        // 과거 날짜 소급 곱셈으로 7장 등으로 되돌아가지 않고, 현재 진도 첫 장부터 통일되어 새 분량으로 진행됨!
+        const prevPace = getMealBiblePace();
+        const savedTongdok = (localStorage.getItem('yetalk_tongdok_book') || '').trim();
         const anchor = getTongdokAnchor();
-        setTongdokAnchor(anchor.anchorBook, anchor.anchorCh, getTodayDateStr());
-        currentUserSlotIdx = 0;
+        let keepBook = anchor.anchorBook;
+        let keepCh = anchor.anchorCh;
+        if (typeof calculate66ContinuousProgress === 'function') {
+            const curProg = calculate66ContinuousProgress(savedTongdok || anchor.anchorBook, anchor.anchorDate, prevPace * 3, true);
+            if (curProg && curProg.todayChapters && curProg.todayChapters.length > 0) {
+                keepBook = curProg.todayChapters[0].book;
+                keepCh = curProg.todayChapters[0].ch;
+            }
+        }
+        localStorage.setItem('yetalk_meal_bible_pace', String(validPace));
+        localStorage.setItem('yetalk_tongdok_book', keepBook);
+        setTongdokAnchor(keepBook, keepCh, getTodayDateStr());
+        currentUserSlotIdx = (typeof getCurrentTimeSlotInfo === 'function') ? getCurrentTimeSlotInfo().slotIdx : 0;
 
         updateMealBiblePaceBtnUI();
         closeMealBiblePaceModal();
@@ -10665,8 +10677,8 @@ const BIBLICAL_TIME_SLOTS = [
         }
 
         const mealPace = (typeof getMealBiblePace === 'function') ? getMealBiblePace() : 1;
-        // 🌟 [핵심] 당일 슬롯 탐색 지원: currentUserSlotIdx가 0으로 명시되면 0번째 슬롯(당일 첫 성경) 우선
-        const effSlot = (typeof currentUserSlotIdx === 'number' && currentUserSlotIdx >= 0) ? currentUserSlotIdx : slotIdx;
+        // 🌟 현재 실제 시간대(오전 5~11 / 오후 12~17 / 저녁 18~04) 슬롯을 그대로 사용
+        const effSlot = slotIdx;
         const startIdx = effSlot * mealPace;
 
         let chapterObj = null;
@@ -14152,9 +14164,12 @@ const BIBLICAL_TIME_SLOTS = [
             currentUserTodayChList = progress.primaryTodayCh;
             window.currentUserTodayChapters = progress.todayChapters;
 
-            // 만약 날짜 경과로 책이 다음 권으로 자연 승계되었으면 통독 책도 자동 갱신
+            // 만약 날짜 경과로 책이 다음 권으로 자연 승계되었으면 통독 책 및 기준 앵커도 오늘 진도 첫 장으로 갱신
             if (progress.currentBook && progress.currentBook.name !== savedTongdok) {
                 localStorage.setItem("yetalk_tongdok_book", progress.currentBook.name);
+                if (progress.todayChapters && progress.todayChapters.length > 0 && typeof setTongdokAnchor === "function" && typeof getTodayDateStr === "function") {
+                    setTongdokAnchor(progress.todayChapters[0].book, progress.todayChapters[0].ch, getTodayDateStr());
+                }
             }
 
             // 현재 시간대(오전 / 오후 / 저녁)에 맞는 통독 장수 자동 지정
