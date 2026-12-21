@@ -2170,8 +2170,8 @@
                 <input type="text" id="inpJoinPatientName" placeholder="이름을 입력하세요" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
             </div>
             <div>
-                <label style="display:block; font-size:12.5px; font-weight:950; color:#334155; margin-bottom:4px;">휴대폰 끝 4자리 <span style="font-size:11px; color:#64748b; font-weight:700;">(선택)</span></label>
-                <input type="tel" id="inpJoinPatientPhone" maxlength="4" placeholder="끝 4자리만 입력 (예: 1234 · 선택)" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
+                <label style="display:block; font-size:12.5px; font-weight:950; color:#334155; margin-bottom:4px;">휴대폰 번호 또는 끝 4자리 <span style="font-size:11px; color:#64748b; font-weight:700;">(선택)</span></label>
+                <input type="tel" id="inpJoinPatientPhone" maxlength="13" placeholder="010-1234-5678 또는 끝 4자리 (선택)" style="width:100%; height:44px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 12px; font-size:14.5px; font-weight:750; color:#0f172a; box-sizing:border-box; outline:none;">
             </div>
             <div>
                 <label style="display:block; font-size:12.5px; font-weight:950; color:#334155; margin-bottom:4px;">생년월일 <span style="font-size:11px; color:#64748b; font-weight:700;">(6자리)</span></label>
@@ -9402,7 +9402,7 @@ function renderPcNurseLiveList(skipReload) {
         const typeBadgeBg = isCancelled ? "#fef2f2" : (isDone ? "#f8fafc" : (isArrival ? "#fef08a" : "#eff6ff"));
         const typeBadgeColor = isCancelled ? "#b91c1c" : (isDone ? "#64748b" : (isArrival ? "#854d0e" : "#1d4ed8"));
         const typeBadgeBorder = isCancelled ? "#fca5a5" : (isDone ? "#cbd5e1" : (isArrival ? "#eab308" : "#3b82f6"));
-        const typeBadgeText = isCancelled ? "❌ 취소됨" : (isDone ? "✅ 진료완료" : (isArrival ? "🟡 도착" : "📅 사전예약"));
+        const typeBadgeText = isCancelled ? "❌ 취소됨" : (isDone ? "✅ 진료완료" : (isArrival ? (item.arrivedAt ? `🟡 도착 (${escapeHtml(item.arrivedAt)})` : "🟡 도착") : "📅 사전예약"));
 
         html += `
             <div style="background:${isCancelled ? '#fef2f2' : (isDone ? '#f8fafc' : (isArrival ? '#fefce8' : '#ffffff'))}; border:1.8px solid ${isCancelled ? '#fecaca' : (isDone ? '#e2e8f0' : (isArrival ? '#eab308' : '#38bdf8'))}; border-radius:12px; padding:10px 12px; box-shadow:0 2px 6px rgba(0,0,0,0.03); opacity:${(isDone || isCancelled) ? 0.65 : 1}; margin-bottom:8px;">
@@ -9595,7 +9595,8 @@ function pushToNurseLiveList(name, type, memo, timeText, dateStr, isArrivedFlag)
                     const ex = clinicInquiryList[existingIdx];
                     ex.isArrival = true;
                     ex.status = "도착";
-                    ex.time = time24;
+                    ex.arrivedAt = time24;
+                    if (!ex.time) ex.time = time24;
                     if (memo && memo !== "내원 진료" && !String(ex.content || "").includes(memo)) {
                         ex.content = ex.content ? `${ex.content} · ${memo}` : memo;
                     }
@@ -9644,7 +9645,8 @@ function markClinicPatientArrived(id) {
     item.isArrival = true;
     item.status = "도착";
     item.isDone = false;
-    item.time = time24;
+    item.arrivedAt = time24;
+    if (!item.time) item.time = time24;
     if (typeof saveClinicInquiryList === "function") saveClinicInquiryList();
     if (typeof renderClinicInquiryList === "function") renderClinicInquiryList();
     if (typeof renderPcNurseLiveList === "function") renderPcNurseLiveList(true);
