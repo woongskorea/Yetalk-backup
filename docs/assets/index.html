@@ -10235,6 +10235,7 @@ const BIBLICAL_TIME_SLOTS = [
         localStorage.setItem('yetalk_tongdok_anchor_date', dStr);
         localStorage.setItem('yetalk_tongdok_anchor_book', b);
         localStorage.setItem('yetalk_tongdok_anchor_ch', String(c));
+        if (typeof window.pushTongdokStateToCloud === "function") window.pushTongdokStateToCloud();
     }
 
     // 🌟 [핵심] 성경 66권 연속 자동 승계 진도 계산기
@@ -11786,6 +11787,7 @@ const BIBLICAL_TIME_SLOTS = [
         if (typeof renderHomeBibleBookChips === "function") renderHomeBibleBookChips();
         if (typeof refreshBibleSuite === "function") refreshBibleSuite();
         if (typeof updateAutoTimeSlotButtonUI === "function") updateAutoTimeSlotButtonUI();
+        if (typeof window.pushTongdokStateToCloud === "function") window.pushTongdokStateToCloud();
         if (portal) {
             portal.scrollTop = savedScrollTop;
             requestAnimationFrame(() => { portal.scrollTop = savedScrollTop; });
@@ -26111,6 +26113,79 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.yetalkDb = db;
     window.yetalkFs = { doc, getDoc, setDoc, onSnapshot, serverTimestamp };
     console.log("Yetalk Index Firebase Firestore module initialized.");
+
+    // 🌟 [사용자 요청] 컴퓨터 ↔ 핸드폰 성경 통독 진도 실시간 클라우드 동기화
+    window.getYetalkTongdokSyncKey = function() {
+        const name = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
+        if (!name || /^(준회원|비회원|게스트|방문자|손님|성도)$/.test(name)) return "";
+        const church = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "").trim();
+        return ("tongdok_" + name + (church ? "_" + church : "")).replace(/[^a-zA-Z0-9가-힣_]/g, "_");
+    };
+
+    window.pushTongdokStateToCloud = async function() {
+        try {
+            const syncKey = window.getYetalkTongdokSyncKey();
+            if (!syncKey) return;
+            const nowTs = Date.now();
+            localStorage.setItem("yetalk_tongdok_updated_at", String(nowTs));
+            const payload = {
+                active: localStorage.getItem("yetalk_tongdok_active") || "true",
+                book: localStorage.getItem("yetalk_tongdok_book") || "",
+                startDate: localStorage.getItem("yetalk_tongdok_start_date") || "",
+                baseCh: localStorage.getItem("yetalk_tongdok_base_ch") || "1",
+                anchorDate: localStorage.getItem("yetalk_tongdok_anchor_date") || "",
+                anchorBook: localStorage.getItem("yetalk_tongdok_anchor_book") || "",
+                anchorCh: localStorage.getItem("yetalk_tongdok_anchor_ch") || "1",
+                curBook: localStorage.getItem("yetalk_user_bible_book") || (typeof currentUserBibleBook !== "undefined" ? currentUserBibleBook : ""),
+                curCh: localStorage.getItem("yetalk_user_bible_ch") || (typeof currentUserBibleCh !== "undefined" ? String(currentUserBibleCh) : "1"),
+                mealPace: localStorage.getItem("yetalk_meal_bible_pace") || "1",
+                updatedAt: nowTs
+            };
+            await setDoc(doc(db, "yetalk_user_tongdok", syncKey), payload, { merge: true });
+        } catch(e) {}
+    };
+
+    (function startTongdokCloudSync() {
+        try {
+            const syncKey = window.getYetalkTongdokSyncKey();
+            if (!syncKey) return;
+            const ref = doc(db, "yetalk_user_tongdok", syncKey);
+            let pushedInitial = false;
+            onSnapshot(ref, (snap) => {
+                if (!snap || !snap.exists()) {
+                    if (!pushedInitial && (localStorage.getItem("yetalk_tongdok_book") || "").trim()) {
+                        pushedInitial = true;
+                        window.pushTongdokStateToCloud();
+                    }
+                    return;
+                }
+                const d = snap.data() || {};
+                const remoteTs = Number(d.updatedAt || 0);
+                const localTs = Number(localStorage.getItem("yetalk_tongdok_updated_at") || "0");
+                if (remoteTs > localTs) {
+                    localStorage.setItem("yetalk_tongdok_updated_at", String(remoteTs));
+                    if (d.active !== undefined) localStorage.setItem("yetalk_tongdok_active", String(d.active));
+                    if (d.book) localStorage.setItem("yetalk_tongdok_book", d.book);
+                    else if (d.active === "false") localStorage.removeItem("yetalk_tongdok_book");
+                    if (d.startDate) localStorage.setItem("yetalk_tongdok_start_date", d.startDate);
+                    if (d.baseCh) localStorage.setItem("yetalk_tongdok_base_ch", String(d.baseCh));
+                    if (d.anchorDate) localStorage.setItem("yetalk_tongdok_anchor_date", d.anchorDate);
+                    if (d.anchorBook) localStorage.setItem("yetalk_tongdok_anchor_book", d.anchorBook);
+                    if (d.anchorCh) localStorage.setItem("yetalk_tongdok_anchor_ch", String(d.anchorCh));
+                    if (d.mealPace) localStorage.setItem("yetalk_meal_bible_pace", String(d.mealPace));
+                    if (d.curBook) localStorage.setItem("yetalk_user_bible_book", d.curBook);
+                    if (d.curCh) localStorage.setItem("yetalk_user_bible_ch", String(d.curCh));
+                    if (typeof updateMealBiblePaceBtnUI === "function") updateMealBiblePaceBtnUI();
+                    if (typeof renderHomeBibleBookChips === "function") renderHomeBibleBookChips();
+                    if (typeof refreshBibleSuiteAndHome === "function") refreshBibleSuiteAndHome();
+                    else if (typeof refreshBibleSuite === "function") refreshBibleSuite();
+                } else if (remoteTs === 0 && !pushedInitial) {
+                    pushedInitial = true;
+                    window.pushTongdokStateToCloud();
+                }
+            });
+        } catch(e) {}
+    })();
 
     // 🌟 오늘 하루 조회수 + 순수 방문자수 집계 (회원가입 안 한 비회원 포함)
     (async () => {
