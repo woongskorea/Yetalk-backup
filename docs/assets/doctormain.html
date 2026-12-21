@@ -7044,7 +7044,7 @@ function loadClinicInquiryList() {
         ];
         const existingNonModel = clinicInquiryList.filter(x => !String(x.id || "").startsWith("model_live_"));
         clinicInquiryList = [...modelSamples, ...existingNonModel];
-        saveClinicInquiryList();
+        saveClinicInquiryList(true);
     }
 }
 
@@ -7449,11 +7449,16 @@ function renderClinicInquiryList() {
         return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
     })();
 
-    // 🌟 [사용자 요청] 예약·접수 날짜별 구분 정렬 (날짜순 -> 시간순)
+    // 🌟 [사용자 요청] 오늘·다가오는 날짜가 맨 위(오늘->내일->모레), 과거 날짜는 아래로 정렬
     const sortedInquiries = [...clinicInquiryList].sort((a, b) => {
         const dA = getInquiryDateKey(a);
         const dB = getInquiryDateKey(b);
-        if (dA !== dB) return dA.localeCompare(dB);
+        if (dA !== dB) {
+            const aUpcoming = dA >= todayKey;
+            const bUpcoming = dB >= todayKey;
+            if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1;
+            return aUpcoming ? dA.localeCompare(dB) : dB.localeCompare(dA);
+        }
         const tA = parseTimeForSort(a.time || a.date);
         const tB = parseTimeForSort(b.time || b.date);
         return tA - tB;
@@ -9578,6 +9583,28 @@ function pushToNurseLiveList(name, type, memo, timeText, dateStr, isArrivedFlag)
             const dNow = new Date();
             const todayIso = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, "0")}-${String(dNow.getDate()).padStart(2, "0")}`;
             const time24 = `${String(dNow.getHours()).padStart(2, "0")}:${String(dNow.getMinutes()).padStart(2, "0")}`;
+            // 🌟 기존 당일 예약 환자가 일찍/제시간에 도착한 경우 중복 카드 대신 기존 예약을 '도착' 상태로 전환
+            if (isArrivedFlag && name) {
+                const cleanNm = String(name).trim();
+                const existingIdx = clinicInquiryList.findIndex(x =>
+                    !x.isDone && !x.isCancelled && x.status !== "취소" && x.status !== "완료" &&
+                    String(x.name || "").trim() === cleanNm &&
+                    String(x.date || todayIso).startsWith(todayIso)
+                );
+                if (existingIdx >= 0) {
+                    const ex = clinicInquiryList[existingIdx];
+                    ex.isArrival = true;
+                    ex.status = "도착";
+                    ex.time = time24;
+                    if (memo && memo !== "내원 진료" && !String(ex.content || "").includes(memo)) {
+                        ex.content = ex.content ? `${ex.content} · ${memo}` : memo;
+                    }
+                    if (typeof saveClinicInquiryList === "function") saveClinicInquiryList();
+                    if (typeof renderClinicInquiryList === "function") renderClinicInquiryList();
+                    if (typeof renderPcNurseLiveList === "function") renderPcNurseLiveList(true);
+                    return ex.id;
+                }
+            }
             const liveId = "live_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
             clinicInquiryList.unshift({
                 id: liveId,
@@ -9911,6 +9938,12 @@ function openStaffChatFromMenu() {
     }
 }
 window.handleAppBackPress = function() {
+    const fsChatModal = document.getElementById("modalFullscreenInquiryReply");
+    if (fsChatModal && (fsChatModal.style.display === "flex" || fsChatModal.classList.contains("open"))) {
+        if (typeof closeFullscreenInquiryReply === "function") closeFullscreenInquiryReply();
+        else { fsChatModal.style.display = "none"; fsChatModal.classList.remove("open"); }
+        return true;
+    }
     const talkView = document.getElementById("viewDetailClinicChat");
     if (talkView && talkView.style.display !== "none" && talkView.classList.contains("active")) {
         if (typeof closeDetailView === "function") closeDetailView("viewDetailClinicChat");
@@ -9932,6 +9965,13 @@ window.handleAppBackPress = function() {
     }
     if (typeof currentSectionKey !== "undefined" && currentSectionKey !== "home") {
         switchDoctorSection("home");
+        return true;
+    }
+    // 🌟 마지막 화면은 해당 병원 예약·접수 첫 화면이므로 한 번 뒤로가기로 예톡의원홈으로 바로 나가지 않음
+    const nowMs = Date.now();
+    if (!window._lastDocHomeBackAt || (nowMs - window._lastDocHomeBackAt) > 2000) {
+        window._lastDocHomeBackAt = nowMs;
+        if (typeof showToast === "function") showToast("현재 병원 예약·접수 첫 화면입니다. (한 번 더 누르면 예톡의원홈 이동)");
         return true;
     }
     window._navigatingToClinicHome = true;
@@ -10157,7 +10197,11 @@ window.addEventListener("load", () => {
 
     const clinicTabSessionId = "tab_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
     function getClinicCloudKey() {
-        const name = (localStorage.getItem("yetalkDoctorName") || "부산예톡의원").replace(/[^a-zA-Z0-9가-힣]/g, '');
+        let rawName = "";
+        try { rawName = new URLSearchParams(window.location.search).get("clinic") || ""; } catch(e) {}
+        if (!rawName) rawName = (document.getElementById("dispClinicTitle")?.innerText || "").trim();
+        if (!rawName) rawName = (localStorage.getItem("yetalkDoctorName") || "부산예톡의원").trim();
+        const name = rawName.replace(/[^a-zA-Z0-9가-힣]/g, '');
         return name || "부산예톡의원";
     }
 
