@@ -327,15 +327,15 @@
                 <span style="font-size:11px; color:#059669;">비회원 방문 포함</span>
             </div>
             <div class="today-summary-grid">
-                <div class="today-stat-item">
+                <div class="today-stat-item" style="cursor:pointer;" onclick="openDirectoryList('member', true)" title="클릭하여 오늘 신규 가입 회원 보기">
                     <span>오늘 회원</span>
                     <strong id="todayMemberCount" style="color:#0284c7;">0명</strong>
                 </div>
-                <div class="today-stat-item">
+                <div class="today-stat-item" style="cursor:pointer;" onclick="openDirectoryList('church', true)" title="클릭하여 오늘 신규 등록 교회 보기">
                     <span>오늘 교회</span>
                     <strong id="todayChurchCount" style="color:#0284c7;">0곳</strong>
                 </div>
-                <div class="today-stat-item">
+                <div class="today-stat-item" style="cursor:pointer;" onclick="openDirectoryList('clinic', true)" title="클릭하여 오늘 신규 등록 의원 보기">
                     <span>오늘 의원</span>
                     <strong id="todayClinicCount" style="color:#059669;">0곳</strong>
                 </div>
@@ -1215,15 +1215,22 @@
     }
 
     let currentDirCategory = 'member';
+    let currentDirTodayOnly = false;
 
-    function openDirectoryList(category) {
+    function openDirectoryList(category, todayOnly = false) {
         currentDirCategory = category;
+        currentDirTodayOnly = !!todayOnly;
         const box = document.getElementById("storeListBox");
         const titleEl = document.getElementById("storeListTitle");
         const iconEl = document.getElementById("dirCategoryIcon");
         const searchInput = document.getElementById("dirSearchInput");
 
-        const titles = {
+        const titles = currentDirTodayOnly ? {
+            member: "오늘 신규 가입 회원",
+            church: "오늘 신규 등록 교회",
+            clinic: "오늘 신규 등록 의원",
+            store: "오늘 신규 등록 상점"
+        } : {
             member: "전체 회원 명단",
             church: "전체 교회 명단",
             clinic: "전체 의원 명단",
@@ -1612,8 +1619,12 @@
 
         const items = getDirectoryItems(currentDirCategory);
         let filtered = items;
+        if (currentDirTodayOnly) {
+            const todayStr = getTodayDateISO();
+            filtered = filtered.filter(item => String(item.date || "").startsWith(todayStr));
+        }
         if (query) {
-            filtered = items.filter(item => {
+            filtered = filtered.filter(item => {
                 const name = (item.name || "").toLowerCase();
                 const id = (item.id || "").toLowerCase();
                 const note = (item.note || "").toLowerCase();
