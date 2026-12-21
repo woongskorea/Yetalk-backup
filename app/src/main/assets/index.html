@@ -23358,63 +23358,98 @@ https://woongskorea.github.io/Yetalk-backup/
     }
     window.checkAdminForLiveWorship = checkAdminForLiveWorship;
 
-    // 🌟 [사용자 요청] 극도로 단순화된 라이브 관리실 모달 함수들 (예톡TV 영상 3개 등록 + 준회원목록 마지막 3개 교회 등록)
+    // 🌟 [사용자 요청] 라이브 관리실 1~15번 슬롯 렌더링 (예톡 유튜브 관리실과 동일: 번호 선택 삽입 + 복사 + X)
+    function renderLiveSlotRows(containerId, inputPrefix, savedList, accentColor) {
+        const box = document.getElementById(containerId);
+        if (!box) return;
+        let html = '';
+        for (let i = 1; i <= 15; i++) {
+            const savedVal = (savedList[i - 1] || '').trim();
+            const safeEsc = savedVal.replace(/"/g, '&quot;');
+            const inpId = `${inputPrefix}${i}`;
+            html += `
+                <div style="display:flex; gap:6px; align-items:center; padding:5px 0; border-bottom:1px solid #e2e8f0;">
+                    <span style="min-width:34px; text-align:center; font-size:12px; font-weight:950; color:${accentColor}; flex-shrink:0;">${i}번</span>
+                    <input type="text" id="${inpId}" value="${safeEsc}" placeholder="${i}번 유튜브 영상 주소 입력" style="flex:1; min-width:0; height:36px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:8px; padding:0 10px; font-size:12.5px; font-weight:750; color:#0f172a; background:#f8fafc; outline:none;">
+                    <button type="button" onclick="copyLiveSlotUrl('${inpId}')" style="background:#e0f2fe; border:1px solid #bae6fd; color:#0369a1; font-size:11.5px; font-weight:900; padding:0 8px; height:34px; border-radius:8px; cursor:pointer; white-space:nowrap; flex-shrink:0;" title="주소 복사">📋 복사</button>
+                    <button type="button" onclick="var el=document.getElementById('${inpId}'); if(el){el.value=''; el.placeholder='${i}번 유튜브 영상 주소 입력';}" style="background:#fef2f2; border:1px solid #fecaca; color:#dc2626; font-size:13px; font-weight:900; width:34px; height:34px; border-radius:8px; cursor:pointer; flex-shrink:0;" title="삭제">✕</button>
+                </div>
+            `;
+        }
+        box.innerHTML = html;
+    }
+
+    function copyLiveSlotUrl(inputId) {
+        const el = document.getElementById(inputId);
+        const val = (el ? el.value : '').trim();
+        if (!val) {
+            if (typeof showBibleToast === 'function') showBibleToast('복사할 주소가 비어 있습니다.');
+            return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).then(() => {
+                if (typeof showBibleToast === 'function') showBibleToast('📋 주소가 복사되었습니다!');
+            }).catch(() => {});
+        } else if (el) {
+            el.select();
+            document.execCommand('copy');
+            if (typeof showBibleToast === 'function') showBibleToast('📋 주소가 복사되었습니다!');
+        }
+    }
+    window.copyLiveSlotUrl = copyLiveSlotUrl;
+
+    function insertLiveChannelUrl(type) {
+        const isYetalk = (type === 'yetalk');
+        const topInp = document.getElementById(isYetalk ? 'inpLiveYetalkInsertUrl' : 'inpLiveIrenInsertUrl');
+        const selEl = document.getElementById(isYetalk ? 'selLiveYetalkTargetSlot' : 'selLiveIrenTargetSlot');
+        const prefix = isYetalk ? 'inpAdminYetalkLiveUrl' : 'inpAdminIrenLiveUrl';
+        const raw = (topInp ? topInp.value : '').trim();
+        if (!raw) {
+            if (typeof showBibleToast === 'function') showBibleToast('올릴 유튜브 주소를 먼저 입력해 주세요.');
+            if (topInp) topInp.focus();
+            return;
+        }
+        const targetSlot = Math.max(1, Math.min(15, parseInt(selEl ? selEl.value : '1', 10) || 1));
+        const curSlots = [];
+        for (let i = 1; i <= 15; i++) {
+            const el = document.getElementById(prefix + i);
+            curSlots.push((el ? el.value : '').trim());
+        }
+        curSlots.splice(targetSlot - 1, 0, raw);
+        const nextSlots = curSlots.slice(0, 15);
+        for (let i = 1; i <= 15; i++) {
+            const el = document.getElementById(prefix + i);
+            if (el) el.value = nextSlots[i - 1] || '';
+        }
+        if (topInp) topInp.value = '';
+        if (isYetalk) saveAdminYetalkUrlsOnly();
+        else saveAdminIrenUrlsOnly();
+        if (typeof showBibleToast === 'function') showBibleToast(`✅ ${targetSlot}번에 올라가고 기존 영상은 한 칸씩 내려갔습니다!`);
+    }
+    window.insertLiveChannelUrl = insertLiveChannelUrl;
+
     function openAdminAddOtherChurchModal() {
         const modal = document.getElementById('modalAdminAddOtherChurches');
         
-        // 1) 예톡TV 영상 1~10번 입력 칸 동적 생성 (이런 예배와 동일 방식: 입력된 것만 주소 표시, 빈 칸은 안내문구)
-        const yetalkBox = document.getElementById('adminYetalkLiveUrlsContainer');
-        if (yetalkBox) {
-            let yetalkList = [];
-            try {
-                const rawY = localStorage.getItem('yetalk_live_yetalk_church_urls');
-                if (rawY) yetalkList = JSON.parse(rawY) || [];
-            } catch(e){}
-            if (!Array.isArray(yetalkList) || yetalkList.length === 0) {
-                const single = (localStorage.getItem('yetalk_live_yetalk_church_url') || '').trim();
-                if (single) yetalkList = [single];
-            }
-            let yHtml = '';
-            for (let i = 1; i <= 10; i++) {
-                const savedVal = (yetalkList[i - 1] || '').trim();
-                const safeEsc = savedVal.replace(/"/g, '&quot;');
-                yHtml += `
-                    <div style="display:flex; gap:6px; align-items:center;">
-                        <span style="min-width:34px; text-align:center; font-size:12px; font-weight:950; color:#1e40af; background:#eff6ff; border:1px solid #93c5fd; border-radius:7px; padding:7px 4px; flex-shrink:0;">${i}번</span>
-                        <div style="position:relative; flex:1; min-width:0;">
-                            <input type="text" id="inpAdminYetalkLiveUrl${i}" value="${safeEsc}" placeholder="${i}번 유튜브 영상 주소" style="width:100%; height:38px; box-sizing:border-box; border:1.5px solid #93c5fd; border-radius:9px; padding:0 28px 0 10px; font-size:12.5px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
-                            <button type="button" onclick="var el=document.getElementById('inpAdminYetalkLiveUrl${i}'); if(el){el.value=''; el.placeholder='${i}번 유튜브 영상 주소'; el.focus();}" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:14px; cursor:pointer;" title="지우기">✕</button>
-                        </div>
-                    </div>
-                `;
-            }
-            yetalkBox.innerHTML = yHtml;
+        // 1) 예톡TV 영상 1~15번 입력 칸 동적 생성
+        let yetalkList = [];
+        try {
+            const rawY = localStorage.getItem('yetalk_live_yetalk_church_urls');
+            if (rawY) yetalkList = JSON.parse(rawY) || [];
+        } catch(e){}
+        if (!Array.isArray(yetalkList) || yetalkList.length === 0) {
+            const single = (localStorage.getItem('yetalk_live_yetalk_church_url') || '').trim();
+            if (single) yetalkList = [single];
         }
+        renderLiveSlotRows('adminYetalkLiveUrlsContainer', 'inpAdminYetalkLiveUrl', yetalkList, '#1e40af');
 
-        // 2) 이런 예배 1~10번 입력 칸 동적 생성
-        const irenBox = document.getElementById('adminIrenLiveUrlsContainer');
-        if (irenBox) {
-            let irenList = [];
-            try {
-                const rawI = localStorage.getItem('yetalk_live_iren_urls');
-                if (rawI) irenList = JSON.parse(rawI) || [];
-            } catch(e){}
-            let html = '';
-            for (let i = 1; i <= 10; i++) {
-                const savedVal = (irenList[i - 1] || '').trim();
-                const safeEsc = savedVal.replace(/"/g, '&quot;');
-                html += `
-                    <div style="display:flex; gap:6px; align-items:center;">
-                        <span style="min-width:34px; text-align:center; font-size:12px; font-weight:950; color:#047857; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:7px; padding:7px 4px; flex-shrink:0;">${i}번</span>
-                        <div style="position:relative; flex:1; min-width:0;">
-                            <input type="text" id="inpAdminIrenLiveUrl${i}" value="${safeEsc}" placeholder="${i}번 유튜브 영상 주소" style="width:100%; height:38px; box-sizing:border-box; border:1.5px solid #a7f3d0; border-radius:9px; padding:0 28px 0 10px; font-size:12.5px; font-weight:800; color:#0f172a; background:#ffffff; outline:none;">
-                            <button type="button" onclick="var el=document.getElementById('inpAdminIrenLiveUrl${i}'); if(el){el.value=''; el.placeholder='${i}번 유튜브 영상 주소'; el.focus();}" style="position:absolute; right:6px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:#94a3b8; font-size:14px; cursor:pointer;" title="지우기">✕</button>
-                        </div>
-                    </div>
-                `;
-            }
-            irenBox.innerHTML = html;
-        }
+        // 2) 이런 예배 1~15번 입력 칸 동적 생성
+        let irenList = [];
+        try {
+            const rawI = localStorage.getItem('yetalk_live_iren_urls');
+            if (rawI) irenList = JSON.parse(rawI) || [];
+        } catch(e){}
+        renderLiveSlotRows('adminIrenLiveUrlsContainer', 'inpAdminIrenLiveUrl', irenList, '#047857');
 
         if (modal) modal.style.display = 'flex';
     }
@@ -23474,10 +23509,10 @@ https://woongskorea.github.io/Yetalk-backup/
     }
     window.closeAdminAddOtherChurchModal = closeAdminAddOtherChurchModal;
 
-    // 🌟 [사용자 요청] 예톡TV 1~10번 유튜브 주소 저장 및 전체 배포
+    // 🌟 [사용자 요청] 예톡TV 1~15번 유튜브 주소 저장 및 전체 배포
     function saveAdminYetalkUrlsOnly() {
         const list = [];
-        for (let i = 1; i <= 10; i++) {
+        for (let i = 1; i <= 15; i++) {
             const el = document.getElementById('inpAdminYetalkLiveUrl' + i);
             const val = (el ? el.value : '').trim();
             if (val) list.push(val);
@@ -23502,10 +23537,10 @@ https://woongskorea.github.io/Yetalk-backup/
     }
     window.saveAdminYetalkUrlsOnly = saveAdminYetalkUrlsOnly;
 
-    // 🌟 [사용자 요청] 이런 예배 1~10번 유튜브 주소 저장 및 전체 배포 (1번부터 10번까지 순서대로 연속 재생)
+    // 🌟 [사용자 요청] 이런 예배 1~15번 유튜브 주소 저장 및 전체 배포 (1번부터 15번까지 순서대로 연속 재생)
     function saveAdminIrenUrlsOnly() {
         const list = [];
-        for (let i = 1; i <= 10; i++) {
+        for (let i = 1; i <= 15; i++) {
             const el = document.getElementById('inpAdminIrenLiveUrl' + i);
             const val = (el ? el.value : '').trim();
             if (val) list.push(val);
@@ -29604,33 +29639,51 @@ window.openLiveWorshipView = openLiveWorshipView;
                 <button type="button" onclick="closeAdminAddOtherChurchModal()" style="background:transparent; border:none; color:#ffffff; font-size:22px; font-weight:900; cursor:pointer; line-height:1;">✕</button>
             </div>
             <div style="padding:16px; overflow-y:auto; display:flex; flex-direction:column; gap:16px;">
-                <!-- 1. 예톡TV 예배 영상 1~10번 (이런 예배와 동일 방식: 입력된 주소만 표시) -->
+                <!-- 1. 예톡TV 예배 영상 1~15번 (예톡 유튜브 관리실과 동일 방식: 번호 선택 삽입 + 복사 + X + 1~15번 순서 재생) -->
                 <div style="display:flex; flex-direction:column; gap:8px;">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <strong style="font-size:14.5px; color:#1e40af; font-weight:950;">📺 예톡TV 예배 영상 (1~10번 순서대로 연속 재생)</strong>
-                        <span style="font-size:11px; background:#dbeafe; color:#1e40af; font-weight:900; padding:2px 8px; border-radius:6px;">1→10 순환</span>
+                        <strong style="font-size:14.5px; color:#1e40af; font-weight:950;">📺 예톡TV 예배 영상 (1~15번 순서대로 연속 재생)</strong>
+                        <span style="font-size:11px; background:#dbeafe; color:#1e40af; font-weight:900; padding:2px 8px; border-radius:6px;">1→15 순환</span>
                     </div>
-                    <div id="adminYetalkLiveUrlsContainer" style="display:flex; flex-direction:column; gap:6px;">
-                        <!-- JS로 1~10번 입력 칸 동적 렌더링 -->
+                    <div style="display:flex; gap:5px; align-items:center; padding:4px 0 8px 0; border-bottom:1.5px dashed #bfdbfe;">
+                        <input type="text" id="inpLiveYetalkInsertUrl" placeholder="새 유튜브 주소를 넣고 번호를 선택해 올리세요" style="flex:1; min-width:0; height:38px; box-sizing:border-box; border:1.5px solid #2563eb; border-radius:8px; padding:0 10px; font-size:12.5px; font-weight:800; color:#0f172a; background:#eff6ff; outline:none;">
+                        <select id="selLiveYetalkTargetSlot" title="올릴 번호 선택" style="height:38px; border:1.5px solid #2563eb; border-radius:8px; padding:0 6px; font-size:12px; font-weight:950; color:#1e40af; background:#ffffff; outline:none; flex-shrink:0; cursor:pointer;">
+                            <option value="1">1번</option><option value="2">2번</option><option value="3">3번</option><option value="4">4번</option><option value="5">5번</option>
+                            <option value="6">6번</option><option value="7">7번</option><option value="8">8번</option><option value="9">9번</option><option value="10">10번</option>
+                            <option value="11">11번</option><option value="12">12번</option><option value="13">13번</option><option value="14">14번</option><option value="15">15번</option>
+                        </select>
+                        <button type="button" onclick="insertLiveChannelUrl('yetalk')" style="background:linear-gradient(135deg,#1d4ed8,#2563eb); border:none; color:#ffffff; font-size:12px; font-weight:950; padding:0 11px; height:38px; border-radius:8px; cursor:pointer; white-space:nowrap; flex-shrink:0;">⬆️ 올리기</button>
+                    </div>
+                    <div id="adminYetalkLiveUrlsContainer" style="display:flex; flex-direction:column; gap:2px;">
+                        <!-- JS로 1~15번 입력 칸 동적 렌더링 -->
                     </div>
                     <button type="button" onclick="saveAdminYetalkUrlsOnly()" style="width:100%; height:44px; margin-top:2px; background:linear-gradient(135deg, #1d4ed8, #2563eb); border:none; color:#ffffff; font-size:14px; font-weight:950; border-radius:10px; cursor:pointer; box-shadow:0 3px 8px rgba(29,78,216,0.3); display:flex; align-items:center; justify-content:center; gap:6px;">
-                        💾 예톡TV 영상 저장 (1~10번 순서대로 재생)
+                        💾 예톡TV 영상 저장 (1~15번 순서대로 재생)
                     </button>
                 </div>
 
                 <div style="height:1px; background:#e2e8f0; margin:2px 0;"></div>
 
-                <!-- 2. 이런 예배 1~10번 영상 (순서대로 끝까지 연속 반복) -->
+                <!-- 2. 이런 예배 1~15번 영상 (순서대로 끝까지 연속 반복) -->
                 <div style="display:flex; flex-direction:column; gap:8px;">
                     <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <strong style="font-size:14.5px; color:#047857; font-weight:950;">📺 이런 예배 (1~10번 순서대로 연속 재생)</strong>
-                        <span style="font-size:11px; background:#d1fae5; color:#065f46; font-weight:900; padding:2px 8px; border-radius:6px;">1→10 순환</span>
+                        <strong style="font-size:14.5px; color:#047857; font-weight:950;">📺 이런 예배 (1~15번 순서대로 연속 재생)</strong>
+                        <span style="font-size:11px; background:#d1fae5; color:#065f46; font-weight:900; padding:2px 8px; border-radius:6px;">1→15 순환</span>
                     </div>
-                    <div id="adminIrenLiveUrlsContainer" style="display:flex; flex-direction:column; gap:6px;">
-                        <!-- JS로 1~10번 입력 칸 동적 렌더링 -->
+                    <div style="display:flex; gap:5px; align-items:center; padding:4px 0 8px 0; border-bottom:1.5px dashed #a7f3d0;">
+                        <input type="text" id="inpLiveIrenInsertUrl" placeholder="새 유튜브 주소를 넣고 번호를 선택해 올리세요" style="flex:1; min-width:0; height:38px; box-sizing:border-box; border:1.5px solid #059669; border-radius:8px; padding:0 10px; font-size:12.5px; font-weight:800; color:#0f172a; background:#ecfdf5; outline:none;">
+                        <select id="selLiveIrenTargetSlot" title="올릴 번호 선택" style="height:38px; border:1.5px solid #059669; border-radius:8px; padding:0 6px; font-size:12px; font-weight:950; color:#047857; background:#ffffff; outline:none; flex-shrink:0; cursor:pointer;">
+                            <option value="1">1번</option><option value="2">2번</option><option value="3">3번</option><option value="4">4번</option><option value="5">5번</option>
+                            <option value="6">6번</option><option value="7">7번</option><option value="8">8번</option><option value="9">9번</option><option value="10">10번</option>
+                            <option value="11">11번</option><option value="12">12번</option><option value="13">13번</option><option value="14">14번</option><option value="15">15번</option>
+                        </select>
+                        <button type="button" onclick="insertLiveChannelUrl('iren')" style="background:linear-gradient(135deg,#059669,#047857); border:none; color:#ffffff; font-size:12px; font-weight:950; padding:0 11px; height:38px; border-radius:8px; cursor:pointer; white-space:nowrap; flex-shrink:0;">⬆️ 올리기</button>
+                    </div>
+                    <div id="adminIrenLiveUrlsContainer" style="display:flex; flex-direction:column; gap:2px;">
+                        <!-- JS로 1~15번 입력 칸 동적 렌더링 -->
                     </div>
                     <button type="button" onclick="saveAdminIrenUrlsOnly()" style="width:100%; height:44px; margin-top:4px; background:linear-gradient(135deg, #059669, #047857); border:none; color:#ffffff; font-size:14px; font-weight:950; border-radius:10px; cursor:pointer; box-shadow:0 3px 8px rgba(5,150,105,0.28); display:flex; align-items:center; justify-content:center; gap:6px;">
-                        💾 이런 예배 영상 저장 (1~10번 순서대로 재생)
+                        💾 이런 예배 영상 저장 (1~15번 순서대로 재생)
                     </button>
                 </div>
             </div>
