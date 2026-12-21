@@ -1012,7 +1012,7 @@ class MainActivity : AppCompatActivity() {
                     }
 
                     val churchAppBtn = android.widget.Button(this).apply {
-                        text = "예톡앱"
+                        text = "예톡홈교회"
                         textSize = 12.5f
                         setTypeface(null, android.graphics.Typeface.BOLD)
                         setTextColor(Color.parseColor("#FFFFFF"))
