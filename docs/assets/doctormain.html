@@ -4128,25 +4128,17 @@ function renderClinicMemberList(query) {
                         </span>
                         <strong style="font-size:14.5px; font-weight:950; color:#0f172a; flex-shrink:0;">${escapeHtml(m.name)}</strong>
                         ${m.note ? `<span style="font-size:11.5px; color:#64748b; font-weight:800; flex-shrink:0;">[${escapeHtml(m.note)}]</span>` : ''}
-                        ${m.isWarning ? `<span style="color:#ef4444; font-size:14px; font-weight:950; flex-shrink:0;" title="주의 고객">⚠️</span>` : ''}
                     </div>
-                    <a href="tel:${cleanPhone}" style="font-size:13px; font-weight:900; color:#0284c7; text-decoration:none; flex-shrink:0; letter-spacing:-0.2px;">
-                        📞 ${escapeHtml(m.phone || '')}
-                    </a>
+                    ${m.birth ? `<span style="font-size:12px; font-weight:850; color:#64748b; flex-shrink:0;">${escapeHtml(m.birth)}</span>` : ''}
                 </div>
 
-                <!-- 2행: 등급선택 | [⚠️ 빨강버튼] | [✉️ 문자] | [📞 통화] -->
+                <!-- 2행: 등급선택 | 💬 예톡 채팅 -->
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; padding-top:2px;">
                     <div style="display:flex; align-items:center; gap:4px; flex:1; min-width:0;">
-                        <select onchange="changeMemberGrade('${m.id}', this.value)" style="height:31px; border-radius:6px; padding:0 6px; font-size:12px; font-weight:900; cursor:pointer; outline:none; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; flex:1; max-width:130px;">
+                        <select onchange="changeMemberGrade('${m.id}', this.value)" style="height:31px; border-radius:6px; padding:0 6px; font-size:12px; font-weight:900; cursor:pointer; outline:none; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; flex:1; max-width:140px;">
                             ${selectOptions}
                         </select>
-                        <!-- 주의 글자 빼고 빨강 표시만 (⚠️) -->
-                        <button type="button" onclick="toggleMemberWarning('${m.id}')" style="height:31px; width:34px; border-radius:6px; font-size:14px; font-weight:900; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; ${m.isWarning ? 'background:#fee2e2; border:1.5px solid #ef4444; color:#dc2626; box-shadow:0 1px 4px rgba(239,68,68,0.25);' : 'background:#f8fafc; border:1px solid #cbd5e1; color:#94a3b8;'}" title="${m.isWarning ? '주의 고객 (클릭 시 해제)' : '주의 고객 체크'}">
-                            ⚠️
-                        </button>
                     </div>
-                    <!-- 삭제 버튼 빼고 문자 버튼 추가 -->
                     <div style="display:flex; align-items:center; gap:4px; flex-shrink:0;">
                         <button type="button" onclick="openDocTalkWithPatient('${escapeHtml(m.name)}')" style="height:31px; padding:0 11px; background:#fef3c7; border:1.2px solid #fde047; color:#b45309; font-size:12px; font-weight:950; border-radius:6px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:2px;" title="예톡 채팅">
                             💬 예톡 채팅
@@ -7677,7 +7669,7 @@ function ensureFullscreenInquiryReplyModal() {
     if (document.getElementById("modalFullscreenInquiryReply")) return;
     const m = document.createElement("div");
     m.id = "modalFullscreenInquiryReply";
-    m.style.cssText = "display:none; position:fixed; inset:0; z-index:100020; background:#ffffff; flex-direction:column; width:100vw; height:100dvh; box-sizing:border-box;";
+    m.style.cssText = "display:none; position:fixed; inset:0; z-index:10000020 !important; background:#ffffff; flex-direction:column; width:100vw; height:100dvh; box-sizing:border-box;";
     m.innerHTML = `
         <div style="width:100%; max-width:680px; margin:0 auto; height:100%; display:flex; flex-direction:column; background:#f1f5f9;">
             <div style="background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; padding:max(14px, calc(env(safe-area-inset-top, 0px) + 10px)) 16px 12px 16px; display:flex; justify-content:space-between; align-items:center; flex-shrink:0;">
@@ -7706,12 +7698,24 @@ function ensureFullscreenInquiryReplyModal() {
     document.body.appendChild(m);
 }
 
+function getClinicMemberChatsMap() {
+    try { return JSON.parse(localStorage.getItem("yetalk_clinic_member_chats_v1") || "{}"); } catch(e) { return {}; }
+}
+function saveClinicMemberChatsMap(map) {
+    try { localStorage.setItem("yetalk_clinic_member_chats_v1", JSON.stringify(map || {})); } catch(e) {}
+}
+
 function findChatTargetRecord(id) {
-    let item = (clinicInquiryList || []).find(x => String(x.id) === String(id));
+    const strId = String(id || "");
+    if (strId.startsWith("member_chat_")) {
+        const map = getClinicMemberChatsMap();
+        if (map[strId]) return { source: 'member_chat', item: map[strId] };
+    }
+    let item = (clinicInquiryList || []).find(x => String(x.id) === strId);
     if (item) return { source: 'clinic', item };
     const map = (typeof getDocHomeReservationsMap === "function") ? getDocHomeReservationsMap() : {};
     for (const ck of Object.keys(map)) {
-        const found = (map[ck] || []).find(r => String(r.id) === String(id));
+        const found = (map[ck] || []).find(r => String(r.id) === strId);
         if (found) return { source: 'patient', item: found, clinicKey: ck };
     }
     return null;
@@ -7890,6 +7894,18 @@ function submitFullscreenInquiryReply() {
         time: timeStr,
         date: dateStr
     };
+
+    if (String(currentFsInquiryId).startsWith("member_chat_")) {
+        const mcMap = getClinicMemberChatsMap();
+        const mc = mcMap[String(currentFsInquiryId)];
+        if (mc) {
+            if (!Array.isArray(mc.replyHistory)) mc.replyHistory = [];
+            mc.replyHistory.unshift(msgObj);
+            mc.reply = replyText;
+            mc.replyDate = dateStr;
+            saveClinicMemberChatsMap(mcMap);
+        }
+    }
 
     if (ci) {
         if (!Array.isArray(ci.replyHistory)) {
@@ -8645,10 +8661,28 @@ function setPatientResStatus(id, newStatus) {
     showToast(`환자 [${item.name}]님의 상태가 '${newStatus}'(으)로 변경되었습니다.`);
 }
 
-/* 🌟 [사용자 요청] 닥톡 환자 메신저 직결 연결 */
-function openDocTalkWithPatient(patientName, phone) {
-    showToast(`👨‍⚕️ [${patientName}] 환자분과의 닥톡 1:1 상담창을 엽니다.`);
-    openDoctorTalkWindow();
+/* 🌟 [사용자 요청] 의원 관리실·예약확인 어디서든 동일한 메모·댓글 채팅창 바로 열기 */
+function openDocTalkWithPatient(patientName) {
+    const cleanName = String(patientName || "").trim();
+    if (!cleanName) return;
+    const matched = (clinicInquiryList || []).find(x => String(x.name || "").trim() === cleanName);
+    if (matched) {
+        openInquiryFullscreenReplyModal(matched.id, 'clinic');
+        return;
+    }
+    const chatId = "member_chat_" + cleanName.replace(/\s+/g, "_");
+    const mcMap = getClinicMemberChatsMap();
+    if (!mcMap[chatId]) {
+        mcMap[chatId] = {
+            id: chatId,
+            name: cleanName,
+            date: new Date().toISOString().split('T')[0],
+            content: "",
+            replyHistory: []
+        };
+        saveClinicMemberChatsMap(mcMap);
+    }
+    openInquiryFullscreenReplyModal(chatId, 'clinic');
 }
 
 /* 🌟 [사용자 요청] PC 카카오톡 팝업 방지 -> 예톡 공지알림 모달 열기 */
