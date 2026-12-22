@@ -393,18 +393,19 @@
 
         .view-mode-tabs-clean {
             display: flex;
-            gap: 8px;
+            gap: 6px;
             margin-bottom: 12px;
         }
 
         .btn-clean-tab {
             flex: 1;
+            min-width: 0;
             background: #f1f5f9;
             border: 1.5px solid #cbd5e1;
-            font-size: 16px;
+            font-size: clamp(12.5px, 3.4vw, 15px);
             font-weight: 900;
             color: #475569;
-            padding: 8px 10px;
+            padding: 9px 4px;
             border-radius: 11px;
             cursor: pointer;
             transition: all 0.15s ease;
@@ -1276,33 +1277,17 @@
     </section>
 
     <!-- ========================================================
-         4. 나의 단골의원 예약 현황 (단골의원 예약 클릭 시 표시)
-         ======================================================== -->
-    <section class="my-clinic-reservations-section" id="sectionMyClinicReservations" style="display:none; padding:0 14px; margin:10px 0 8px 0;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; padding:0 2px;">
-            <div style="display:flex; align-items:center; gap:6px; min-width:0; flex-shrink:0;">
-                <div style="font-size:15px; font-weight:950; color:#0f172a; letter-spacing:-0.4px; white-space:nowrap;">나의 단골의원 예약 현황</div>
-                <span id="badgeMyReserveActiveCount" style="font-size:11.5px; font-weight:950; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:999px; white-space:nowrap; flex-shrink:0;">0건</span>
-            </div>
-            <button type="button" id="btnMainMyClinicGo" onclick="handleMyClinicGoClick()" style="display:none; align-items:center; gap:3px; height:28px; padding:0 9px; background:#eff6ff; border:1.5px solid #0284c7; color:#0284c7; border-radius:999px; font-size:11.5px; font-weight:950; cursor:pointer; white-space:nowrap; max-width:140px; overflow:hidden; text-overflow:ellipsis; min-width:0;">🩺 나의 의원</button>
-        </div>
-        <div id="mainMyReservationsContainer">
-            <!-- 자바스크립트로 시간순 개별 박스 렌더링 -->
-        </div>
-    </section>
-
-    <!-- ========================================================
-         5. 🌟 단골의원 리스트 패널 (기본 펼침 + 가로 꽉 찬 단골의원명 입력 & 확인)
+         4. 🌟 단골의원 리스트 패널 (상단 오로지 의원 검색 + 예약내용 · 단골의원 보기 · 과별 단골 보기 3단 가로 메뉴)
          ======================================================== -->
     <section class="favorite-clinic-banner-section" style="margin-top:0;">
         <div class="favorite-clinic-list-panel" id="favoriteClinicListPanel" style="display:none; margin-top:4px;">
-            <!-- 🌟 [사용자 요청] 단골의원명 검색 (이중 박스 제거, 넓고 깔끔하게 상단 강조) -->
+            <!-- 🌟 [사용자 요청] 상단은 오로지 단골의원명 검색 -->
             <div style="margin:0 0 10px 0;">
                 <div style="width:100%; box-sizing:border-box; background:#fef08a; border:1.5px solid #eab308; border-radius:8px; padding:7px 8px; margin-bottom:7px; font-size:clamp(12.5px, 3.6vw, 15px); font-weight:950; color:#713f12; display:flex; align-items:center; justify-content:center; gap:4px; letter-spacing:-0.4px; white-space:nowrap;">
                     <span style="color:#dc2626; font-size:15px;">★</span><span>먼저 다니시는 단골의원(본인의원)을 검색해보세요</span>
                 </div>
                 <div style="display:flex; gap:6px; align-items:center; width:100%;">
-                    <input type="text" id="inpQuickClinicSearch" placeholder="단골의원명 입력 (예: 서울내과, 미소치과)" oninput="currentClinicSearchQuery = this.value; renderClinicCards();" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchOrRegisterCustomClinic(); }" style="flex:1; height:42px; border:1.8px solid #0284c7; border-radius:10px; padding:0 12px; font-size:14px; font-weight:850; color:#0f172a; background:#f0f9ff; outline:none; min-width:0;">
+                    <input type="text" id="inpQuickClinicSearch" placeholder="단골의원명 입력 (예: 서울내과, 미소치과)" oninput="currentClinicSearchQuery = this.value; if(currentViewMode==='reserve'){ switchClinicViewMode('list'); } else { renderClinicCards(); }" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchOrRegisterCustomClinic(); }" style="flex:1; height:42px; border:1.8px solid #0284c7; border-radius:10px; padding:0 12px; font-size:14px; font-weight:850; color:#0f172a; background:#f0f9ff; outline:none; min-width:0;">
                     <button type="button" onclick="searchOrRegisterCustomClinic()" style="height:42px; padding:0 18px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0; box-shadow:0 2px 6px rgba(37,99,235,0.28);">확인</button>
                 </div>
             </div>
@@ -1311,12 +1296,29 @@
             <div id="clinicVirtualSearchResultBox" style="display:none; margin:0 0 12px 0; padding:8px 0; border-top:1.5px solid #fcd34d; border-bottom:1.5px solid #fcd34d; background:#ffffff;"></div>
 
             <div class="view-mode-tabs-clean">
+                <button type="button" class="btn-clean-tab" id="tabViewReserve" onclick="switchClinicViewMode('reserve')">
+                    예약내용
+                </button>
                 <button type="button" class="btn-clean-tab active" id="tabViewList" onclick="switchClinicViewMode('list')">
-                    단골의원보기
+                    단골의원 보기
                 </button>
                 <button type="button" class="btn-clean-tab" id="tabViewDept" onclick="switchClinicViewMode('dept')">
-                    과별 단골보기
+                    과별 단골 보기
                 </button>
+            </div>
+
+            <!-- 예약내용 탭 선택 시 노출되는 나의 단골의원 예약 현황 -->
+            <div class="my-clinic-reservations-section" id="sectionMyClinicReservations" style="display:none; padding:2px 0 8px 0; margin:0;">
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; padding:0 2px;">
+                    <div style="display:flex; align-items:center; gap:6px; min-width:0; flex-shrink:0;">
+                        <div style="font-size:15px; font-weight:950; color:#0f172a; letter-spacing:-0.4px; white-space:nowrap;">나의 단골의원 예약 현황</div>
+                        <span id="badgeMyReserveActiveCount" style="font-size:11.5px; font-weight:950; color:#0284c7; background:#e0f2fe; padding:2px 8px; border-radius:999px; white-space:nowrap; flex-shrink:0;">0건</span>
+                    </div>
+                    <button type="button" id="btnMainMyClinicGo" onclick="handleMyClinicGoClick()" style="display:none; align-items:center; gap:3px; height:28px; padding:0 9px; background:#eff6ff; border:1.5px solid #0284c7; color:#0284c7; border-radius:999px; font-size:11.5px; font-weight:950; cursor:pointer; white-space:nowrap; max-width:140px; overflow:hidden; text-overflow:ellipsis; min-width:0;">🩺 나의 의원</button>
+                </div>
+                <div id="mainMyReservationsContainer">
+                    <!-- 자바스크립트로 시간순 개별 박스 렌더링 -->
+                </div>
             </div>
 
             <!-- 진료과별 보기 선택 시 노출되는 진료과 칩 바 (가로 한 줄 스크롤) -->
@@ -2193,8 +2195,6 @@
 
         if (exact) {
             if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
-            currentViewMode = "list";
-            currentDeptFilter = "all";
             currentClinicSearchQuery = raw;
             localStorage.setItem("yetalk_clinic_member_role", "정회원");
             initClinicHeaderUI();
@@ -2205,7 +2205,7 @@
             }
             const listPanel = document.getElementById("favoriteClinicListPanel");
             if (listPanel) listPanel.style.display = "block";
-            renderClinicCards();
+            switchClinicViewMode("list");
             const listBox = document.getElementById("clinicItemsContainer");
             if (listBox) listBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
             showToast(`⭐ [${exact.name}] 정회원으로 등록되었습니다. 단골 리스트에서 바로 예약하실 수 있습니다.`);
@@ -2214,14 +2214,12 @@
 
         if (partial.length > 0) {
             if (resBox) { resBox.style.display = "none"; resBox.innerHTML = ""; }
-            currentViewMode = "list";
-            currentDeptFilter = "all";
             currentClinicSearchQuery = raw;
             localStorage.setItem("yetalk_clinic_member_role", "정회원");
             initClinicHeaderUI();
             const listPanel = document.getElementById("favoriteClinicListPanel");
             if (listPanel) listPanel.style.display = "block";
-            renderClinicCards();
+            switchClinicViewMode("list");
             const listBox = document.getElementById("clinicItemsContainer");
             if (listBox) listBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
             showToast(`🔍 '${raw}' 검색 결과 ${partial.length}건을 찾았습니다. (정회원 등록)`);
@@ -2256,12 +2254,10 @@
             saveFavoriteClinics(favs);
         }
 
-        currentViewMode = "list";
-        currentDeptFilter = "all";
         currentClinicSearchQuery = raw;
         const listPanel = document.getElementById("favoriteClinicListPanel");
         if (listPanel) listPanel.style.display = "block";
-        renderClinicCards();
+        switchClinicViewMode("list");
 
         const safeName = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         const virtualUrl = "doctormain.html?clinic=" + encodeURIComponent(raw) + "&virtual_preview=1";
@@ -2378,21 +2374,18 @@
 
     function toggleFavoriteClinicList(forceOpen) {
         const panel = document.getElementById("favoriteClinicListPanel");
-        const resSec = document.getElementById("sectionMyClinicReservations");
         const bigBanner = document.getElementById("clinicHomeBigBanner");
         const arrow = document.getElementById("arrowFavoriteToggle");
         const isHidden = (panel.style.display === "none" || !panel.style.display);
 
         if (forceOpen === true || isHidden) {
             if (bigBanner) bigBanner.style.display = "none";
-            if (resSec) resSec.style.display = "block";
             panel.style.display = "block";
             if (arrow) arrow.innerText = "▲";
-            renderClinicCards();
+            switchClinicViewMode(currentViewMode || 'list');
             panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } else {
             panel.style.display = "none";
-            if (resSec) resSec.style.display = "none";
             if (bigBanner) bigBanner.style.display = "block";
             if (arrow) arrow.innerText = "▼";
         }
@@ -2406,21 +2399,34 @@
 
     function switchClinicViewMode(mode) {
         currentViewMode = mode;
+        const tabReserve = document.getElementById("tabViewReserve");
         const tabList = document.getElementById("tabViewList");
         const tabDept = document.getElementById("tabViewDept");
+        const resSec = document.getElementById("sectionMyClinicReservations");
         const deptBar = document.getElementById("deptChipsBar");
+        const itemsBox = document.getElementById("clinicItemsContainer");
 
-        if (mode === 'dept') {
-            tabList.classList.remove('active');
-            tabDept.classList.add('active');
-            deptBar.style.display = 'flex';
+        if (tabReserve) tabReserve.classList.toggle('active', mode === 'reserve');
+        if (tabList) tabList.classList.toggle('active', mode === 'list');
+        if (tabDept) tabDept.classList.toggle('active', mode === 'dept');
+
+        if (mode === 'reserve') {
+            if (resSec) resSec.style.display = 'block';
+            if (deptBar) deptBar.style.display = 'none';
+            if (itemsBox) itemsBox.style.display = 'none';
+            renderMainMyReservations();
+        } else if (mode === 'dept') {
+            if (resSec) resSec.style.display = 'none';
+            if (deptBar) deptBar.style.display = 'flex';
+            if (itemsBox) itemsBox.style.display = 'block';
+            renderClinicCards();
         } else {
-            tabList.classList.add('active');
-            tabDept.classList.remove('active');
-            deptBar.style.display = 'none';
+            if (resSec) resSec.style.display = 'none';
+            if (deptBar) deptBar.style.display = 'none';
+            if (itemsBox) itemsBox.style.display = 'block';
             currentDeptFilter = "all";
+            renderClinicCards();
         }
-        renderClinicCards();
     }
 
     function filterByDept(dept) {
