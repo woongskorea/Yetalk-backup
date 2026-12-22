@@ -7637,7 +7637,8 @@ function renderClinicInquiryList() {
                         ${(() => {
                             const unreadCnt = (typeof getInquiryUnreadForClinic === "function") ? getInquiryUnreadForClinic(item) : ((!item.reply && item.content) ? 1 : 0);
                             const chatCnt = Array.isArray(item.replyHistory) ? item.replyHistory.length : (item.reply ? 1 : 0);
-                            const previewTxt = item.reply ? `💬 답변톡: ${escapeHtml(item.reply)}` : (item.content ? `💬 메모: ${escapeHtml(item.content)}` : '💬 메모 채팅 열기');
+                            const cleanMemo = (typeof formatClinicMemoForDisplay === "function") ? formatClinicMemoForDisplay(item, isArrived || isDone) : (item.content || '');
+                            const previewTxt = item.reply ? `💬 답변톡: ${escapeHtml(item.reply)}` : (cleanMemo ? `💬 메모: ${escapeHtml(cleanMemo)}` : '💬 메모 채팅 열기');
                             return `
                         <button type="button" onclick="openInquiryFullscreenReplyModal('${item.id}')" style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; padding:8px 11px; background:${unreadCnt > 0 ? '#fff1f2' : (item.reply ? '#f0fdf4' : '#f8fafc')}; border:1.2px solid ${unreadCnt > 0 ? '#fda4af' : (item.reply ? '#86efac' : '#cbd5e1')}; border-radius:8px; color:${unreadCnt > 0 ? '#be123c' : (item.reply ? '#15803d' : '#0369a1')}; font-size:12.5px; font-weight:850; cursor:pointer;">
                             <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${previewTxt}</span>
@@ -9502,7 +9503,7 @@ function renderPcNurseLiveList(skipReload) {
                 ${(() => {
                     const unreadCnt = (typeof getInquiryUnreadForClinic === "function") ? getInquiryUnreadForClinic(item) : ((!item.reply && item.content) ? 1 : 0);
                     const chatCnt = (typeof getInquiryChatCount === "function") ? getInquiryChatCount(item) : (item.reply ? 1 : 0);
-                    const memoTxt = item.content || item.memo || '';
+                    const memoTxt = (typeof formatClinicMemoForDisplay === "function") ? formatClinicMemoForDisplay(item, isArrival || isDone) : (item.content || item.memo || '');
                     return `
                     <button type="button" onclick="openInquiryFullscreenReplyModal('${escapeHtml(item.id)}')" style="width:100%; display:flex; align-items:center; justify-content:space-between; gap:6px; text-align:left; font-size:11.5px; color:${unreadCnt > 0 ? '#be123c' : '#334155'}; margin-top:6px; line-height:1.4; background:${unreadCnt > 0 ? '#fff1f2' : '#f8fafc'}; border:1.2px solid ${unreadCnt > 0 ? '#fda4af' : '#cbd5e1'}; padding:6px 9px; border-radius:8px; cursor:pointer; font-weight:800;">
                         <span style="overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">💬 ${memoTxt ? escapeHtml(memoTxt) : '메모·댓글 채팅 열기'}</span>
@@ -9714,6 +9715,19 @@ function pushToNurseLiveList(name, type, memo, timeText, dateStr, isArrivedFlag)
     } catch(e) {}
     return "";
 }
+function formatClinicMemoForDisplay(item, isArrivedOrDone) {
+    let raw = String((item && (item.content || item.memo)) || "").trim();
+    if (!isArrivedOrDone) return raw;
+    const hadEtaPrefix = /^약\s*\d+\s*(?:분|시간)\s*후(?:\s*\([^)]*\))?\s*(?:방문\s*예정|도착\s*예정)?(?:\s*·\s*)?/.test(raw);
+    if (hadEtaPrefix) {
+        raw = raw.replace(/^약\s*\d+\s*(?:분|시간)\s*후(?:\s*\([^)]*\))?\s*(?:방문\s*예정|도착\s*예정)?(?:\s*·\s*)?/, "").trim();
+        const sched = (item && item.time) ? `예약 ${item.time}` : "";
+        const prefix = sched ? `도착 완료 (${sched})` : "도착 완료";
+        return raw ? `${prefix} · ${raw}` : prefix;
+    }
+    return raw;
+}
+
 function markClinicPatientArrived(id) {
     if (typeof clinicInquiryList === "undefined") return;
     const item = clinicInquiryList.find(x => String(x.id) === String(id));
@@ -9733,6 +9747,7 @@ function markClinicPatientArrived(id) {
     item.isDone = false;
     item.arrivedAt = time24;
     if (!item.time) item.time = time24;
+    if (item.content) item.content = formatClinicMemoForDisplay(item, true);
     if (typeof saveClinicInquiryList === "function") saveClinicInquiryList();
     if (typeof renderClinicInquiryList === "function") renderClinicInquiryList();
     if (typeof renderPcNurseLiveList === "function") renderPcNurseLiveList(true);
@@ -9814,26 +9829,36 @@ function submitDocHomeQuickCheckin() {
     }
 
     let eta = docHomeSelectedEta || "약 10분 후";
+    let etaMinutes = 10;
+    if (eta.includes("1시간")) etaMinutes = 60;
+    else if (eta.includes("30분")) etaMinutes = 30;
+    else if (eta.includes("5분")) etaMinutes = 5;
+    const etaDate = new Date(dNow.getTime() + etaMinutes * 60000);
+    let scheduledTime24 = `${String(etaDate.getHours()).padStart(2, "0")}:${String(etaDate.getMinutes()).padStart(2, "0")}`;
     if (wishChecked && customTime) {
         const [hh, mm] = customTime.split(":");
         eta = `오늘 ${parseInt(hh, 10)}시 ${mm}분 예약`;
+        scheduledTime24 = customTime;
     }
-    const liveId = pushToNurseLiveList(userName, wishChecked ? `오늘 예약 (${eta})` : `지금 접수 (${eta})`, memo || `${eta} 방문 예정`, (wishChecked && customTime) ? customTime : time24, todayIso, false);
+    const displayMemo = wishChecked
+        ? (memo || `${eta} 방문 예정`)
+        : (memo ? `${eta} (${scheduledTime24} 예약) · ${memo}` : `${eta} (${scheduledTime24} 예약) 방문 예정`);
+    const liveId = pushToNurseLiveList(userName, wishChecked ? `오늘 예약 (${eta})` : `지금 접수 (${eta} · ${scheduledTime24})`, displayMemo, scheduledTime24, todayIso, false);
     const map = getDocHomeReservationsMap();
     if (!map[clinic]) map[clinic] = [];
     map[clinic].unshift({
         id: "doc_" + Date.now(),
         liveId: liveId,
         type: wishChecked ? "오늘 예약" : "지금 접수",
-        eta: eta,
-        memo: memo || `${eta} 방문 접수`,
+        eta: wishChecked ? eta : `${eta} (${scheduledTime24} 예약)`,
+        memo: memo || `${eta} (${scheduledTime24} 예약) 방문 접수`,
         arrived: false,
         arrivedTime: "",
         time: nowStr,
         dateStr: todayIso,
-        targetTimestamp: Date.now() + 10 * 60000,
-        expiresAt: Date.now() + 25 * 60000,
-        reply: `[${clinic}] ${eta} 접수 확인되었습니다. 도착하시면 '의원 도착 확인' 버튼을 눌러주세요.`
+        targetTimestamp: etaDate.getTime(),
+        expiresAt: etaDate.getTime() + 15 * 60000,
+        reply: `[${clinic}] ${eta} (${scheduledTime24} 예약) 접수 확인되었습니다. 도착하시면 '의원 도착 확인' 버튼을 눌러주세요.`
     });
     saveDocHomeReservationsMap(map);
     if (document.getElementById("inpDocHomeMemo")) document.getElementById("inpDocHomeMemo").value = "";
@@ -9859,6 +9884,9 @@ function confirmDocHomeArrival() {
             existingInq.date = todayIso;
             existingInq.arrivedAt = time24;
             if (!existingInq.time) existingInq.time = time24;
+            if (existingInq.content && typeof formatClinicMemoForDisplay === "function") {
+                existingInq.content = formatClinicMemoForDisplay(existingInq, true);
+            }
             updatedExisting = true;
             if (typeof saveClinicInquiryList === "function") saveClinicInquiryList();
             if (typeof renderClinicInquiryList === "function") renderClinicInquiryList();
