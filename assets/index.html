@@ -38,8 +38,9 @@
     <!-- 유튜브 IFrame API -->
     <script src="https://www.youtube.com/iframe_api"></script>
     <style>
-        /* 🌟 [사용자 요청] 라이브 예배 모드: 상단 메뉴/헤더 다 숨기고 창 꽉 차게, 영상 가로 세로 하단 애드몹 빼고 꽉 채움! */
+        /* 🌟 [사용자 요청] 라이브 예배 모드: 상단 메뉴/헤더(구약·신약·찬송·검색 포함) 다 숨기고 창 꽉 차게, 영상 가로 세로 하단 애드몹 빼고 꽉 채움! */
         body.live-worship-fullscreen-mode .app-header,
+        body.live-worship-fullscreen-mode #topBibleQuickActionRow,
         body.live-worship-fullscreen-mode .quick-nav-bar,
         body.live-worship-fullscreen-mode .notice-board-unified-section,
         body.live-worship-fullscreen-mode .top-app-header,
@@ -22505,23 +22506,20 @@ https://woongskorea.github.io/Yetalk-backup/
     let liveControlsHideTimer = null;
     let isLiveControlsHidden = false;
 
-    // 🌟 [사용자 요청] "화면이 바뀌면서 직전 방송 메뉴 뜨는데 아예 이 화면으로 넘어가지 않고 처음 화면 그대로 에서 라이브를 보든 직전 예배를 재생해 보든지 해줘"
-    // -> 상단/하단 메뉴를 숨기지 않고 언제나 처음 화면 그대로 온전히 유지!
+    // 🌟 [사용자 요청] 영상 재생 중에는 상단/하단 메뉴를 모두 숨기고, 일시정지/중지 시에만 다시 모두 표시
     function hideLiveWorshipOverlays() {
-        isLiveControlsHidden = false;
+        isLiveControlsHidden = true;
         const topEl = document.getElementById('liveWorshipTopOverlay');
         const btmEl = document.getElementById('liveWorshipBottomOverlay');
-        const toggleBtn = document.getElementById('btnLiveControlsToggle');
+        const dropEl = document.getElementById('dropdownOtherChurchesList');
+        if (dropEl && dropEl.style.display === 'flex') return;
         if (topEl) {
-            topEl.style.opacity = '1';
-            topEl.style.pointerEvents = 'auto';
+            topEl.style.opacity = '0';
+            topEl.style.pointerEvents = 'none';
         }
         if (btmEl) {
-            btmEl.style.opacity = '1';
-            btmEl.style.pointerEvents = 'auto';
-        }
-        if (toggleBtn) {
-            toggleBtn.style.display = 'none';
+            btmEl.style.opacity = '0';
+            btmEl.style.pointerEvents = 'none';
         }
     }
     window.hideLiveWorshipOverlays = hideLiveWorshipOverlays;
@@ -22534,7 +22532,6 @@ https://woongskorea.github.io/Yetalk-backup/
         }
         const topEl = document.getElementById('liveWorshipTopOverlay');
         const btmEl = document.getElementById('liveWorshipBottomOverlay');
-        const toggleBtn = document.getElementById('btnLiveControlsToggle');
         if (topEl) {
             topEl.style.opacity = '1';
             topEl.style.pointerEvents = 'auto';
@@ -22543,7 +22540,6 @@ https://woongskorea.github.io/Yetalk-backup/
             btmEl.style.opacity = '1';
             btmEl.style.pointerEvents = 'auto';
         }
-        if (toggleBtn) toggleBtn.style.display = 'none';
     }
     window.showLiveWorshipOverlays = showLiveWorshipOverlays;
 
@@ -22557,19 +22553,26 @@ https://woongskorea.github.io/Yetalk-backup/
     }
     window.showLiveWorshipControlsTemporarily = showLiveWorshipControlsTemporarily;
 
-    // 🌟 [사용자 요청] 재생 중에도 처음 화면(상단/하단 메뉴) 그대로 유지하여 자유롭게 채널 및 예배 전환 가능
-    if (!window.yetalkLiveMessageListenerBound) {
-        window.yetalkLiveMessageListenerBound = true;
-        window.addEventListener('message', function(e) {
+    function attachLiveYoutubeListeners(ifr) {
+        if (!ifr) return;
+        const sendListen = () => {
             try {
-                let data = e.data;
-                if (typeof data === 'string') data = JSON.parse(data);
-                if (data && (data.event === 'onStateChange' || data.info !== undefined)) {
-                    showLiveWorshipOverlays();
+                if (ifr.contentWindow) {
+                    ifr.contentWindow.postMessage('{"event":"listening","id":1}', '*');
+                    ifr.contentWindow.postMessage('{"event":"command","func":"addEventListener","args":["onStateChange"]}', '*');
                 }
-            } catch(err) {}
-        });
+            } catch(e){}
+        };
+        ifr.onload = function() {
+            sendListen();
+            setTimeout(sendListen, 400);
+            setTimeout(sendListen, 1000);
+        };
+        sendListen();
+        setTimeout(sendListen, 500);
+        setTimeout(sendListen, 1200);
     }
+    window.attachLiveYoutubeListeners = attachLiveYoutubeListeners;
 
     let currentYetalkPlaylistIds = ['92oktJl3-Fo'];
     let currentYetalkVideoIndex = 0;
@@ -22612,6 +22615,7 @@ https://woongskorea.github.io/Yetalk-backup/
             } else {
                 iframe.src = `https://www.youtube.com/embed/${nextId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1&enablejsapi=1`;
             }
+            attachLiveYoutubeListeners(iframe);
         }
         const titleEl = document.getElementById('dispCurrentLiveTitle');
         const title = localStorage.getItem('yetalk_live_yetalk_church_title') || '[예톡교회] 주일 연합 실시간 라이브 예배';
@@ -22634,6 +22638,7 @@ https://woongskorea.github.io/Yetalk-backup/
             } else {
                 iframe.src = `https://www.youtube.com/embed/${nextId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1&enablejsapi=1`;
             }
+            attachLiveYoutubeListeners(iframe);
         }
         const titleEl = document.getElementById('dispCurrentLiveTitle');
         if (titleEl) {
@@ -22643,7 +22648,10 @@ https://woongskorea.github.io/Yetalk-backup/
     }
     window.playNextIrenVideo = playNextIrenVideo;
 
-    // 🌟 유튜브 재생 완료 감지 이벤트 리스너 (영상 종료 시 다음 영상으로 자동 전환)
+    // 🌟 유튜브 상태 감지 이벤트 리스너:
+    // - 재생 중(1): 상단/하단 메뉴 숨김
+    // - 중지/일시정지(2,-1,5): 상단/하단 메뉴 다시 표시
+    // - 영상 종료(0): 자동으로 다음 영상 재생
     window.addEventListener('message', function(e) {
         if (!e.data || typeof e.data !== 'string') return;
         try {
@@ -22654,11 +22662,17 @@ https://woongskorea.github.io/Yetalk-backup/
             } else if (msg.event === 'onStateChange' && typeof msg.info !== 'undefined') {
                 state = msg.info;
             }
-            if (state === 0) { // 0 = YT.PlayerState.ENDED
+            if (state === 1) {
+                hideLiveWorshipOverlays();
+            } else if (state === 2 || state === -1 || state === 5) {
+                showLiveWorshipOverlays();
+            } else if (state === 0) { // 0 = YT.PlayerState.ENDED
                 if (currentLiveChannelKey === 'yetalk' && currentYetalkPlaylistIds && currentYetalkPlaylistIds.length > 0) {
                     playNextYetalkVideo();
                 } else if (currentLiveChannelKey === 'iren' && currentIrenPlaylistIds && currentIrenPlaylistIds.length > 0) {
                     playNextIrenVideo();
+                } else {
+                    showLiveWorshipOverlays();
                 }
             }
         } catch(err){}
@@ -23095,11 +23109,12 @@ https://woongskorea.github.io/Yetalk-backup/
                 </iframe>
                 <div id="liveWorshipScreenLockShield" style="display:${typeof isLiveScreenLocked !== 'undefined' && isLiveScreenLocked ? 'block' : 'none'}; position:absolute; inset:0; background:rgba(0,0,0,0.01); z-index:50;"></div>
             `;
+            const newIfr = document.getElementById('liveWorshipPlayerIframe');
+            attachLiveYoutubeListeners(newIfr);
             setTimeout(() => {
                 const ifr = document.getElementById('liveWorshipPlayerIframe');
                 if (ifr && ifr.contentWindow) {
                     try {
-                        ifr.contentWindow.postMessage('{"event":"listening","id":1}', '*');
                         ifr.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*');
                         ifr.contentWindow.postMessage('{"event":"command","func":"unMute","args":""}', '*');
                     } catch(e){}
@@ -23116,6 +23131,7 @@ https://woongskorea.github.io/Yetalk-backup/
             }, 1200);
         } else if (iframe && targetUrl) {
             iframe.src = targetUrl;
+            attachLiveYoutubeListeners(iframe);
         }
 
         // 🌟 [사용자 요청] 재생 중에도 메뉴를 숨기지 않고 항상 온전히 노출
