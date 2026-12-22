@@ -2261,9 +2261,13 @@
 
         const safeName = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         const virtualUrl = "doctormain.html?clinic=" + encodeURIComponent(raw) + "&virtual_preview=1";
-        const queryTerm = /(의원|병원|치과|한의원)$/.test(raw) ? raw : (raw + " 의원");
-        const googleSearchUrl = "https://www.google.com/search?q=" + encodeURIComponent(queryTerm);
-        const googleEmbedUrl = "https://www.google.com/search?igu=1&q=" + encodeURIComponent(queryTerm);
+        const userAddrRaw = (localStorage.getItem("yetalk_user_address") || "").trim();
+        const safeUserAddr = userAddrRaw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        const baseTerm = /(의원|병원|치과|한의원)$/.test(raw) ? raw : (raw + " 의원");
+        const localQueryTerm = userAddrRaw ? (userAddrRaw + " " + baseTerm) : baseTerm;
+        const googleSearchUrl = "https://www.google.com/search?q=" + encodeURIComponent(localQueryTerm);
+        const googleEmbedUrl = "https://www.google.com/search?igu=1&q=" + encodeURIComponent(localQueryTerm);
+        const googleNationEmbedUrl = "https://www.google.com/search?igu=1&q=" + encodeURIComponent(baseTerm);
 
         if (resBox) {
             resBox.style.display = "block";
@@ -2283,7 +2287,16 @@
                         새창 검색 ↗
                     </button>
                 </div>
-                <iframe src="${googleEmbedUrl}" style="width:100%; height:460px; border:none; background:#ffffff; display:block;" loading="lazy"></iframe>
+                ${userAddrRaw ? `
+                <div style="display:flex; gap:6px; margin:0 2px 6px 2px;">
+                    <button type="button" onclick="var f=document.getElementById('clinicGoogleSearchIframe'); if(f) f.src='${googleEmbedUrl}';" style="flex:1; height:32px; background:#eff6ff; color:#0369a1; border:1px solid #93c5fd; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 8px;">
+                        📍 ${safeUserAddr} 우선 검색
+                    </button>
+                    <button type="button" onclick="var f=document.getElementById('clinicGoogleSearchIframe'); if(f) f.src='${googleNationEmbedUrl}';" style="height:32px; padding:0 12px; background:#f8fafc; color:#475569; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer; white-space:nowrap; flex-shrink:0;">
+                        🌏 전국 검색
+                    </button>
+                </div>` : ''}
+                <iframe id="clinicGoogleSearchIframe" src="${googleEmbedUrl}" style="width:100%; height:460px; border:none; background:#ffffff; display:block;" loading="lazy"></iframe>
             `;
             resBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
@@ -2478,10 +2491,18 @@
             filtered = filtered.filter(c => (c.name || "").replace(/\s+/g, "").toLowerCase().includes(q));
         }
 
+        const userRegionNorm = (localStorage.getItem("yetalk_user_address") || "").replace(/\s+/g, "").toLowerCase();
         filtered.sort((a, b) => {
             const aFav = favs.includes(a.id);
             const bFav = favs.includes(b.id);
             if (aFav !== bFav) return bFav ? 1 : -1;
+            if (userRegionNorm) {
+                const aReg = (a.region || "").replace(/\s+/g, "").toLowerCase();
+                const bReg = (b.region || "").replace(/\s+/g, "").toLowerCase();
+                const aMatch = !!(aReg && (aReg.includes(userRegionNorm) || userRegionNorm.includes(aReg)));
+                const bMatch = !!(bReg && (bReg.includes(userRegionNorm) || userRegionNorm.includes(bReg)));
+                if (aMatch !== bMatch) return bMatch ? 1 : -1;
+            }
             const aCustom = String(a.id || "").startsWith("custom_") || a.registeredByPatient === true;
             const bCustom = String(b.id || "").startsWith("custom_") || b.registeredByPatient === true;
             if (aCustom !== bCustom) return bCustom ? 1 : -1;
