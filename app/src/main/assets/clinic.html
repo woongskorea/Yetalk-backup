@@ -2228,11 +2228,40 @@
             return;
         }
 
-        // 미등록 의원: 정회원 처리 후 가상 홈페이지 미리보기 + 구글 검색 결과 표시 (의사 원장님 동일 이름+지역 가입 시 공식 운영 전환)
+        // 미등록 의원: 정회원 처리 + 단골 리스트에 미개설 카드로 우선 노출 + 가상 홈페이지 미리보기 및 구글 검색 결과 표시
         localStorage.setItem("yetalk_clinic_member_role", "정회원");
         initClinicHeaderUI();
         if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
-        currentClinicSearchQuery = "";
+
+        const customList = getCustomClinics();
+        let customItem = customList.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm);
+        if (!customItem) {
+            customItem = {
+                id: "custom_" + Date.now(),
+                name: raw,
+                dept: "미개설 의원",
+                region: "",
+                desc: "환자 검색 등록 (원장님 미개설)",
+                isRegularMember: false,
+                ownerClaimed: false,
+                registeredByPatient: true,
+                createdAt: new Date().toISOString()
+            };
+            customList.unshift(customItem);
+            saveCustomClinics(customList);
+        }
+        const favs = getFavoriteClinics();
+        if (customItem && customItem.id && !favs.includes(customItem.id)) {
+            favs.push(customItem.id);
+            saveFavoriteClinics(favs);
+        }
+
+        currentViewMode = "list";
+        currentDeptFilter = "all";
+        currentClinicSearchQuery = raw;
+        const listPanel = document.getElementById("favoriteClinicListPanel");
+        if (listPanel) listPanel.style.display = "block";
+        renderClinicCards();
 
         const safeName = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         const virtualUrl = "doctormain.html?clinic=" + encodeURIComponent(raw) + "&virtual_preview=1";
@@ -2260,9 +2289,9 @@
                 </div>
                 <iframe src="${googleEmbedUrl}" style="width:100%; height:460px; border:none; background:#ffffff; display:block;" loading="lazy"></iframe>
             `;
-            resBox.scrollIntoView({ behavior: "smooth", block: "start" });
+            resBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
-        showToast("⚠️ 실제 예약되지 않는 미완성 가상의 의원입니다. 가상 홈페이지와 구글 검색 결과를 확인하세요.");
+        showToast("⚠️ 미개설 의원입니다. 단골 목록에 추가되었으며 가상 홈페이지와 구글 검색 결과를 확인하실 수 있습니다.");
     }
 
     function getFavoriteClinics() {
