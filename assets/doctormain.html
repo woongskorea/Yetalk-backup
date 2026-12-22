@@ -3155,8 +3155,8 @@ function renderHomeSection() {
     }
 
     host.innerHTML = `
-        <!-- 1. 맨 위: 바깥 박스 없이 노랑 도착 확인 버튼만 배치 -->
-        <div style="margin-bottom:8px;">
+        <!-- 1. 맨 위: 바깥 박스 없이 노랑 도착 확인 버튼만 배치 (예약·도착 후에는 아래 버튼과 통합되어 자동 숨김) -->
+        <div id="btnDocHomeTopArrivalWrap" style="margin-bottom:8px;">
             <button type="button" onclick="confirmDocHomeArrival()" style="width:100%; height:44px; display:block; background:#FEE500; border:1.8px solid #eab308; color:#1e1b18; border-radius:11px; font-size:14.5px; font-weight:950; cursor:pointer; box-shadow:0 2px 8px rgba(234,179,8,0.22);">
                 도착 후 의원 도착 확인 (누르시면 됩니다)
             </button>
@@ -3228,9 +3228,13 @@ function renderHomeSection() {
                 </label>
             </div>
 
-            <!-- 4) 한 줄 메모 입력 + 단일 예약접수 버튼 -->
+            <!-- 4) 한 줄 메모 입력 + 예약 날짜 표시 + 단일 예약/도착 버튼 -->
             <input type="text" id="inpDocHomeMemo" placeholder="증상이나 간단한 메모 입력 (선택)" style="width:100%; height:36px; border:1.5px solid #cbd5e1; border-radius:9px; padding:0 10px; font-size:13px; box-sizing:border-box; outline:none;">
-            <button type="button" onclick="submitDocHomeQuickCheckin()" style="width:100%; height:41px; margin-top:7px; display:block; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:14.5px; font-weight:950; cursor:pointer; box-shadow:0 3px 10px rgba(2,132,199,0.22);">
+            <div id="docHomeReserveDateBanner" style="display:none; align-items:center; justify-content:space-between; gap:8px; margin-top:7px; padding:7px 10px; background:#eff6ff; border:1.5px solid #93c5fd; border-radius:9px; color:#1e40af; font-size:12.5px; font-weight:900;">
+                <span id="txtDocHomeReserveDateInfo" style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+                <button type="button" onclick="resetDocHomeToNewReserveMode()" style="background:#ffffff; border:1px solid #93c5fd; color:#1d4ed8; border-radius:6px; padding:2px 8px; font-size:11px; font-weight:900; cursor:pointer; flex-shrink:0; white-space:nowrap;">새로 예약</button>
+            </div>
+            <button type="button" id="btnDocHomeQuickSubmit" onclick="submitDocHomeQuickCheckin()" style="width:100%; height:43px; margin-top:7px; display:block; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:14.5px; font-weight:950; cursor:pointer; box-shadow:0 3px 10px rgba(2,132,199,0.22);">
                 ✅ 지금 예약 접수합니다
             </button>
         </div>
@@ -9816,6 +9820,7 @@ function submitDocHomeQuickCheckin() {
         });
         saveDocHomeReservationsMap(map);
         if (document.getElementById("inpDocHomeMemo")) document.getElementById("inpDocHomeMemo").value = "";
+        window._docHomeForceNewReserve = false;
         renderDocHomeReplies();
         showToast(`📅 ${clinic} (${whenText}) 날짜 예약이 접수되었습니다.`);
         return;
@@ -9864,6 +9869,7 @@ function submitDocHomeQuickCheckin() {
     if (document.getElementById("inpDocHomeMemo")) document.getElementById("inpDocHomeMemo").value = "";
     if (document.getElementById("inpDocHomeCustomEta")) document.getElementById("inpDocHomeCustomEta").value = "";
     if (document.getElementById("chkDocHomeWishTime")) document.getElementById("chkDocHomeWishTime").checked = false;
+    window._docHomeForceNewReserve = false;
     renderDocHomeReplies();
     showToast(`✅ ${clinic} (${eta}) 예약 접수되었습니다.`);
 }
@@ -9894,24 +9900,32 @@ function confirmDocHomeArrival() {
         }
     }
     const arrivalMemo = (document.getElementById("inpDocHomeMemo")?.value || "").trim() || "내원 진료";
-    const liveId = updatedExisting ? "" : pushToNurseLiveList(userName, "의원 도착 확인", arrivalMemo, time24, todayIso, true);
     const map = getDocHomeReservationsMap();
     if (!map[clinic]) map[clinic] = [];
-    map[clinic].unshift({
-        id: "arr_" + Date.now(),
-        liveId: liveId,
-        type: "의원 도착 확인",
-        eta: "도착 완료",
-        memo: `${nowStr} 의원 도착 확인`,
-        arrived: true,
-        arrivedTime: nowStr,
-        time: nowStr,
-        dateStr: todayIso,
-        targetTimestamp: Date.now(),
-        expiresAt: Date.now() + 20 * 60000,
-        reply: `[${clinic}] ${nowStr} 의원 도착 확인되었습니다. 잠시 대기해 주시면 순서대로 안내해 드립니다.`
-    });
+    const activeUnarrived = map[clinic].find(r => r && !r.arrived && !r.cancelled && (!r.expiresAt || Date.now() <= r.expiresAt));
+    if (activeUnarrived) {
+        activeUnarrived.arrived = true;
+        activeUnarrived.arrivedTime = nowStr;
+        activeUnarrived.reply = `[${clinic}] ${nowStr} 의원 도착 확인되었습니다. (예약: ${activeUnarrived.eta || activeUnarrived.dateStr || ''})`;
+    } else {
+        const liveId = updatedExisting ? "" : pushToNurseLiveList(userName, "의원 도착 확인", arrivalMemo, time24, todayIso, true);
+        map[clinic].unshift({
+            id: "arr_" + Date.now(),
+            liveId: liveId,
+            type: "의원 도착 확인",
+            eta: "도착 완료",
+            memo: `${nowStr} 의원 도착 확인`,
+            arrived: true,
+            arrivedTime: nowStr,
+            time: nowStr,
+            dateStr: todayIso,
+            targetTimestamp: Date.now(),
+            expiresAt: Date.now() + 20 * 60000,
+            reply: `[${clinic}] ${nowStr} 의원 도착 확인되었습니다. 잠시 대기해 주시면 순서대로 안내해 드립니다.`
+        });
+    }
     saveDocHomeReservationsMap(map);
+    window._docHomeForceNewReserve = false;
     try {
         sessionStorage.setItem("yetalk_arrived_checkin_notice_v1", JSON.stringify({ dateKey: todayIso, timeStr: nowStr }));
     } catch(e) {}
@@ -9920,6 +9934,7 @@ function confirmDocHomeArrival() {
     if (banner) banner.style.display = "flex";
     if (tEl) tEl.innerText = `접수완료 · ${nowStr}`;
     renderDocHomeReplies();
+    if (typeof syncDocHomeActionButtons === "function") syncDocHomeActionButtons();
     showToast(`🟡 ${clinic} 도착 확인(${nowStr}) 바로 접수되었습니다!`);
 }
 function submitDocHomeScheduledReserve() {
@@ -10011,7 +10026,73 @@ function rescheduleDocHomeReservation(resId) {
 }
 window.rescheduleDocHomeReservation = rescheduleDocHomeReservation;
 
+function resetDocHomeToNewReserveMode() {
+    window._docHomeForceNewReserve = true;
+    syncDocHomeActionButtons();
+    document.getElementById("inpDocHomeMemo")?.focus();
+}
+window.resetDocHomeToNewReserveMode = resetDocHomeToNewReserveMode;
+
+function syncDocHomeActionButtons() {
+    const topWrap = document.getElementById("btnDocHomeTopArrivalWrap");
+    const dateBanner = document.getElementById("docHomeReserveDateBanner");
+    const dateTxt = document.getElementById("txtDocHomeReserveDateInfo");
+    const submitBtn = document.getElementById("btnDocHomeQuickSubmit");
+    if (!submitBtn) return;
+
+    const clinic = (document.getElementById("dispClinicTitle")?.innerText || localStorage.getItem("yetalkDoctorName") || "예톡사랑받는의원").trim();
+    const map = getDocHomeReservationsMap();
+    const list = map[clinic] || [];
+    const now = Date.now();
+    const latestActive = list.find(r => r && !r.cancelled && (!r.expiresAt || now <= r.expiresAt));
+
+    if (!latestActive || window._docHomeForceNewReserve) {
+        if (topWrap) topWrap.style.display = "block";
+        if (dateBanner) dateBanner.style.display = "none";
+        submitBtn.style.background = "linear-gradient(135deg, #0284c7, #2563eb)";
+        submitBtn.style.border = "none";
+        submitBtn.style.color = "#ffffff";
+        submitBtn.style.boxShadow = "0 3px 10px rgba(2,132,199,0.22)";
+        submitBtn.innerText = "✅ 지금 예약 접수합니다";
+        submitBtn.onclick = submitDocHomeQuickCheckin;
+        return;
+    }
+
+    // 예약 또는 도착 내역이 있으면 상단 노랑 버튼은 숨기고 하단 단일 버튼으로 통합
+    if (topWrap) topWrap.style.display = "none";
+    const whenLabel = latestActive.eta
+        ? (latestActive.dateStr && !String(latestActive.eta).includes(latestActive.dateStr) ? `${latestActive.dateStr} ${latestActive.eta}` : latestActive.eta)
+        : (latestActive.dateStr || latestActive.time || "오늘");
+
+    if (dateBanner && dateTxt) {
+        dateBanner.style.display = "flex";
+        dateTxt.innerText = latestActive.arrived
+            ? `📅 ${whenLabel} · 🟡 도착 완료 (${latestActive.arrivedTime || ''})`
+            : `📅 예약 일시: ${whenLabel}`;
+    }
+
+    if (latestActive.arrived) {
+        submitBtn.style.background = "#ecfdf5";
+        submitBtn.style.border = "1.8px solid #10b981";
+        submitBtn.style.color = "#065f46";
+        submitBtn.style.boxShadow = "0 2px 8px rgba(16,185,129,0.16)";
+        submitBtn.innerText = `✅ 도착 확인 완료 (${latestActive.arrivedTime || ''}) · 대기실 접수됨`;
+        submitBtn.onclick = function() {
+            showToast(`✅ 이미 도착 확인(${latestActive.arrivedTime || ''})이 완료되었습니다.`);
+        };
+    } else {
+        submitBtn.style.background = "#FEE500";
+        submitBtn.style.border = "1.8px solid #eab308";
+        submitBtn.style.color = "#1e1b18";
+        submitBtn.style.boxShadow = "0 2px 8px rgba(234,179,8,0.25)";
+        submitBtn.innerText = "도착 후 의원 도착 확인 (누르시면 됩니다)";
+        submitBtn.onclick = confirmDocHomeArrival;
+    }
+}
+window.syncDocHomeActionButtons = syncDocHomeActionButtons;
+
 function renderDocHomeReplies() {
+    if (typeof syncDocHomeActionButtons === "function") syncDocHomeActionButtons();
     const host = document.getElementById("docHomeReplyList");
     const badge = document.getElementById("badgeDocHomeReplyCount");
     const clinic = (document.getElementById("dispClinicTitle")?.innerText || localStorage.getItem("yetalkDoctorName") || "예톡사랑받는의원").trim();
