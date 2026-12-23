@@ -242,7 +242,7 @@
             <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
                 <span style="font-size:21px;">💬</span>
                 <strong id="hdrMainTitle" style="font-size:22px; font-weight:950; letter-spacing:-0.6px; color:#ffffff; text-shadow:0 2px 6px rgba(0,0,0,0.28); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">예약은 예약톡</strong>
-                <span id="hdrRoleChip" style="font-size:11px; font-weight:950; padding:2px 8px; border-radius:999px; background:#fef08a; color:#854d0e; white-space:nowrap; flex-shrink:0;">준회원</span>
+                <button type="button" id="hdrRoleChip" onclick="promptGuestIdentity()" title="회원정보 변경 (성 + 휴대폰 뒷4자리)" style="font-size:11.5px; font-weight:950; padding:3px 9px; border-radius:999px; background:#fef08a; color:#854d0e; border:none; cursor:pointer; white-space:nowrap; flex-shrink:0;">회원</button>
             </div>
             <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
                 <a id="btnCallActiveShop" href="tel:" style="display:none; background:#16a34a; border:none; color:#ffffff; border-radius:8px; padding:4px 9px; font-size:11.5px; font-weight:900; text-decoration:none; white-space:nowrap;">📞 전화</a>
@@ -308,14 +308,10 @@
         </div>
     </section>
 
-    <!-- 2. 손님모드 / 사장님모드 세로 리스트 화면 -->
+    <!-- 2. 나의 예약 / 사장님 예약 확인 세로 리스트 화면 -->
     <section class="main-scroll" id="viewShopList">
-        <div id="guestProfileMiniBar" style="background:#ffffff; border:1.5px solid #bfdbfe; border-radius:12px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
-            <div style="min-width:0; flex:1;">
-                <div style="font-size:12px; font-weight:900; color:#1d4ed8;">내 표시 정보 (성 + 휴대폰 뒷 4자리)</div>
-                <div id="txtGuestIdentity" style="font-size:14px; font-weight:950; color:#0f172a; margin-top:2px;">미설정 (예약 시 1회 입력)</div>
-            </div>
-            <button type="button" onclick="promptGuestIdentity()" style="height:32px; padding:0 11px; background:#eff6ff; border:1px solid #93c5fd; color:#1d4ed8; border-radius:8px; font-size:12px; font-weight:900; cursor:pointer; white-space:nowrap;">변경</button>
+        <div id="guestGuideNoticeBar" style="background:#fffbeb; border:1.5px solid #fde68a; border-radius:12px; padding:10px 13px; font-size:13px; font-weight:900; color:#92400e; line-height:1.45; word-break:keep-all;">
+            💡 <b>예약톡 안내)</b> 방문한 가게에 가장 쉬운 예약톡을 깔아라고 요청하세요.
         </div>
         <div id="shopListContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
     </section>
@@ -436,20 +432,24 @@
         return saved;
     }
     function renderGuestIdentity() {
-        const el = document.getElementById("txtGuestIdentity");
-        if (!el) return;
+        const chip = document.getElementById("hdrRoleChip");
+        if (!chip) return;
         const id = getGuestIdentity();
-        el.textContent = id ? `${id} (준회원)` : "미설정 (성 + 휴대폰 뒷 4자리 입력)";
+        chip.textContent = id ? `회원 · ${id}` : "회원";
     }
     function promptGuestIdentity() {
         const cur = getGuestIdentity();
-        const val = prompt("개인정보 보호를 위해 [성 + 휴대폰 뒷4자리]만 입력하세요.\n(예: 최 2478)", cur || "");
+        const val = prompt("회원정보 변경: [성 + 휴대폰 뒷4자리]를 입력하세요.\n(예: 최 2478)", cur || "");
         if (val === null) return;
         const clean = val.trim();
         if (clean) {
             localStorage.setItem("yetalk_guest_surname_last4", clean);
             renderGuestIdentity();
-            showShopToast(`✅ [${clean}] 으로 설정되었습니다.`);
+            showShopToast(`✅ 회원정보 [${clean}] 변경 완료!`);
+        } else {
+            localStorage.removeItem("yetalk_guest_surname_last4");
+            renderGuestIdentity();
+            showShopToast("회원정보가 초기화되었습니다.");
         }
     }
 
@@ -498,7 +498,7 @@
             const callBtn = document.getElementById("btnCallActiveShop");
             if (callBtn) callBtn.style.display = "none";
             hdrTitle.textContent = "예약은 예약톡";
-            hdrChip.textContent = "준회원";
+            renderGuestIdentity();
             const f = document.getElementById("myShopRegisterForm");
             const favCard = document.getElementById("cardFavoriteShopConnect");
             const qrCard = document.getElementById("registeredShopQrPreviewCard");
@@ -526,7 +526,7 @@
                 }
             }
             hdrTitle.textContent = activeShopName;
-            hdrChip.textContent = (currentTopMode === "owner") ? "사장님" : "준회원";
+            renderGuestIdentity();
             document.getElementById("inpShopChatMsg").placeholder = (currentTopMode === "owner") ? "손님에게 보낼 답변 입력..." : "가게에 남길 채팅 메시지 입력...";
             renderShopFeed();
         } else {
@@ -536,9 +536,9 @@
             btnQr.style.display = "none";
             const callBtn = document.getElementById("btnCallActiveShop");
             if (callBtn) callBtn.style.display = "none";
-            hdrTitle.textContent = (currentTopMode === "owner") ? "예약은 예약톡 · 내 가게" : "예약은 예약톡 · 나의 예약";
-            hdrChip.textContent = (currentTopMode === "owner") ? "사장님" : "준회원";
-            document.getElementById("guestProfileMiniBar").style.display = (currentTopMode === "guest") ? "flex" : "none";
+            hdrTitle.textContent = (currentTopMode === "owner") ? "예약은 예약톡 · 사장님" : "예약은 예약톡 · 나의 예약";
+            const noticeBar = document.getElementById("guestGuideNoticeBar");
+            if (noticeBar) noticeBar.style.display = (currentTopMode === "guest") ? "block" : "none";
             renderGuestIdentity();
             renderShopVerticalList();
         }
