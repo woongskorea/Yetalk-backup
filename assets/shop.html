@@ -106,7 +106,7 @@
             min-height: 0;
             display: none;
             flex-direction: column;
-            background: #eff6ff;
+            background: #bacee0;
         }
         .chat-top-reserve {
             background: #ffffff;
@@ -170,8 +170,9 @@
             box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
         }
         .msg-row.customer .msg-bubble {
-            background: #2563eb;
-            color: #ffffff;
+            background: #FEE500;
+            color: #1e1b18;
+            border: 1px solid #eab308;
             border-bottom-right-radius: 4px;
         }
         .msg-row.owner .msg-bubble {
@@ -531,6 +532,7 @@
             renderShopFeed();
         } else {
             vList.style.display = "flex";
+            vList.style.background = (currentTopMode === "guest") ? "#bacee0" : "#f8fafc";
             vChat.style.display = "none";
             btnBack.style.display = "none";
             btnQr.style.display = "none";
@@ -544,31 +546,78 @@
         }
     }
 
+    function parseShopTicketSortTs(ticket) {
+        if (!ticket) return Number.MAX_SAFE_INTEGER;
+        if (ticket.targetTs) return Number(ticket.targetTs);
+        const m = String(ticket.whenText || "").match(/(\d{4})-(\d{2})-(\d{2})\D*(\d{2}):(\d{2})/);
+        if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])).getTime();
+        return Number.MAX_SAFE_INTEGER - 1;
+    }
+
+    function getShopListSummary(shopName) {
+        const msgs = loadShopMessages(shopName);
+        const activeTickets = msgs.filter(m => m.kind === "ticket" && !m.cancelled)
+            .sort((a, b) => parseShopTicketSortTs(a) - parseShopTicketSortTs(b));
+        const nearestTicket = activeTickets[0] || null;
+        const ownerMsgs = msgs.filter(m => m.kind === "text" && m.sender === "owner");
+        const lastOwnerMsg = ownerMsgs.length > 0 ? ownerMsgs[ownerMsgs.length - 1] : null;
+        return {
+            nearestTicket,
+            sortTs: nearestTicket ? parseShopTicketSortTs(nearestTicket) : Number.MAX_SAFE_INTEGER,
+            lastOwnerText: (nearestTicket && nearestTicket.rescheduleNote) || (lastOwnerMsg && lastOwnerMsg.text) || "",
+            activeCount: activeTickets.length
+        };
+    }
+
     function renderShopVerticalList() {
         const host = document.getElementById("shopListContainer");
         if (!host) return;
-        const list = (currentTopMode === "owner") ? getMyOwnerShops() : getGuestShops();
-        if (list.length === 0) {
+        const rawList = (currentTopMode === "owner") ? getMyOwnerShops() : getGuestShops();
+        if (rawList.length === 0) {
             host.innerHTML = (currentTopMode === "owner")
-                ? `<div style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:14px; padding:24px 16px; text-align:center; color:#64748b; font-size:13.5px; font-weight:800; line-height:1.6;">아직 등록된 내 가게가 없습니다.<br>상단 <b>[🏠 홈]</b>에서 <b>[사장님 전용 · 내 가게 등록하기]</b>를 눌러 개설하세요.</div>`
-                : `<div style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:14px; padding:24px 16px; text-align:center; color:#64748b; font-size:13.5px; font-weight:800; line-height:1.6;">아직 단골 등록된 가게가 없습니다.<br>상단 <b>[🏠 홈]</b>에서 <b>[예약톡 단골 추가]</b>로 매장 QR을 찍으면 리스트에 올라옵니다.</div>`;
+                ? `<div style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:14px; padding:24px 16px; text-align:center; color:#64748b; font-size:13.5px; font-weight:800; line-height:1.6;">아직 등록된 내 가게가 없습니다.<br>상단 <b>[홈]</b>에서 <b>[사장님 전용 · 내 가게 등록하기]</b>를 눌러 개설하세요.</div>`
+                : `<div style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:14px; padding:24px 16px; text-align:center; color:#64748b; font-size:13.5px; font-weight:800; line-height:1.6;">아직 단골 등록된 가게가 없습니다.<br>상단 <b>[홈]</b>에서 <b>[예약톡 단골 추가]</b>로 매장 QR을 찍으면 리스트에 올라옵니다.</div>`;
             return;
         }
-        host.innerHTML = list.map(s => {
+        const enriched = rawList.map(s => Object.assign({}, s, { _sum: getShopListSummary(s.name) }));
+        enriched.sort((a, b) => a._sum.sortTs - b._sum.sortTs);
+
+        host.innerHTML = enriched.map(s => {
             const safe = escapeHtml(s.name);
             const safeJs = String(s.name).replace(/'/g, "\\'");
             const phone = s.phone || getShopPhoneByName(s.name);
+            const tk = s._sum.nearestTicket;
+            const ownerReply = s._sum.lastOwnerText;
+
+            let statusBadge = "";
+            let whenLine = "";
+            if (tk) {
+                const st = tk.confirmStatus || "pending";
+                if (st === "confirmed") {
+                    statusBadge = `<span style="background:#dcfce7; color:#15803d; border:1.2px solid #86efac; font-size:12px; font-weight:950; padding:2px 8px; border-radius:999px; white-space:nowrap;">🟢 확정</span>`;
+                } else if (st === "reschedule") {
+                    statusBadge = `<span style="background:#fff7ed; color:#c2410c; border:1.2px solid #fdba74; font-size:12px; font-weight:950; padding:2px 8px; border-radius:999px; white-space:nowrap;">🔄 변경요청</span>`;
+                } else {
+                    statusBadge = `<span style="background:#fefce8; color:#a16207; border:1.2px solid #fde047; font-size:12px; font-weight:950; padding:2px 8px; border-radius:999px; white-space:nowrap;">🟡 미확정</span>`;
+                }
+                const shortWhen = String(tk.whenText || "").replace(/^\d{4}-/, "").replace("-", ".");
+                whenLine = `<div style="margin-top:5px; font-size:14.5px; font-weight:950; color:#0284c7; line-height:1.35;">📅 ${escapeHtml(shortWhen)} · #${escapeHtml(tk.ticketNo)}</div>`;
+            } else {
+                statusBadge = `<span style="background:#f1f5f9; color:#64748b; border:1px solid #cbd5e1; font-size:11.5px; font-weight:900; padding:2px 8px; border-radius:999px; white-space:nowrap;">단골</span>`;
+            }
+
             return `
-                <div class="shop-list-card" onclick="openShopChat('${safeJs}')">
-                    <div style="min-width:0; flex:1;">
-                        <div style="font-size:15.5px; font-weight:950; color:#0f172a;">🏪 ${safe}</div>
-                        ${s.addr ? `<div style="font-size:12px; font-weight:800; color:#64748b; margin-top:2px;">📍 ${escapeHtml(s.addr)}</div>` : ''}
-                        ${phone ? `<div style="font-size:12px; font-weight:850; color:#15803d; margin-top:2px;">📞 ${escapeHtml(phone)}</div>` : ''}
+                <div class="shop-list-card" onclick="openShopChat('${safeJs}')" style="padding:14px 14px; border:1.8px solid ${tk ? '#7dd3fc' : '#cbd5e1'}; flex-direction:column; align-items:stretch; gap:6px;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                        <div style="font-size:18px; font-weight:950; color:#0f172a; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">🏪 ${safe}</div>
+                        <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+                            ${statusBadge}
+                            ${phone ? `<a href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}" onclick="event.stopPropagation();" style="height:28px; padding:0 8px; background:#f0fdf4; border:1.2px solid #86efac; color:#15803d; border-radius:8px; font-size:12px; font-weight:950; text-decoration:none; display:inline-flex; align-items:center;">📞</a>` : ''}
+                        </div>
                     </div>
-                    <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-                        ${phone ? `<a href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}" onclick="event.stopPropagation();" style="height:34px; padding:0 10px; background:#f0fdf4; border:1.2px solid #86efac; color:#15803d; border-radius:9px; font-size:12px; font-weight:950; text-decoration:none; display:inline-flex; align-items:center;">📞</a>` : ''}
-                        <button type="button" style="height:34px; padding:0 13px; background:#0284c7; color:#ffffff; border:none; border-radius:9px; font-size:12.5px; font-weight:950; cursor:pointer; flex-shrink:0;">예약·채팅</button>
-                    </div>
+                    ${whenLine}
+                    ${ownerReply ? `<div style="font-size:13.5px; font-weight:850; color:#1e3a8a; background:#eff6ff; border-radius:8px; padding:6px 9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">💬 ${escapeHtml(ownerReply)}</div>` : ''}
+                    ${(!tk && s.addr) ? `<div style="font-size:12.5px; font-weight:800; color:#64748b;">📍 ${escapeHtml(s.addr)}${phone ? ' · 📞 ' + escapeHtml(phone) : ''}</div>` : ''}
                 </div>
             `;
         }).join("");
@@ -678,9 +727,9 @@
     function getShopChatStorageKey(name) {
         return "yetalk_shop_chat_v2_" + encodeURIComponent(name || activeShopName);
     }
-    function loadShopMessages() {
+    function loadShopMessages(shopNameOpt) {
         try {
-            const raw = JSON.parse(localStorage.getItem(getShopChatStorageKey()) || "[]");
+            const raw = JSON.parse(localStorage.getItem(getShopChatStorageKey(shopNameOpt)) || "[]");
             return Array.isArray(raw) ? raw : [];
         } catch(e) { return []; }
     }
@@ -706,14 +755,20 @@
         const nowHm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
         let whenText = `${todayIso} 지금 바로 (${nowHm})`;
         let dateKey = todayIso;
+        let targetTs = now.getTime();
         if (reserveMode === "today") {
             const t = document.getElementById("selTodayTime")?.value || nowHm;
             whenText = `${todayIso} ${t}`;
+            const [hh, mm] = t.split(":").map(Number);
+            targetTs = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh || 0, mm || 0).getTime();
         } else if (reserveMode === "date") {
             const d = document.getElementById("inpReserveDate")?.value || todayIso;
             const t = document.getElementById("selReserveTime")?.value || "14:00";
             dateKey = d;
             whenText = `${d} ${t}`;
+            const [yy, mo, dd] = d.split("-").map(Number);
+            const [hh, mm] = t.split(":").map(Number);
+            targetTs = new Date(yy, (mo || 1) - 1, dd || 1, hh || 0, mm || 0).getTime();
         }
         let authorId = getGuestIdentity();
         if (!authorId && currentTopMode !== "owner") {
@@ -737,6 +792,8 @@
             ticketNo: ticketNo,
             dateKey: dateKey,
             whenText: whenText,
+            targetTs: targetTs,
+            confirmStatus: "pending",
             memo: memo,
             cancelled: false,
             createdAt: nowHm
@@ -745,6 +802,36 @@
         if (document.getElementById("inpGuestMemo")) document.getElementById("inpGuestMemo").value = "";
         renderShopFeed();
         showShopToast(`🎫 ${activeShopName} 예약번호 #${ticketNo} 발급!`);
+    }
+
+    function setTicketConfirmStatus(id, status) {
+        const list = loadShopMessages();
+        const target = list.find(m => m.id === id);
+        if (!target) return;
+        let note = "";
+        if (status === "reschedule") {
+            const asked = prompt("손님께 보낼 시간·날짜 변경 요청 내용을 입력하세요:", "시간 변경이 필요합니다. 가능한 시간을 알려주세요.");
+            if (asked === null) return;
+            note = asked.trim();
+            target.rescheduleNote = note;
+        }
+        target.confirmStatus = status;
+        const now = new Date();
+        const hm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        const replyText = status === "confirmed"
+            ? `✅ 예약번호 #${target.ticketNo} (${target.whenText}) 확정되었습니다.`
+            : `🔄 예약번호 #${target.ticketNo} 시간·날짜 변경 요청: ${note || '시간 조정 요청'}`;
+        list.push({
+            id: "msg_" + Date.now(),
+            kind: "text",
+            sender: "owner",
+            author: `${activeShopName} 사장님`,
+            text: replyText,
+            createdAt: hm
+        });
+        saveShopMessages(list);
+        renderShopFeed();
+        showShopToast(status === "confirmed" ? "✅ 예약 확정되었습니다." : "🔄 변경 요청이 전송되었습니다.");
     }
 
     function cancelTicket(id) {
@@ -788,22 +875,29 @@
         }
         feed.innerHTML = list.map(m => {
             if (m.kind === "ticket") {
+                const st = m.confirmStatus || "pending";
+                const stLabel = m.cancelled ? "❌ 취소됨" : (st === "confirmed" ? "🟢 확정" : (st === "reschedule" ? "🔄 변경요청" : "🟡 미확정"));
+                const stColor = m.cancelled ? "#dc2626" : (st === "confirmed" ? "#15803d" : (st === "reschedule" ? "#c2410c" : "#a16207"));
                 return `
                     <div class="msg-row customer">
                         <div class="msg-sender">${escapeHtml(m.author)} · ${escapeHtml(m.createdAt)}</div>
                         <div class="ticket-card ${m.cancelled ? 'cancelled' : ''}">
                             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px dashed #cbd5e1; padding-bottom:6px; margin-bottom:6px;">
                                 <strong style="font-size:17px; font-weight:950; color:${m.cancelled ? '#64748b' : '#0284c7'};">🎫 예약번호 #${escapeHtml(m.ticketNo)}</strong>
-                                <span style="font-size:11.5px; font-weight:900; color:${m.cancelled ? '#dc2626' : '#15803d'};">${m.cancelled ? '❌ 취소됨' : '✅ 예약 완료'}</span>
+                                <span style="font-size:12px; font-weight:950; color:${stColor};">${stLabel}</span>
                             </div>
-                            <div style="font-size:13px; font-weight:850; color:#0f172a; line-height:1.5;">
+                            <div style="font-size:13.5px; font-weight:850; color:#0f172a; line-height:1.5;">
                                 <div>🏪 상점: <b>${escapeHtml(m.shopName)}</b></div>
                                 <div>📅 예약일시: <b>${escapeHtml(m.whenText)}</b></div>
                                 ${m.memo ? `<div>📝 메모: ${escapeHtml(m.memo)}</div>` : ''}
                             </div>
                             ${!m.cancelled ? `
-                                <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-                                    <button type="button" onclick="cancelTicket('${escapeHtml(m.id)}')" style="height:28px; padding:0 12px; background:#fef2f2; border:1px solid #fecaca; color:#dc2626; border-radius:7px; font-size:11.5px; font-weight:950; cursor:pointer;">취소</button>
+                                <div style="display:flex; justify-content:flex-end; gap:5px; margin-top:8px;">
+                                    ${currentTopMode === "owner" ? `
+                                        <button type="button" onclick="setTicketConfirmStatus('${escapeHtml(m.id)}','confirmed')" style="height:28px; padding:0 10px; background:#dcfce7; border:1px solid #86efac; color:#15803d; border-radius:7px; font-size:11.5px; font-weight:950; cursor:pointer;">✅ 확정</button>
+                                        <button type="button" onclick="setTicketConfirmStatus('${escapeHtml(m.id)}','reschedule')" style="height:28px; padding:0 10px; background:#fff7ed; border:1px solid #fdba74; color:#c2410c; border-radius:7px; font-size:11.5px; font-weight:950; cursor:pointer;">🔄 변경요청</button>
+                                    ` : ''}
+                                    <button type="button" onclick="cancelTicket('${escapeHtml(m.id)}')" style="height:28px; padding:0 10px; background:#fef2f2; border:1px solid #fecaca; color:#dc2626; border-radius:7px; font-size:11.5px; font-weight:950; cursor:pointer;">취소</button>
                                 </div>
                             ` : ''}
                         </div>
