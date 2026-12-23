@@ -11387,20 +11387,12 @@ const BIBLICAL_TIME_SLOTS = [
         } catch(e) {}
     };
 
-    function applyKjvToVerseElement(el, verseKey) {
-        if (!el || !verseKey) return;
-        const p = parseVerseKey(verseKey);
-        if (!p) return;
-        const kjvText = getKjvVerseText(p.book, p.ch, p.verse);
-        if (!kjvText) return;
+    function buildKjvStudyInnerHtml(book, ch, verseNum, origKrHtml) {
+        const kjvText = getKjvVerseText(book, ch, verseNum);
+        if (!kjvText) return null;
 
-        const bodyEl = el.querySelector(".bible-verse-body");
-        if (!el.dataset.koreanOriginal) {
-            el.dataset.koreanOriginal = bodyEl ? bodyEl.innerHTML : el.innerHTML;
-        }
-        const origKrHtml = el.dataset.koreanOriginal || "";
-        const origPlain = origKrHtml.replace(/<[^>]+>/g, " ");
-        const origNotesHtml = getVerseOriginalWordNotes(p.book, p.ch, p.verse, origPlain);
+        const origPlain = (origKrHtml || "").replace(/<[^>]+>/g, " ");
+        const origNotesHtml = getVerseOriginalWordNotes(book, ch, verseNum, origPlain);
 
         const hasOrig = !!origNotesHtml;
         const origStudyBlock = hasOrig
@@ -11411,19 +11403,9 @@ const BIBLICAL_TIME_SLOTS = [
         const middleCopyBtn = `<div style="display:flex; align-items:center; justify-content:center; padding:3px 0; background:linear-gradient(180deg, #f0fdf4 0%, #fff1f2 100%); border-left:3.5px solid #ec4899;"><button type="button" onclick="event.stopPropagation(); copyBibleStudyBox(this);" style="background:#ffffff; border:1px solid #cbd5e1; color:#334155; border-radius:999px; padding:2px 12px; font-size:11.5px; font-weight:950; cursor:pointer; box-shadow:0 1px 3px rgba(15,23,42,0.08);">📋 복사</button></div>`;
         const soloCopyBtn = `<button type="button" onclick="event.stopPropagation(); copyBibleStudyBox(this);" style="background:#ffffff; border:1px solid #fbcfe8; color:#be185d; border-radius:999px; padding:2px 9px; font-size:11px; font-weight:900; cursor:pointer; flex-shrink:0;">📋 복사</button>`;
         if (typeof window.getBiblePassageEasyNote === "function") {
-            const ctx = window.getBiblePassageEasyNote(p.book, p.ch, p.verse);
+            const ctx = window.getBiblePassageEasyNote(book, ch, verseNum);
             if (ctx && ctx.note) {
                 easyContextBlock = `<div class="bible-easy-context-box" style="margin:0; padding:7px 9px; background:#fff5f7; border-left:3.5px solid #ec4899; font-size:15.5px; color:#831843; line-height:1.6; font-weight:700;"><div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#be185d;">📖 쉬운 본문 풀이 (${ctx.label}):</span>${hasOrig ? '' : soloCopyBtn}</div>${ctx.note}</div>`;
-            }
-            if (typeof window.loadBookCommentary === "function" && window.BIBLE_BOOK_CODES && !window.BIBLE_CHAPTER_COMMENTARY[window.BIBLE_BOOK_CODES[p.book]]) {
-                window.loadBookCommentary(p.book).then(loaded => {
-                    if (!loaded) return;
-                    const updated = window.getBiblePassageEasyNote(p.book, p.ch, p.verse);
-                    const box = el.querySelector(".bible-easy-context-box");
-                    if (box && updated && updated.note) {
-                        box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#be185d;">📖 쉬운 본문 풀이 (${updated.label}):</span>${hasOrig ? '' : soloCopyBtn}</div>${updated.note}`;
-                    }
-                });
             }
         }
         const combinedStudyBlock = (origStudyBlock || easyContextBlock)
@@ -11432,10 +11414,44 @@ const BIBLICAL_TIME_SLOTS = [
 
         const kjvBlock = `<div class="kjv-verse-en" style="margin-top:6px; padding-top:5px; border-top:1px dashed #bae6fd; font-family:'Segoe UI',Roboto,Helvetica,sans-serif; font-size:14.5px; color:#0369a1; font-style:italic; font-weight:600; line-height:1.55; letter-spacing:-0.1px;">📖 ${kjvText}</div>`;
 
+        return {
+            html: `${origKrHtml}${combinedStudyBlock}${kjvBlock}`,
+            hasOrig,
+            soloCopyBtn
+        };
+    }
+
+    function applyKjvToVerseElement(el, verseKey) {
+        if (!el || !verseKey) return;
+        const p = parseVerseKey(verseKey);
+        if (!p) return;
+
+        const bodyEl = el.querySelector(".bible-verse-body");
+        if (!el.dataset.koreanOriginal) {
+            el.dataset.koreanOriginal = bodyEl ? bodyEl.innerHTML : el.innerHTML;
+        }
+        const origKrHtml = el.dataset.koreanOriginal || "";
+        const res = buildKjvStudyInnerHtml(p.book, p.ch, p.verse, origKrHtml);
+        if (!res) return;
+
         if (bodyEl) {
-            bodyEl.innerHTML = `${origKrHtml}${combinedStudyBlock}${kjvBlock}`;
+            bodyEl.innerHTML = res.html;
         } else {
-            el.innerHTML = `<span class="bible-verse-num" style="font-weight:700; margin-right:5px; color:#0284c7;">${p.verse}.</span><span class="bible-verse-body">${origKrHtml}${combinedStudyBlock}${kjvBlock}</span>`;
+            el.innerHTML = `<span class="bible-verse-num" style="font-weight:700; margin-right:5px; color:#0284c7;">${p.verse}.</span><span class="bible-verse-body">${res.html}</span>`;
+        }
+
+        if (typeof window.getBiblePassageEasyNote === "function" && typeof window.loadBookCommentary === "function" && window.BIBLE_BOOK_CODES && !window.BIBLE_CHAPTER_COMMENTARY[window.BIBLE_BOOK_CODES[p.book]]) {
+            window.loadBookCommentary(p.book).then(loaded => {
+                if (!loaded) return;
+                const updated = window.getBiblePassageEasyNote(p.book, p.ch, p.verse);
+                const box = el.querySelector(".bible-easy-context-box");
+                if (box && updated && updated.note) {
+                    box.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:2px;"><span style="font-weight:950; color:#be185d;">📖 쉬운 본문 풀이 (${updated.label}):</span>${res.hasOrig ? '' : res.soloCopyBtn}</div>${updated.note}`;
+                } else if (!box && updated && updated.note) {
+                    const refreshed = buildKjvStudyInnerHtml(p.book, p.ch, p.verse, origKrHtml);
+                    if (refreshed && bodyEl) bodyEl.innerHTML = refreshed.html;
+                }
+            });
         }
     }
 
@@ -11607,10 +11623,27 @@ const BIBLICAL_TIME_SLOTS = [
                 else if (hlVal === "pink" || hlVal === true) hlClass = "highlight-pink";
                 else if (hlVal === "kjv") {
                     hlClass = "highlight-kjv";
-                    const kjvText = getKjvVerseText(bookName, chNum, verseNum);
-                    if (kjvText) {
-                        const kjvBadge = "";
-                        verseBody = `${kjvBadge}<span class="kjv-verse-en" style="font-family:'Segoe UI',Roboto,Helvetica,sans-serif; color:#0369a1; font-style:italic; font-weight:600; letter-spacing:-0.1px;">${kjvText}</span>`;
+                    if (localStorage.getItem("yetalk_app_lang") !== "en") {
+                        const kjvStudy = buildKjvStudyInnerHtml(bookName, chNum, verseNum, verseBody);
+                        if (kjvStudy && kjvStudy.html) {
+                            verseBody = kjvStudy.html;
+                        }
+                        if (typeof window.loadBookCommentary === "function" && window.BIBLE_BOOK_CODES && !window.BIBLE_CHAPTER_COMMENTARY[window.BIBLE_BOOK_CODES[bookName]]) {
+                            window.loadBookCommentary(bookName).then(loaded => {
+                                if (!loaded) return;
+                                document.querySelectorAll(`.bible-verse-item.highlight-kjv[data-verse-key^="${bookName}_${chNum}_"]`).forEach(vEl => {
+                                    const vk = vEl.getAttribute("data-verse-key");
+                                    const p = parseVerseKey(vk);
+                                    if (!p) return;
+                                    const krText = getKoreanVerseText(p.book, p.ch, p.verse);
+                                    const bEl = vEl.querySelector(".bible-verse-body");
+                                    if (krText && bEl) {
+                                        const refreshed = buildKjvStudyInnerHtml(p.book, p.ch, p.verse, krText);
+                                        if (refreshed && refreshed.html) bEl.innerHTML = refreshed.html;
+                                    }
+                                });
+                            });
+                        }
                     }
                 }
                 html += `<div class="bible-verse-item ${hlClass}" data-verse-key="${verseKey}" onclick="handleBibleVerseClick(event, this, '${verseKey}')" ontouchstart="handleVersePressStart(event, this, '${verseKey}')" ontouchmove="handleVersePressMove(event)" ontouchend="handleVersePressEnd(event, this, '${verseKey}')" ontouchcancel="handleVersePressEnd(event, this, '${verseKey}')" onmousedown="handleVersePressStart(event, this, '${verseKey}')" onmouseup="handleVersePressEnd(event, this, '${verseKey}')" oncontextmenu="event.preventDefault(); return false;" title="터치: 형광펜(분홍/노랑/파랑/청록/회색) 및 현대영어 전환"><span class="bible-verse-num">${verseNum}.</span><span class="bible-verse-body">${verseBody}</span></div>`;
