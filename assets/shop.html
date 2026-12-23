@@ -337,8 +337,19 @@
     <div id="shopBodySplit" style="flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden;">
     <!-- 2. 나의 예약 / 사장님 예약 확인 세로 리스트 화면 -->
     <section class="main-scroll" id="viewShopList">
-        <div id="guestGuideNoticeBar" style="background:#fffbeb; border:1.5px solid #fde68a; border-radius:12px; padding:10px 13px; font-size:13px; font-weight:900; color:#92400e; line-height:1.45; word-break:keep-all;">
-            💡 <b>예약앱 안내)</b> 방문한 가게에 가장 쉬운 예약앱을 플레이스토어에서 다운받으라고 요청하세요.
+        <div id="guestGuideNoticeBar" style="display:flex; flex-direction:column; gap:7px;">
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
+                <button type="button" onclick="toggleGuestTopPanel('notice')" style="height:38px; background:#fffbeb; border:1.5px solid #fcd34d; color:#92400e; border-radius:10px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">예약앱 안내</button>
+                <button type="button" onclick="toggleGuestTopPanel('search')" style="height:38px; background:#ffffff; border:1.5px solid #93c5fd; color:#1d4ed8; border-radius:10px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">단골검색</button>
+                <button type="button" onclick="goAddFavoriteShopFromList()" style="height:38px; background:#0284c7; border:none; color:#ffffff; border-radius:10px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">단골추가</button>
+            </div>
+            <div id="guestNoticeDrawer" style="display:none; background:#fffbeb; border:1.5px solid #fde68a; border-radius:11px; padding:10px 12px; font-size:13px; font-weight:850; color:#92400e; line-height:1.45; word-break:keep-all;">
+                💡 <b>예약앱 안내)</b> 방문한 가게에 가장 쉬운 예약앱을 플레이스토어에서 다운받으라고 요청하세요.
+            </div>
+            <div id="guestSearchDrawer" style="display:none; gap:6px; align-items:center;">
+                <input type="text" id="inpGuestShopSearch" placeholder="단골 가게 이름 검색..." oninput="guestShopSearchQuery=this.value; renderShopVerticalList();" style="flex:1; min-width:0; height:38px; border:1.5px solid #60a5fa; border-radius:10px; padding:0 12px; font-size:13.5px; font-weight:800; background:#ffffff; color:#0f172a; outline:none;">
+                <button type="button" onclick="guestShopSearchQuery=''; document.getElementById('inpGuestShopSearch').value=''; renderShopVerticalList();" style="height:38px; padding:0 12px; background:#f1f5f9; border:1px solid #cbd5e1; color:#475569; border-radius:10px; font-size:12.5px; font-weight:900; cursor:pointer; white-space:nowrap;">전체</button>
+            </div>
         </div>
         <div id="shopListContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
     </section>
@@ -616,7 +627,7 @@
             if (callBtn) callBtn.style.display = "none";
             hdrTitle.innerHTML = (currentTopMode === "owner") ? '예약의 대표 <span style="color:#fde047;">예약앱</span> · 사장님' : '예약의 대표 <span style="color:#fde047;">예약앱</span> · 나의 예약';
             const noticeBar = document.getElementById("guestGuideNoticeBar");
-            if (noticeBar) noticeBar.style.display = (currentTopMode === "guest") ? "block" : "none";
+            if (noticeBar) noticeBar.style.display = (currentTopMode === "guest") ? "flex" : "none";
             renderGuestIdentity();
             renderShopVerticalList();
         }
@@ -645,10 +656,38 @@
         };
     }
 
+    let guestShopSearchQuery = "";
+
+    function toggleGuestTopPanel(which) {
+        const n = document.getElementById("guestNoticeDrawer");
+        const s = document.getElementById("guestSearchDrawer");
+        if (which === "notice") {
+            const open = n && (n.style.display === "none" || !n.style.display);
+            if (n) n.style.display = open ? "block" : "none";
+            if (s) s.style.display = "none";
+        } else if (which === "search") {
+            const open = s && (s.style.display === "none" || !s.style.display);
+            if (s) s.style.display = open ? "flex" : "none";
+            if (n) n.style.display = "none";
+            if (open) document.getElementById("inpGuestShopSearch")?.focus();
+        }
+    }
+
+    function goAddFavoriteShopFromList() {
+        switchTopMode("connect");
+        setTimeout(() => {
+            document.getElementById("cardFavoriteShopConnect")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 80);
+    }
+
     function renderShopVerticalList() {
         const host = document.getElementById("shopListContainer");
         if (!host) return;
-        const rawList = (currentTopMode === "owner") ? getMyOwnerShops() : getGuestShops();
+        let rawList = (currentTopMode === "owner") ? getMyOwnerShops() : getGuestShops();
+        if (currentTopMode === "guest" && guestShopSearchQuery.trim()) {
+            const q = guestShopSearchQuery.trim().replace(/\s+/g, "").toLowerCase();
+            rawList = rawList.filter(s => String(s.name || "").replace(/\s+/g, "").toLowerCase().includes(q));
+        }
         if (rawList.length === 0) {
             host.innerHTML = (currentTopMode === "owner")
                 ? `<div style="background:#ffffff; border:1.5px dashed #cbd5e1; border-radius:14px; padding:24px 16px; text-align:center; color:#64748b; font-size:13.5px; font-weight:800; line-height:1.6;">아직 등록된 내 가게가 없습니다.<br>상단 <b>[홈]</b>에서 <b>[사장님 전용 · 내 가게 등록하기]</b>를 눌러 개설하세요.</div>`
