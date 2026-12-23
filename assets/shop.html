@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>예톡 · 전 업종 QR 간편 채팅예약</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Pretendard', sans-serif;
+            background: #e2e8f0;
+            color: #0f172a;
+        }
+        .app-shell {
+            width: 100%;
+            max-width: 640px;
+            height: 100dvh;
+            height: 100vh;
+            margin: 0 auto;
+            background: #f1f5f9;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 0 24px rgba(15, 23, 42, 0.12);
+        }
+        .shop-header {
+            background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+            color: #ffffff;
+            padding: max(12px, env(safe-area-inset-top, 12px)) 14px 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            min-width: 0;
+            flex: 1;
+        }
+        .shop-title {
+            font-size: 16.5px;
+            font-weight: 950;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            letter-spacing: -0.4px;
+        }
+        .role-badge {
+            font-size: 11px;
+            font-weight: 950;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #fef08a;
+            color: #854d0e;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .role-badge.owner {
+            background: #bbf7d0;
+            color: #14532d;
+        }
+        .hdr-actions {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+        .hdr-btn {
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            color: #ffffff;
+            border-radius: 8px;
+            padding: 5px 9px;
+            font-size: 11.5px;
+            font-weight: 900;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+        .ticket-banner {
+            display: none;
+            background: linear-gradient(135deg, #fefce8 0%, #fef08a 100%);
+            border-bottom: 2px solid #eab308;
+            padding: 9px 14px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .ticket-banner.show { display: flex; }
+        .chat-feed {
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 12px 12px 16px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            background: #eff6ff;
+        }
+        .msg-row {
+            display: flex;
+            flex-direction: column;
+            max-width: 86%;
+        }
+        .msg-row.customer { align-self: flex-end; align-items: flex-end; }
+        .msg-row.owner { align-self: flex-start; align-items: flex-start; }
+        .msg-row.system { align-self: center; align-items: center; max-width: 96%; }
+        .msg-sender {
+            font-size: 11px;
+            font-weight: 850;
+            color: #475569;
+            margin: 0 4px 3px 4px;
+        }
+        .msg-bubble {
+            padding: 10px 13px;
+            border-radius: 14px;
+            font-size: 14px;
+            font-weight: 700;
+            line-height: 1.5;
+            word-break: keep-all;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+        }
+        .msg-row.customer .msg-bubble {
+            background: #2563eb;
+            color: #ffffff;
+            border-bottom-right-radius: 4px;
+        }
+        .msg-row.owner .msg-bubble {
+            background: #ffffff;
+            color: #0f172a;
+            border: 1.5px solid #cbd5e1;
+            border-bottom-left-radius: 4px;
+        }
+        .ticket-card {
+            width: 100%;
+            max-width: 340px;
+            background: #ffffff;
+            border: 2px solid #0284c7;
+            border-radius: 14px;
+            padding: 11px 13px;
+            box-shadow: 0 3px 10px rgba(2, 132, 199, 0.14);
+        }
+        .ticket-card.called {
+            border-color: #eab308;
+            background: #fefce8;
+        }
+        .ticket-card.done {
+            border-color: #22c55e;
+            background: #f0fdf4;
+            opacity: 0.8;
+        }
+        .composer-dock {
+            background: #ffffff;
+            border-top: 1.5px solid #cbd5e1;
+            padding: 9px 12px max(12px, env(safe-area-inset-bottom, 10px)) 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            flex-shrink: 0;
+        }
+        .reserve-strip {
+            background: #f8fafc;
+            border: 1.5px solid #bae6fd;
+            border-radius: 12px;
+            padding: 8px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .reserve-mode-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+        }
+        .mode-btn {
+            height: 31px;
+            border-radius: 8px;
+            border: 1.2px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 900;
+            cursor: pointer;
+        }
+        .mode-btn.active {
+            background: #0284c7;
+            border-color: #0284c7;
+            color: #ffffff;
+        }
+        .toast {
+            position: fixed;
+            top: 72px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.92);
+            color: #ffffff;
+            padding: 9px 16px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 900;
+            z-index: 9999;
+            display: none;
+            white-space: nowrap;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+        }
+    </style>
+</head>
+<body>
+<div class="toast" id="shopToast"></div>
+<div class="app-shell">
+    <header class="shop-header">
+        <div class="header-left">
+            <span style="font-size:19px;">🏪</span>
+            <span class="shop-title" id="dispShopName">예톡 상점</span>
+            <span class="role-badge" id="dispRoleBadge">준회원</span>
+        </div>
+        <div class="hdr-actions">
+            <button type="button" class="hdr-btn" id="btnToggleOwnerMode" onclick="toggleOwnerMode()">사장님</button>
+            <button type="button" class="hdr-btn" onclick="printShopQrPoster()">🖨️ QR</button>
+            <button type="button" class="hdr-btn" onclick="location.href='clinic.html'">홈</button>
+        </div>
+    </header>
+
+    <div class="ticket-banner" id="myActiveTicketBanner">
+        <div style="min-width:0; flex:1;">
+            <div style="font-size:13.5px; font-weight:950; color:#854d0e;" id="txtBannerTicketMain">🎫 내 예약번호 #01</div>
+            <div style="font-size:11.5px; font-weight:800; color:#713f12; margin-top:1px;" id="txtBannerTicketSub"></div>
+        </div>
+        <span id="txtBannerTicketStatus" style="font-size:11.5px; font-weight:950; padding:3px 9px; border-radius:999px; background:#ffffff; border:1px solid #eab308; color:#854d0e; white-space:nowrap;">예약 완료</span>
+    </div>
+
+    <main class="chat-feed" id="shopChatFeed"></main>
+
+    <footer class="composer-dock">
+        <div class="reserve-strip" id="customerReserveStrip">
+            <div class="reserve-mode-row">
+                <button type="button" class="mode-btn active" id="btnModeNow" onclick="setReserveMode('now')">지금 바로</button>
+                <button type="button" class="mode-btn" id="btnModeToday" onclick="setReserveMode('today')">오늘 시간</button>
+                <button type="button" class="mode-btn" id="btnModeDate" onclick="setReserveMode('date')">날짜 예약</button>
+            </div>
+            <div id="rowTodayTime" style="display:none; gap:6px;">
+                <select id="selTodayTime" style="flex:1; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 8px; font-size:13px; font-weight:850; background:#ffffff;">
+                    <option value="10:00">오전 10:00</option><option value="10:30">오전 10:30</option>
+                    <option value="11:00">오전 11:00</option><option value="11:30">오전 11:30</option>
+                    <option value="12:00">오후 12:00</option><option value="12:30">오후 12:30</option>
+                    <option value="13:00">오후 01:00</option><option value="13:30">오후 01:30</option>
+                    <option value="14:00" selected>오후 02:00</option><option value="14:30">오후 02:30</option>
+                    <option value="15:00">오후 03:00</option><option value="15:30">오후 03:30</option>
+                    <option value="16:00">오후 04:00</option><option value="16:30">오후 04:30</option>
+                    <option value="17:00">오후 05:00</option><option value="17:30">오후 05:30</option>
+                    <option value="18:00">오후 06:00</option><option value="18:30">오후 06:30</option>
+                    <option value="19:00">오후 07:00</option><option value="20:00">오후 08:00</option>
+                </select>
+            </div>
+            <div id="rowDateTime" style="display:none; gap:6px;">
+                <input type="date" id="inpReserveDate" style="flex:1.2; min-width:0; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12.5px; font-weight:800; background:#ffffff;">
+                <select id="selReserveTime" style="flex:1; min-width:0; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12.5px; font-weight:800; background:#ffffff;">
+                    <option value="10:00">오전 10:00</option><option value="11:00">오전 11:00</option>
+                    <option value="12:00">오후 12:00</option><option value="13:00">오후 01:00</option>
+                    <option value="14:00" selected>오후 02:00</option><option value="15:00">오후 03:00</option>
+                    <option value="16:00">오후 04:00</option><option value="17:00">오후 05:00</option>
+                    <option value="18:00">오후 06:00</option><option value="19:00">오후 07:00</option>
+                </select>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <input type="text" id="inpGuestLabel" placeholder="별명/메모 (입력 안 해도 바로 예약)" style="flex:1; min-width:0; height:36px; border:1.5px solid #cbd5e1; border-radius:9px; padding:0 10px; font-size:12.5px; font-weight:750; background:#ffffff; outline:none;">
+                <button type="button" onclick="issueShopReservationTicket()" style="height:36px; padding:0 14px; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:none; border-radius:9px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap; box-shadow:0 2px 8px rgba(37,99,235,0.28);">🎫 예약하기</button>
+            </div>
+        </div>
+
+        <div style="display:flex; gap:6px; align-items:center;">
+            <input type="text" id="inpShopChatMsg" placeholder="가게에 남길 채팅 메시지 입력..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendShopChatMessage(); }" style="flex:1; min-width:0; height:40px; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 12px; font-size:13.5px; font-weight:750; background:#f8fafc; outline:none;">
+            <button type="button" onclick="sendShopChatMessage()" style="height:40px; padding:0 15px; background:#0f172a; color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap;">전송</button>
+        </div>
+    </footer>
+</div>
+
+<script>
+    const params = new URLSearchParams(location.search);
+    const SHOP_NAME = (params.get("shop") || localStorage.getItem("yetalk_last_shop_name") || "예톡 테스트 상점").trim();
+    let isOwnerMode = params.get("owner") === "1";
+    let reserveMode = "now";
+
+    function showShopToast(msg) {
+        const t = document.getElementById("shopToast");
+        if (!t) return;
+        t.textContent = msg;
+        t.style.display = "block";
+        clearTimeout(window._shopToastTimer);
+        window._shopToastTimer = setTimeout(() => { t.style.display = "none"; }, 2400);
+    }
+
+    function escapeHtml(s) {
+        return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function getShopStorageKey() {
+        return "yetalk_shop_chat_v1_" + encodeURIComponent(SHOP_NAME);
+    }
+
+    function getMyTicketKey() {
+        return "yetalk_shop_my_ticket_v1_" + encodeURIComponent(SHOP_NAME);
+    }
+
+    function loadShopMessages() {
+        try {
+            const raw = JSON.parse(localStorage.getItem(getShopStorageKey()) || "[]");
+            return Array.isArray(raw) ? raw : [];
+        } catch(e) { return []; }
+    }
+
+    function saveShopMessages(list) {
+        try { localStorage.setItem(getShopStorageKey(), JSON.stringify(list || [])); } catch(e) {}
+    }
+
+    function initAutoAssociateMember() {
+        try {
+            localStorage.setItem("yetalk_last_shop_name", SHOP_NAME);
+            if (!localStorage.getItem("yetalk_shop_member_role")) {
+                localStorage.setItem("yetalk_shop_member_role", "준회원");
+            }
+            const visited = JSON.parse(localStorage.getItem("yetalk_visited_shops_v1") || "[]");
+            if (Array.isArray(visited) && !visited.includes(SHOP_NAME)) {
+                visited.unshift(SHOP_NAME);
+                localStorage.setItem("yetalk_visited_shops_v1", JSON.stringify(visited.slice(0, 50)));
+            }
+        } catch(e) {}
+    }
+
+    function setReserveMode(mode) {
+        reserveMode = mode;
+        document.getElementById("btnModeNow")?.classList.toggle("active", mode === "now");
+        document.getElementById("btnModeToday")?.classList.toggle("active", mode === "today");
+        document.getElementById("btnModeDate")?.classList.toggle("active", mode === "date");
+        const rToday = document.getElementById("rowTodayTime");
+        const rDate = document.getElementById("rowDateTime");
+        if (rToday) rToday.style.display = (mode === "today") ? "flex" : "none";
+        if (rDate) rDate.style.display = (mode === "date") ? "flex" : "none";
+    }
+
+    function toggleOwnerMode() {
+        isOwnerMode = !isOwnerMode;
+        syncHeaderUI();
+        renderShopFeed();
+        showShopToast(isOwnerMode ? "🔑 사장님 관리 모드로 전환되었습니다." : "👤 손님 모드로 전환되었습니다.");
+    }
+
+    function syncHeaderUI() {
+        const titleEl = document.getElementById("dispShopName");
+        const badgeEl = document.getElementById("dispRoleBadge");
+        const btnOwner = document.getElementById("btnToggleOwnerMode");
+        const msgInp = document.getElementById("inpShopChatMsg");
+        if (titleEl) titleEl.textContent = SHOP_NAME;
+        if (badgeEl) {
+            if (isOwnerMode) {
+                badgeEl.textContent = "사장님";
+                badgeEl.classList.add("owner");
+            } else {
+                badgeEl.textContent = localStorage.getItem("yetalk_shop_member_role") || "준회원";
+                badgeEl.classList.remove("owner");
+            }
+        }
+        if (btnOwner) btnOwner.textContent = isOwnerMode ? "손님화면" : "사장님";
+        if (msgInp) msgInp.placeholder = isOwnerMode ? "손님에게 보낼 답변 입력..." : "가게에 남길 채팅 메시지 입력...";
+    }
+
+    function updateMyTicketBanner() {
+        const banner = document.getElementById("myActiveTicketBanner");
+        const mainEl = document.getElementById("txtBannerTicketMain");
+        const subEl = document.getElementById("txtBannerTicketSub");
+        const stEl = document.getElementById("txtBannerTicketStatus");
+        if (!banner) return;
+        let myTicketId = "";
+        try { myTicketId = localStorage.getItem(getMyTicketKey()) || ""; } catch(e) {}
+        const list = loadShopMessages();
+        const ticket = list.find(m => m.id === myTicketId && m.kind === "ticket");
+        if (!ticket) {
+            banner.classList.remove("show");
+            return;
+        }
+        banner.classList.add("show");
+        if (mainEl) mainEl.textContent = `🎫 예약번호 #${ticket.ticketNo} · ${SHOP_NAME}`;
+        if (subEl) subEl.textContent = `📅 예약일시: ${ticket.whenText}`;
+        if (stEl) {
+            stEl.textContent = ticket.ticketStatus === "called" ? "📢 호출중" : (ticket.ticketStatus === "done" ? "✅ 완료" : "예약 완료");
+        }
+    }
+
+    function issueShopReservationTicket() {
+        const now = new Date();
+        const todayIso = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        const nowHm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        let whenText = `${todayIso} 지금 바로 (${nowHm})`;
+        let dateKey = todayIso;
+
+        if (reserveMode === "today") {
+            const t = document.getElementById("selTodayTime")?.value || nowHm;
+            whenText = `${todayIso} ${t}`;
+        } else if (reserveMode === "date") {
+            const d = document.getElementById("inpReserveDate")?.value || todayIso;
+            const t = document.getElementById("selReserveTime")?.value || "14:00";
+            dateKey = d;
+            whenText = `${d} ${t}`;
+        }
+
+        const guestInput = document.getElementById("inpGuestLabel");
+        const guestMemo = (guestInput?.value || "").trim();
+        const list = loadShopMessages();
+        const sameDayTickets = list.filter(m => m.kind === "ticket" && m.dateKey === dateKey);
+        const ticketNo = String(sameDayTickets.length + 1).padStart(2, "0");
+
+        const item = {
+            id: "tk_" + Date.now(),
+            kind: "ticket",
+            sender: "customer",
+            author: guestMemo || "방문 손님 (준회원)",
+            shopName: SHOP_NAME,
+            ticketNo: ticketNo,
+            dateKey: dateKey,
+            whenText: whenText,
+            memo: guestMemo,
+            ticketStatus: "waiting",
+            createdAt: nowHm
+        };
+        list.push(item);
+        saveShopMessages(list);
+        try { localStorage.setItem(getMyTicketKey(), item.id); } catch(e) {}
+        if (guestInput) guestInput.value = "";
+        updateMyTicketBanner();
+        renderShopFeed();
+        showShopToast(`🎫 ${SHOP_NAME} 예약번호 #${ticketNo} 발급 완료!`);
+    }
+
+    function updateTicketStatus(id, nextStatus) {
+        const list = loadShopMessages();
+        const target = list.find(m => m.id === id);
+        if (!target) return;
+        target.ticketStatus = nextStatus;
+        saveShopMessages(list);
+        updateMyTicketBanner();
+        renderShopFeed();
+    }
+
+    function sendShopChatMessage() {
+        const inp = document.getElementById("inpShopChatMsg");
+        const txt = (inp?.value || "").trim();
+        if (!txt) return;
+        const now = new Date();
+        const hm = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        const list = loadShopMessages();
+        list.push({
+            id: "msg_" + Date.now(),
+            kind: "text",
+            sender: isOwnerMode ? "owner" : "customer",
+            author: isOwnerMode ? `${SHOP_NAME} 사장님` : "손님 (준회원)",
+            text: txt,
+            createdAt: hm
+        });
+        saveShopMessages(list);
+        inp.value = "";
+        renderShopFeed();
+    }
+
+    function renderShopFeed() {
+        const feed = document.getElementById("shopChatFeed");
+        if (!feed) return;
+        const list = loadShopMessages();
+        let html = `
+            <div class="msg-row system">
+                <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:12px; padding:10px 14px; text-align:center; font-size:12.5px; font-weight:800; color:#334155; line-height:1.55;">
+                    🏪 <b>${escapeHtml(SHOP_NAME)}</b> 간편 채팅예약창입니다.<br>
+                    별도 가입 입력 없이 <b>자동 준회원</b>으로 바로 예약번호를 받으실 수 있습니다.
+                </div>
+            </div>
+        `;
+        list.forEach(m => {
+            if (m.kind === "ticket") {
+                const stClass = m.ticketStatus === "called" ? "called" : (m.ticketStatus === "done" ? "done" : "");
+                const stText = m.ticketStatus === "called" ? "📢 지금 입장·호출중" : (m.ticketStatus === "done" ? "✅ 이용 완료" : "🕒 예약 대기중");
+                html += `
+                    <div class="msg-row customer">
+                        <div class="msg-sender">${escapeHtml(m.author)} · ${escapeHtml(m.createdAt)}</div>
+                        <div class="ticket-card ${stClass}">
+                            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; border-bottom:1px dashed #cbd5e1; padding-bottom:6px; margin-bottom:6px;">
+                                <strong style="font-size:17px; font-weight:950; color:#0284c7;">🎫 예약번호 #${escapeHtml(m.ticketNo)}</strong>
+                                <span style="font-size:11.5px; font-weight:900; color:#0f172a;">${stText}</span>
+                            </div>
+                            <div style="font-size:13px; font-weight:850; color:#0f172a; line-height:1.5;">
+                                <div>🏪 상점: <b>${escapeHtml(m.shopName)}</b></div>
+                                <div>📅 예약일시: <b>${escapeHtml(m.whenText)}</b></div>
+                                ${m.memo ? `<div>📝 메모: ${escapeHtml(m.memo)}</div>` : ''}
+                            </div>
+                            ${isOwnerMode ? `
+                                <div style="display:flex; gap:6px; margin-top:8px;">
+                                    <button type="button" onclick="updateTicketStatus('${escapeHtml(m.id)}','called')" style="flex:1; height:30px; background:#fef08a; border:1px solid #eab308; color:#854d0e; border-radius:7px; font-size:11.5px; font-weight:950; cursor:pointer;">📢 호출</button>
+                                    <button type="button" onclick="updateTicketStatus('${escapeHtml(m.id)}','done')" style="flex:1; height:30px; background:#dcfce7; border:1px solid #22c55e; color:#15803d; border-radius:7px; font-size:11.5px; font-weight:950; cursor:pointer;">✅ 완료</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            } else {
+                const cls = m.sender === "owner" ? "owner" : "customer";
+                html += `
+                    <div class="msg-row ${cls}">
+                        <div class="msg-sender">${escapeHtml(m.author)} · ${escapeHtml(m.createdAt)}</div>
+                        <div class="msg-bubble">${escapeHtml(m.text)}</div>
+                    </div>
+                `;
+            }
+        });
+        feed.innerHTML = html;
+        feed.scrollTop = feed.scrollHeight;
+    }
+
+    function printShopQrPoster() {
+        const shopUrl = `https://yetalk.cc/shop.html?shop=${encodeURIComponent(SHOP_NAME)}`;
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(shopUrl)}`;
+        const w = window.open("", "_blank", "width=1050,height=780");
+        if (!w) { window.print(); return; }
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(SHOP_NAME)} QR 예약 안내</title><style>@page{size:A4 landscape;margin:12mm;}*{box-sizing:border-box;}body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;text-align:center;margin:0;padding:8px 16px;color:#0f172a;background:#ffffff;} .print-bar{margin-bottom:12px;} .btn-p{background:#0284c7;color:#fff;border:none;border-radius:10px;padding:10px 24px;font-size:16px;font-weight:900;cursor:pointer;} @media print{.print-bar{display:none!important;}} .hero{display:flex;align-items:center;justify-content:space-between;gap:28px;background:linear-gradient(135deg,#f8fbff,#e6f2ff);border:2.5px solid #bae6fd;border-radius:22px;padding:24px 32px;max-width:960px;margin:0 auto 20px auto;text-align:left;} .qr{background:#fff;border:3px solid #0284c7;border-radius:18px;padding:12px;flex-shrink:0;} .qr img{width:210px;height:210px;display:block;}</style></head><body><div class="print-bar"><button class="btn-p" onclick="window.print()">🖨️ 바로 인쇄하기</button></div><div class="hero"><div><div style="font-size:60px;font-weight:950;color:#0f2942;line-height:1.15;margin-bottom:10px;">예약은 예톡</div><div style="font-size:23px;font-weight:750;color:#1e3a5f;line-height:1.5;">회원가입 입력 없이 QR만 찍으시면<br>바로 채팅창에서 예약번호가 발급됩니다.</div></div><div class="qr"><img src="${qrUrl}" alt="QR"></div></div><h1 style="font-size:56px;font-weight:950;color:#0284c7;margin:8px 0 14px 0;">🏪 ${escapeHtml(SHOP_NAME)}</h1><p style="font-size:24px;font-weight:800;color:#1e293b;margin:0 0 18px 0;">스마트폰 카메라로 위 QR을 스캔 후 <b>[예약하기]</b> 버튼만 누르세요!</p><div style="font-size:21px;font-weight:850;color:#15803d;background:#f0fdf4;border:2.5px solid #22c55e;border-radius:16px;padding:16px 24px;max-width:960px;margin:0 auto;">✅ 상점명 · 예약일시 · 예약번호가 내 휴대폰 채팅창에 바로 표시됩니다.</div><script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script></body></html>`);
+        w.document.close();
+    }
+
+    (function init() {
+        const dEl = document.getElementById("inpReserveDate");
+        if (dEl) dEl.value = new Date().toISOString().slice(0, 10);
+        initAutoAssociateMember();
+        syncHeaderUI();
+        updateMyTicketBanner();
+        renderShopFeed();
+    })();
+</script>
+</body>
+</html>

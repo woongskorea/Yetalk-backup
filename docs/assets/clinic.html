@@ -3848,6 +3848,21 @@
             <button type="button" onclick="location.href='doctormain.html?clinic=' + encodeURIComponent('예톡사랑받는의원') + '&model_template=1'" style="height:40px; padding:0 14px; background:#15803d; color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">열기 ▶</button>
         </div>
 
+        <!-- 🌟 [사용자 요청] 전 업종 QR 약식 채팅예약 (상점명만 입력하면 QR 즉시 생성·인쇄 + 채팅예약창 연결) -->
+        <div style="background:linear-gradient(135deg, #eff6ff, #e0f2fe); border:1.8px solid #38bdf8; border-radius:14px; padding:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+                <div>
+                    <div style="font-size:15px; font-weight:950; color:#0369a1;">🏪 전 업종 QR 약식 채팅예약 (테스트)</div>
+                    <div style="font-size:11.5px; font-weight:800; color:#0284c7; margin-top:2px;">상점명 입력 → QR 자동 생성·인쇄 · 손님은 QR 스캔 시 자동 준회원 &amp; 예약번호 발급</div>
+                </div>
+            </div>
+            <div style="display:flex; gap:6px; margin-bottom:10px;">
+                <input type="text" id="inpSuperAdminShopName" placeholder="상점명 입력 (예: 행복미용실, 예톡카페)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); registerSuperAdminShopQr(); }" style="flex:1; min-width:0; height:38px; border:1.5px solid #38bdf8; border-radius:9px; padding:0 10px; font-size:13.5px; font-weight:800; background:#ffffff; outline:none;">
+                <button type="button" onclick="registerSuperAdminShopQr()" style="height:38px; padding:0 14px; background:#0284c7; color:#ffffff; border:none; border-radius:9px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">QR 생성</button>
+            </div>
+            <div id="superAdminShopQrList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
         <!-- 🌟 [사용자 요청] 신규 의사회원 가입 신청 (의원명 · 신청 날짜 · 승인) -->
         <div style="background:#ffffff; border:1.8px solid #86efac; border-radius:14px; padding:14px;">
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
@@ -4177,6 +4192,68 @@
         if (aEl) aEl.innerText = "— " + pick.author;
     }
 
+    function getAdminShopsList() {
+        try {
+            const raw = JSON.parse(localStorage.getItem("yetalk_admin_shops_v1") || "[]");
+            return Array.isArray(raw) ? raw : [];
+        } catch(e) { return []; }
+    }
+    function saveAdminShopsList(list) {
+        try { localStorage.setItem("yetalk_admin_shops_v1", JSON.stringify(list || [])); } catch(e) {}
+    }
+    function registerSuperAdminShopQr() {
+        const inp = document.getElementById("inpSuperAdminShopName");
+        const name = (inp?.value || "").trim();
+        if (!name) {
+            showToast("상점 이름을 입력해 주세요.");
+            inp?.focus();
+            return;
+        }
+        const list = getAdminShopsList();
+        if (!list.some(s => s.name === name)) {
+            list.unshift({ id: "shop_" + Date.now(), name: name, createdAt: new Date().toISOString().slice(0, 10) });
+            saveAdminShopsList(list);
+        }
+        if (inp) inp.value = "";
+        renderSuperAdminShopQrList();
+        showToast(`🏪 [${name}] QR 약식 채팅예약창이 생성되었습니다!`);
+    }
+    function deleteAdminShopQr(id) {
+        saveAdminShopsList(getAdminShopsList().filter(s => s.id !== id));
+        renderSuperAdminShopQrList();
+    }
+    function printAdminShopQr(shopName) {
+        const shopUrl = `https://yetalk.cc/shop.html?shop=${encodeURIComponent(shopName)}`;
+        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(shopUrl)}`;
+        const w = window.open("", "_blank", "width=1050,height=780");
+        if (!w) { window.print(); return; }
+        const safe = String(shopName).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${safe} QR 예약 안내</title><style>@page{size:A4 landscape;margin:12mm;}*{box-sizing:border-box;}body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;text-align:center;margin:0;padding:8px 16px;color:#0f172a;background:#ffffff;} .print-bar{margin-bottom:12px;} .btn-p{background:#0284c7;color:#fff;border:none;border-radius:10px;padding:10px 24px;font-size:16px;font-weight:900;cursor:pointer;} @media print{.print-bar{display:none!important;}} .hero{display:flex;align-items:center;justify-content:space-between;gap:28px;background:linear-gradient(135deg,#f8fbff,#e6f2ff);border:2.5px solid #bae6fd;border-radius:22px;padding:24px 32px;max-width:960px;margin:0 auto 20px auto;text-align:left;} .qr{background:#fff;border:3px solid #0284c7;border-radius:18px;padding:12px;flex-shrink:0;} .qr img{width:210px;height:210px;display:block;}</style></head><body><div class="print-bar"><button class="btn-p" onclick="window.print()">🖨️ 바로 인쇄하기</button></div><div class="hero"><div><div style="font-size:60px;font-weight:950;color:#0f2942;line-height:1.15;margin-bottom:10px;">예약은 예톡</div><div style="font-size:23px;font-weight:750;color:#1e3a5f;line-height:1.5;">회원가입 입력 없이 QR만 찍으시면<br>바로 채팅창에서 예약번호가 발급됩니다.</div></div><div class="qr"><img src="${qrUrl}" alt="QR"></div></div><h1 style="font-size:56px;font-weight:950;color:#0284c7;margin:8px 0 14px 0;">🏪 ${safe}</h1><p style="font-size:24px;font-weight:800;color:#1e293b;margin:0 0 18px 0;">스마트폰 카메라로 위 QR을 스캔 후 <b>[예약하기]</b> 버튼만 누르세요!</p><div style="font-size:21px;font-weight:850;color:#15803d;background:#f0fdf4;border:2.5px solid #22c55e;border-radius:16px;padding:16px 24px;max-width:960px;margin:0 auto;">✅ 상점명 · 예약일시 · 예약번호가 내 휴대폰 채팅창에 바로 표시됩니다.</div><script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script></body></html>`);
+        w.document.close();
+    }
+    function renderSuperAdminShopQrList() {
+        const host = document.getElementById("superAdminShopQrList");
+        if (!host) return;
+        const list = getAdminShopsList();
+        if (list.length === 0) {
+            host.innerHTML = `<div style="padding:10px; text-align:center; color:#0369a1; font-size:12px; font-weight:750; background:rgba(255,255,255,0.75); border-radius:8px;">상점 이름을 입력하고 [QR 생성]을 눌러 테스트해 보세요.</div>`;
+            return;
+        }
+        host.innerHTML = list.map(s => {
+            const safe = String(s.name || "").replace(/'/g, "\\'");
+            return `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; background:#ffffff; border:1px solid #bae6fd; border-radius:10px; padding:8px 10px;">
+                    <span style="font-size:13.5px; font-weight:950; color:#0f172a; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">🏪 ${s.name}</span>
+                    <div style="display:flex; gap:4px; flex-shrink:0;">
+                        <button type="button" onclick="location.href='shop.html?shop=${encodeURIComponent(s.name)}&owner=1'" style="height:30px; padding:0 9px; background:#0284c7; color:#ffffff; border:none; border-radius:7px; font-size:11.5px; font-weight:900; cursor:pointer;">채팅창</button>
+                        <button type="button" onclick="printAdminShopQr('${safe}')" style="height:30px; padding:0 9px; background:#f0fdf4; color:#15803d; border:1px solid #86efac; border-radius:7px; font-size:11.5px; font-weight:900; cursor:pointer;">🖨️ QR</button>
+                        <button type="button" onclick="deleteAdminShopQr('${s.id}')" style="height:30px; padding:0 7px; background:#fef2f2; color:#dc2626; border:1px solid #fecaca; border-radius:7px; font-size:11.5px; font-weight:900; cursor:pointer;">🗑️</button>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
     function openAdminInquiryListModal() {
         if (!isClinicSuperAdmin()) return;
         const pendingApps = getDoctorJoinApplications().filter(a => a.status !== "approved").length;
@@ -4187,6 +4264,7 @@
             const totalCnt = getRealRegisteredClinics().length;
             stEl.innerText = `가입·등록 의원 ${totalCnt}곳`;
         }
+        renderSuperAdminShopQrList();
         renderSuperAdminDoctorApplications();
         const totMemEl = document.getElementById("txtSuperAdminTotalClinicUsersCount");
         if (totMemEl) {
