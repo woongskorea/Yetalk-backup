@@ -30,6 +30,24 @@
             flex-direction: column;
             overflow: hidden;
             box-shadow: 0 0 24px rgba(15, 23, 42, 0.12);
+            transition: max-width 0.18s ease;
+        }
+        @media (min-width: 900px) {
+            body.pc-owner-split .app-shell {
+                max-width: 1120px;
+            }
+            body.pc-owner-split #shopBodySplit {
+                display: flex !important;
+                flex-direction: row !important;
+            }
+            body.pc-owner-split #viewShopList {
+                flex: 0 0 380px !important;
+                width: 380px !important;
+                border-right: 1.5px solid #cbd5e1;
+            }
+            body.pc-owner-split #viewShopChat {
+                flex: 1 1 auto !important;
+            }
         }
         .top-bar {
             background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
@@ -298,7 +316,7 @@
             <button type="button" onclick="openQrScanCameraOrPrompt()" style="width:100%; height:44px; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:none; border-radius:11px; font-size:15.5px; font-weight:950; cursor:pointer; box-shadow:0 3px 10px rgba(37,99,235,0.24);">
                 📷 예약톡 단골 추가 (QR 찍기)
             </button>
-            <div id="qrCameraPreviewBox" style="display:flex; flex-direction:column; gap:7px; background:#0f172a; border-radius:12px; padding:9px; width:100%; overflow:hidden;">
+            <div id="qrCameraPreviewBox" style="display:none; flex-direction:column; gap:7px; background:#0f172a; border-radius:12px; padding:9px; width:100%; overflow:hidden;">
                 <video id="qrCameraVideo" autoplay playsinline style="width:100%; height:180px; border-radius:8px; object-fit:cover; background:#000; display:block;"></video>
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0 4px;">
                     <span style="font-size:12px; font-weight:850; color:#e2e8f0;">📷 네모 안에 가게 QR을 비춰주세요</span>
@@ -308,6 +326,7 @@
         </div>
     </section>
 
+    <div id="shopBodySplit" style="flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden;">
     <!-- 2. 나의 예약 / 사장님 예약 확인 세로 리스트 화면 -->
     <section class="main-scroll" id="viewShopList">
         <div id="guestGuideNoticeBar" style="background:#fffbeb; border:1.5px solid #fde68a; border-radius:12px; padding:10px 13px; font-size:13px; font-weight:900; color:#92400e; line-height:1.45; word-break:keep-all;">
@@ -360,6 +379,7 @@
             <button type="button" onclick="sendShopChatMessage()" style="height:40px; padding:0 15px; background:#0f172a; color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap;">전송</button>
         </div>
     </section>
+    </div>
 
     <div class="ad-slot-bottom">Google AdMob 스폰서 배너 영역 (테스트)</div>
 </div>
@@ -482,15 +502,19 @@
         document.getElementById("tabOwner")?.classList.toggle("active", currentTopMode === "owner");
 
         const vConnect = document.getElementById("viewConnect");
+        const vSplit = document.getElementById("shopBodySplit");
         const vList = document.getElementById("viewShopList");
         const vChat = document.getElementById("viewShopChat");
         const btnBack = document.getElementById("btnBackToList");
         const btnQr = document.getElementById("btnPrintShopQrTop");
         const hdrTitle = document.getElementById("hdrMainTitle");
-        const hdrChip = document.getElementById("hdrRoleChip");
+        const isPcWide = window.innerWidth >= 900;
+
+        document.body.classList.toggle("pc-owner-split", isPcWide && currentTopMode === "owner");
 
         if (currentTopMode === "connect") {
             vConnect.style.display = "flex";
+            if (vSplit) vSplit.style.display = "none";
             vList.style.display = "none";
             vChat.style.display = "none";
             btnBack.style.display = "none";
@@ -504,12 +528,55 @@
             const qrCard = document.getElementById("registeredShopQrPreviewCard");
             if (f) f.style.display = "none";
             if (qrCard) qrCard.style.display = "none";
-            if (favCard) favCard.style.display = "flex";
-            openQrScanCameraOrPrompt();
+            if (isPcWide) {
+                if (favCard) favCard.style.display = "none";
+                stopQrCamera();
+            } else {
+                if (favCard) favCard.style.display = "flex";
+                openQrScanCameraOrPrompt();
+            }
             return;
         }
 
+        stopQrCamera();
         vConnect.style.display = "none";
+        if (vSplit) vSplit.style.display = "flex";
+
+        if (isPcWide && currentTopMode === "owner") {
+            const owners = getMyOwnerShops();
+            if (!activeShopName && owners.length > 0) {
+                activeShopName = owners[0].name;
+            }
+            vList.style.display = "flex";
+            vList.style.background = "#f8fafc";
+            const noticeBar = document.getElementById("guestGuideNoticeBar");
+            if (noticeBar) noticeBar.style.display = "none";
+            renderShopVerticalList();
+
+            if (activeShopName) {
+                vChat.style.display = "flex";
+                btnBack.style.display = "none";
+                btnQr.style.display = "inline-block";
+                const callBtn = document.getElementById("btnCallActiveShop");
+                const sPhone = getShopPhoneByName(activeShopName);
+                if (callBtn) {
+                    if (sPhone) { callBtn.style.display = "inline-block"; callBtn.href = "tel:" + sPhone.replace(/[^0-9+]/g, ""); }
+                    else { callBtn.style.display = "none"; }
+                }
+                hdrTitle.textContent = `${activeShopName} · 사장님 예약 확인`;
+                document.getElementById("inpShopChatMsg").placeholder = "손님에게 보낼 답변 입력...";
+                renderShopFeed();
+            } else {
+                vChat.style.display = "flex";
+                btnBack.style.display = "none";
+                btnQr.style.display = "none";
+                hdrTitle.textContent = "예약은 예약톡 · 사장님 예약 확인";
+                document.getElementById("shopChatFeed").innerHTML = `<div style="text-align:center; padding:48px 16px; color:#334155; font-size:15px; font-weight:850;">[홈]에서 내 가게를 등록하시면 이곳에 사장님 예약 확인창이 열립니다.</div>`;
+            }
+            renderGuestIdentity();
+            return;
+        }
+
         if (activeShopName) {
             vList.style.display = "none";
             vChat.style.display = "flex";
