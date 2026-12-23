@@ -10262,9 +10262,69 @@ window.addEventListener("resize", () => {
     document.body.classList.toggle("is-pc-mode", window.self !== window.top || window.innerWidth >= 1024);
     syncAdmobVisibilityByDevice();
 });
+function enforceDoctorMainAccessGate() {
+    try {
+        const sp = new URLSearchParams(window.location.search);
+        const uName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || localStorage.getItem("yetalk_clinic_user_name") || "").replace(/\s+/g, "");
+        const isSuper = location.search.includes("admin=1")
+            || localStorage.getItem("yetalk_is_admin") === "true"
+            || localStorage.getItem("yetalk_is_master_admin") === "true"
+            || !!(localStorage.getItem("yetalk_admin_pw_hash") || localStorage.getItem("yetalk_admin_password") || localStorage.getItem("yetalkAdminPw"))
+            || uName === "김웅" || uName === "최베드로" || uName === "최웅식";
+        if (isSuper) return false;
+
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+        const isVirtual = sp.get("virtual_preview") === "1" || sp.get("unclaimed") === "1";
+        const isModel = sp.get("model_preview") === "1" || sp.get("model_template") === "1";
+        const cParam = (sp.get("clinic") || "").trim();
+        const normC = cParam.replace(/\s+/g, "").toLowerCase();
+
+        let isApprovedClinic = false;
+        if (isModel || normC.includes("최웅식")) {
+            isApprovedClinic = true;
+        } else if (normC) {
+            try {
+                const apps = JSON.parse(localStorage.getItem("yetalk_doctor_join_applications_v1") || "[]");
+                if (Array.isArray(apps) && apps.some(a => a.status === "approved" && String(a.clinicName || "").replace(/\s+/g, "").toLowerCase() === normC)) {
+                    isApprovedClinic = true;
+                }
+            } catch(e) {}
+            if (!isApprovedClinic) {
+                try {
+                    const custom = JSON.parse(localStorage.getItem("yetalk_custom_clinics_v1") || "[]");
+                    if (Array.isArray(custom) && custom.some(c => c.ownerClaimed === true && String(c.name || "").replace(/\s+/g, "").toLowerCase() === normC)) {
+                        isApprovedClinic = true;
+                    }
+                } catch(e) {}
+            }
+        }
+
+        if (!isMobile || isVirtual || (normC && !isApprovedClinic)) {
+            if (!document.getElementById("doctorMainBlockedOverlay")) {
+                const ov = document.createElement("div");
+                ov.id = "doctorMainBlockedOverlay";
+                ov.style.cssText = "position:fixed; inset:0; z-index:999999; background:#0f172a; color:#ffffff; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; gap:14px;";
+                const msg = !isMobile
+                    ? "총관리자 승인 전에는 PC에서 개인의원 앱을 이용할 수 없습니다."
+                    : "총관리자 승인 완료 후 개설된 의원만 의원앱을 이용할 수 있습니다.";
+                ov.innerHTML = `
+                    <div style="font-size:48px;">🔒</div>
+                    <div style="font-size:20px; font-weight:950; line-height:1.4;">${msg}</div>
+                    <div style="font-size:14px; color:#cbd5e1; line-height:1.6; max-width:380px;">의사회원 가입 신청 후 총관리자 승인이 완료되면 개설됩니다.</div>
+                    ${isMobile ? '<button type="button" onclick="location.href=\'clinic.html\'" style="margin-top:6px; height:42px; padding:0 22px; background:#0284c7; color:#ffffff; border:none; border-radius:10px; font-size:14.5px; font-weight:900; cursor:pointer;">예톡의원으로 돌아가기</button>' : ''}
+                `;
+                document.body.appendChild(ov);
+            }
+            return true;
+        }
+        return false;
+    } catch(e) { return false; }
+}
+
 function initDoctorMainApp() {
     if (_doctorMainInitialized) return;
     _doctorMainInitialized = true;
+    if (enforceDoctorMainAccessGate()) return;
 
     try {
         if (window.self !== window.top || window.innerWidth >= 1024) {

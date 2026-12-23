@@ -1544,6 +1544,7 @@
     }
 
     function initClinicHeaderUI() {
+        enforceClinicPcAccessGate();
         updateClinicHeaderClock();
         const uName = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").trim();
         const userChurch = (localStorage.getItem("yetalk_registered_home_church") || localStorage.getItem("yetalk_church_name") || "").trim();
@@ -1576,6 +1577,45 @@
         updateDoctorBoxClinicBtnText();
         updateHeroAdminBarVisibility();
         hideAdmobOnDesktopPC();
+    }
+
+    function isDoctorClinicApproved(clinicName) {
+        if (isClinicSuperAdmin()) return true;
+        const norm = String(clinicName || "").replace(/\s+/g, "").toLowerCase();
+        if (!norm) return false;
+        if (norm.includes("최웅식")) return true;
+        try {
+            const apps = JSON.parse(localStorage.getItem("yetalk_doctor_join_applications_v1") || "[]");
+            if (Array.isArray(apps) && apps.some(a => a.status === "approved" && String(a.clinicName || "").replace(/\s+/g, "").toLowerCase() === norm)) {
+                return true;
+            }
+        } catch(e) {}
+        return false;
+    }
+
+    function enforceClinicPcAccessGate() {
+        try {
+            const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+            if (isMobile || isClinicSuperAdmin()) {
+                const ex = document.getElementById("clinicPcBlockedOverlay");
+                if (ex) ex.remove();
+                return false;
+            }
+            if (!document.getElementById("clinicPcBlockedOverlay")) {
+                const ov = document.createElement("div");
+                ov.id = "clinicPcBlockedOverlay";
+                ov.style.cssText = "position:fixed; inset:0; z-index:999999; background:#0f172a; color:#ffffff; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; gap:14px;";
+                ov.innerHTML = `
+                    <div style="font-size:48px;">🔒</div>
+                    <div style="font-size:21px; font-weight:950; line-height:1.4;">총관리자 승인 전에는 PC에서 이용할 수 없습니다</div>
+                    <div style="font-size:14.5px; color:#cbd5e1; line-height:1.6; max-width:420px; word-break:keep-all;">
+                        예톡의원은 총관리자 승인 완료 후 개설된 의원만 이용 가능합니다.<br>모바일 예톡 앱을 이용해 주세요.
+                    </div>
+                `;
+                document.body.appendChild(ov);
+            }
+            return true;
+        } catch(e) { return false; }
     }
 
     function isClinicSuperAdmin() {
@@ -1829,17 +1869,26 @@
         if (phone) localStorage.setItem("yetalk_user_phone", phone);
 
         if (docClinicName) {
-            localStorage.setItem("yetalk_user_job", "doctor");
-            localStorage.setItem("yetalk_is_doctor", "true");
-            localStorage.setItem("yetalk_clinic_name", docClinicName);
-            localStorage.setItem("yetalkDoctorName", docClinicName);
-            if (docClinicRegion) localStorage.setItem("yetalk_clinic_region", docClinicRegion);
-            if (docClinicPhone) {
-                localStorage.setItem("yetalk_clinic_phone", docClinicPhone);
-                localStorage.setItem("yetalkShopPhone", docClinicPhone);
+            const approvedNow = isClinicSuperAdmin() || isDoctorClinicApproved(docClinicName);
+            if (approvedNow) {
+                localStorage.setItem("yetalk_user_job", "doctor");
+                localStorage.setItem("yetalk_is_doctor", "true");
+                localStorage.setItem("yetalk_clinic_name", docClinicName);
+                localStorage.setItem("yetalkDoctorName", docClinicName);
+                if (docClinicRegion) localStorage.setItem("yetalk_clinic_region", docClinicRegion);
+                if (docClinicPhone) {
+                    localStorage.setItem("yetalk_clinic_phone", docClinicPhone);
+                    localStorage.setItem("yetalkShopPhone", docClinicPhone);
+                }
+                claimClinicOwnershipForDoctor(docClinicName, name, docClinicPhone, docClinicRegion);
+                updateDoctorBoxClinicBtnText();
+            } else {
+                localStorage.removeItem("yetalk_is_doctor");
+                localStorage.setItem("yetalk_user_job", "pending_doctor");
+                localStorage.setItem("yetalk_pending_doctor_clinic_name", docClinicName);
+                if (docClinicRegion) localStorage.setItem("yetalk_pending_doctor_region", docClinicRegion);
+                if (docClinicPhone) localStorage.setItem("yetalk_pending_doctor_phone", docClinicPhone);
             }
-            claimClinicOwnershipForDoctor(docClinicName, name, docClinicPhone, docClinicRegion);
-            updateDoctorBoxClinicBtnText();
             // 🌟 [사용자 요청] 총관리자 창에서 신청 숫자·의원명·신청날짜·승인 관리되도록 저장
             try {
                 let apps = JSON.parse(localStorage.getItem("yetalk_doctor_join_applications_v1") || "[]");
@@ -1847,18 +1896,26 @@
                 const dNow = new Date();
                 const dateIso = `${dNow.getFullYear()}-${String(dNow.getMonth()+1).padStart(2,'0')}-${String(dNow.getDate()).padStart(2,'0')}`;
                 const normC = docClinicName.replace(/\s+/g, "").toLowerCase();
-                if (!apps.some(a => String(a.clinicName || "").replace(/\s+/g, "").toLowerCase() === normC && a.status === "pending")) {
+                if (!apps.some(a => String(a.clinicName || "").replace(/\s+/g, "").toLowerCase() === normC)) {
                     apps.unshift({
                         id: "docapp_" + Date.now(),
                         name: name,
                         clinicName: docClinicName,
                         date: dateIso,
-                        status: "pending"
+                        status: approvedNow ? "approved" : "pending"
                     });
                     localStorage.setItem("yetalk_doctor_join_applications_v1", JSON.stringify(apps));
                 }
                 if (typeof updateHeroAdminBarVisibility === "function") updateHeroAdminBarVisibility();
             } catch(e) {}
+            if (!approvedNow) {
+                closeClinicMemberModalDirect();
+                initClinicHeaderUI();
+                if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
+                renderClinicCards();
+                showToast(`⏳ [${docClinicName}] 의사회원 가입 신청이 접수되었습니다. 총관리자 승인 전에는 개인의원 앱이 개설되지 않습니다.`);
+                return;
+            }
         }
 
         closeClinicMemberModalDirect();
@@ -1936,6 +1993,36 @@
         const doctorName = inpD ? (inpD.value.trim() || "홍길동 원장") : "홍길동 원장";
         const phone = inpP ? (inpP.value.trim() || "02-1234-5678") : "02-1234-5678";
 
+        const approvedNow = isClinicSuperAdmin() || isDoctorClinicApproved(clinicName);
+        if (!approvedNow) {
+            localStorage.removeItem("yetalk_is_doctor");
+            localStorage.setItem("yetalk_user_job", "pending_doctor");
+            localStorage.setItem("yetalk_pending_doctor_clinic_name", clinicName);
+            localStorage.setItem("yetalk_pending_doctor_phone", phone);
+            try {
+                let apps = JSON.parse(localStorage.getItem("yetalk_doctor_join_applications_v1") || "[]");
+                if (!Array.isArray(apps)) apps = [];
+                const dNow = new Date();
+                const dateIso = `${dNow.getFullYear()}-${String(dNow.getMonth()+1).padStart(2,'0')}-${String(dNow.getDate()).padStart(2,'0')}`;
+                const normC = clinicName.replace(/\s+/g, "").toLowerCase();
+                if (!apps.some(a => String(a.clinicName || "").replace(/\s+/g, "").toLowerCase() === normC)) {
+                    apps.unshift({
+                        id: "docapp_" + Date.now(),
+                        name: doctorName,
+                        clinicName: clinicName,
+                        date: dateIso,
+                        status: "pending"
+                    });
+                    localStorage.setItem("yetalk_doctor_join_applications_v1", JSON.stringify(apps));
+                }
+                if (typeof updateHeroAdminBarVisibility === "function") updateHeroAdminBarVisibility();
+            } catch(e) {}
+            closeDoctorJoinModalClean();
+            if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
+            showToast(`⏳ [${clinicName}] 의사회원 가입 신청이 접수되었습니다. 총관리자 승인 전에는 개인의원 앱을 개설·사용할 수 없습니다.`);
+            return;
+        }
+
         localStorage.setItem("yetalk_user_job", "doctor");
         localStorage.setItem("yetalk_is_doctor", "true");
         localStorage.setItem("yetalk_clinic_name", clinicName);
@@ -1980,13 +2067,13 @@
     }
 
     function syncDoctorOnlyClinicBtn() {
-        const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" ||
+        const clinicName = resolveMyRealClinicName();
+        const isDoctor = (localStorage.getItem("yetalk_user_job") === "doctor" ||
                          localStorage.getItem("yetalk_is_doctor") === "true" ||
                          localStorage.getItem("yetalk_is_doctor_member") === "true" ||
-                         !!localStorage.getItem("yetalk_clinic_name");
+                         !!localStorage.getItem("yetalk_clinic_name")) && isDoctorClinicApproved(clinicName);
         const role = (localStorage.getItem("yetalk_clinic_member_role") || localStorage.getItem("yetalkUserRole") || "").trim();
-        const isStaffOrHigher = isDoctor || role === "직원" || role === "부관리자" || role === "관리자" || role === "원장" || isClinicSuperAdmin();
-        const clinicName = resolveMyRealClinicName();
+        const isStaffOrHigher = isDoctor || ((role === "직원" || role === "부관리자" || role === "관리자" || role === "원장") && isDoctorClinicApproved(clinicName)) || isClinicSuperAdmin();
         const mainGoBtn = document.getElementById("btnMainMyClinicGo");
         if (mainGoBtn) {
             mainGoBtn.style.display = isStaffOrHigher ? "inline-flex" : "none";
@@ -2011,16 +2098,18 @@
 
     // 🌟 [사용자 요청] 의사회원이면 본인 의원으로 이동, 일반 방문 시 단골의원 바로 예약·바로 접수 연결
     function handleMyClinicGoClick() {
-        const isDoctor = localStorage.getItem("yetalk_user_job") === "doctor" || 
+        const clinicName = resolveMyRealClinicName() || "최웅식의원";
+        const isDoctor = (localStorage.getItem("yetalk_user_job") === "doctor" || 
                          localStorage.getItem("yetalk_is_doctor") === "true" ||
                          localStorage.getItem("yetalk_is_doctor_member") === "true" ||
-                         !!localStorage.getItem("yetalk_clinic_name");
+                         !!localStorage.getItem("yetalk_clinic_name")) && isDoctorClinicApproved(clinicName);
 
         if (isDoctor || isClinicSuperAdmin()) {
-            const clinicName = resolveMyRealClinicName() || "최웅식의원";
             const doctorName = localStorage.getItem("yetalk_doctor_name") || "원장";
             const phone = (clinicName.includes("최웅식") ? "051-633-2478" : (localStorage.getItem("yetalk_clinic_phone") || localStorage.getItem("yetalkShopPhone") || "02-1234-5678"));
             location.href = `doctormain.html?clinic=${encodeURIComponent(clinicName)}&doctor=${encodeURIComponent(doctorName)}&phone=${encodeURIComponent(phone)}`;
+        } else if (localStorage.getItem("yetalk_pending_doctor_clinic_name")) {
+            showToast(`⏳ [${localStorage.getItem("yetalk_pending_doctor_clinic_name")}] 총관리자 승인 대기 중입니다. 승인 후 이용 가능합니다.`);
         } else if (typeof openMainQuickReserveModal === "function") {
             openMainQuickReserveModal();
         }
@@ -2237,41 +2326,8 @@
             return;
         }
 
-        // 미등록 의원: 정회원 처리 + 단골 리스트에 미개설 카드로 우선 노출 + 가상 홈페이지 미리보기 및 구글 검색 결과 표시
-        localStorage.setItem("yetalk_clinic_member_role", "정회원");
-        initClinicHeaderUI();
-        if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
-
-        const customList = getCustomClinics();
-        let customItem = customList.find(c => (c.name || "").replace(/\s+/g, "").toLowerCase() === norm);
-        if (!customItem) {
-            customItem = {
-                id: "custom_" + Date.now(),
-                name: raw,
-                dept: "미개설 의원",
-                region: "",
-                desc: "환자 검색 등록 (원장님 미개설)",
-                isRegularMember: false,
-                ownerClaimed: false,
-                registeredByPatient: true,
-                createdAt: new Date().toISOString()
-            };
-            customList.unshift(customItem);
-            saveCustomClinics(customList);
-        }
-        const favs = getFavoriteClinics();
-        if (customItem && customItem.id && !favs.includes(customItem.id)) {
-            favs.push(customItem.id);
-            saveFavoriteClinics(favs);
-        }
-
-        currentClinicSearchQuery = raw;
-        const listPanel = document.getElementById("favoriteClinicListPanel");
-        if (listPanel) listPanel.style.display = "block";
-        switchClinicViewMode("list");
-
+        // 미등록 의원: 자동 의원앱 개설 및 가상 홈페이지 차단 (구글 검색만 제공)
         const safeName = raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-        const virtualUrl = "doctormain.html?clinic=" + encodeURIComponent(raw) + "&virtual_preview=1";
         const userAddrRaw = (localStorage.getItem("yetalk_user_address") || "").trim();
         const safeUserAddr = userAddrRaw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         const baseTerm = /(의원|병원|치과|한의원)$/.test(raw) ? raw : (raw + " 의원");
@@ -2287,15 +2343,12 @@
                     <div style="font-size:15.5px; font-weight:950; color:#0f172a;">🏥 ${safeName}</div>
                     <button type="button" onclick="document.getElementById('clinicVirtualSearchResultBox').style.display='none';" style="background:none; border:none; font-size:18px; font-weight:900; color:#64748b; cursor:pointer; padding:2px;">✕</button>
                 </div>
-                <div style="font-size:12.5px; font-weight:900; color:#b45309; background:#fef3c7; border-radius:8px; padding:6px 10px; margin:0 4px 8px 4px; line-height:1.45;">
-                    ⚠️ 실제 예약되지 않는 미완성 가상의 의원입니다.
+                <div style="font-size:12.5px; font-weight:900; color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; padding:8px 10px; margin:0 4px 8px 4px; line-height:1.45;">
+                    🔒 미개설 의원입니다. 총관리자 승인 완료 후 개설된 의원만 의원앱을 이용할 수 있습니다.
                 </div>
                 <div style="display:flex; gap:6px; margin:0 2px 8px 2px;">
-                    <button type="button" onclick="location.href='${virtualUrl}'" style="flex:1; height:40px; background:linear-gradient(135deg, #0284c7, #2563eb); color:#ffffff; border:none; border-radius:10px; font-size:13px; font-weight:950; cursor:pointer; box-shadow:0 2px 8px rgba(37,99,235,0.25); white-space:nowrap; padding:0 10px;">
-                        🏥 가상 홈페이지 (의원가기)
-                    </button>
-                    <button type="button" onclick="window.open('${googleSearchUrl}', '_blank')" style="height:40px; padding:0 11px; background:#eff6ff; color:#1d4ed8; border:1.5px solid #93c5fd; border-radius:10px; font-size:12.5px; font-weight:950; cursor:pointer; white-space:nowrap; flex-shrink:0;">
-                        새창 검색 ↗
+                    <button type="button" onclick="window.open('${googleSearchUrl}', '_blank')" style="flex:1; height:40px; padding:0 11px; background:#eff6ff; color:#1d4ed8; border:1.5px solid #93c5fd; border-radius:10px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">
+                        🔍 구글에서 의원 정보 검색 ↗
                     </button>
                 </div>
                 ${userAddrRaw ? `
@@ -2311,7 +2364,7 @@
             `;
             resBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
         }
-        showToast("⚠️ 미개설 의원입니다. 단골 목록에 추가되었으며 가상 홈페이지와 구글 검색 결과를 확인하실 수 있습니다.");
+        showToast("🔒 미개설 의원입니다. 총관리자 승인 후 개설된 의원만 의원앱을 이용할 수 있습니다.");
     }
 
     function getFavoriteClinics() {
@@ -3269,7 +3322,11 @@
             : "예톡우리들의원";
         const found = getAllClinics().find(c => c.id === currentReserveClinicId || c.name === name);
         const isUnclaimed = !!(found && found.registeredByPatient && !found.ownerClaimed);
-        location.href = `doctormain.html?clinic=${encodeURIComponent(name)}&from=clinic_reserve${isUnclaimed ? '&unclaimed=1' : ''}`;
+        if (isUnclaimed || (!found && !isDoctorClinicApproved(name))) {
+            showToast("🔒 총관리자 승인 후 개설된 의원만 이용할 수 있습니다.");
+            return;
+        }
+        location.href = `doctormain.html?clinic=${encodeURIComponent(name)}&from=clinic_reserve`;
     }
 
     function closeClinicReserveFullscreen() {
@@ -4095,6 +4152,18 @@
         if (typeof claimClinicOwnershipForDoctor === "function") {
             claimClinicOwnershipForDoctor(target.clinicName, target.name, "", "");
         }
+        try {
+            const pendingC = (localStorage.getItem("yetalk_pending_doctor_clinic_name") || "").replace(/\s+/g, "").toLowerCase();
+            const targetC = String(target.clinicName || "").replace(/\s+/g, "").toLowerCase();
+            if (pendingC && pendingC === targetC) {
+                localStorage.setItem("yetalk_user_job", "doctor");
+                localStorage.setItem("yetalk_is_doctor", "true");
+                localStorage.setItem("yetalk_clinic_name", target.clinicName);
+                localStorage.setItem("yetalkDoctorName", target.clinicName);
+                localStorage.removeItem("yetalk_pending_doctor_clinic_name");
+                if (typeof syncDoctorOnlyClinicBtn === "function") syncDoctorOnlyClinicBtn();
+            }
+        } catch(e) {}
         renderSuperAdminDoctorApplications();
         openAdminInquiryListModal();
         showToast(`✅ [${target.clinicName}] 의사회원 가입이 승인되었습니다!`);
