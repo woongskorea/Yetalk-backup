@@ -372,7 +372,7 @@
                 <button type="button" class="r-mode-btn" id="btnModeDate" onclick="setReserveMode('date')">날짜 예약</button>
             </div>
             <div id="rowTodayTime" style="display:none; gap:6px;">
-                <select id="selTodayTime" style="flex:1; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 8px; font-size:13px; font-weight:850; background:#ffffff;">
+                <select id="selTodayTime" onchange="reservePickerTouched=true;" style="flex:1; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 8px; font-size:13px; font-weight:850; background:#ffffff;">
                     <option value="10:00">오전 10:00</option><option value="10:30">오전 10:30</option>
                     <option value="11:00">오전 11:00</option><option value="11:30">오전 11:30</option>
                     <option value="12:00">오후 12:00</option><option value="12:30">오후 12:30</option>
@@ -385,8 +385,8 @@
                 </select>
             </div>
             <div id="rowDateTime" style="display:none; gap:6px;">
-                <input type="date" id="inpReserveDate" style="flex:1.2; min-width:0; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12.5px; font-weight:800; background:#ffffff;">
-                <select id="selReserveTime" style="flex:1; min-width:0; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12.5px; font-weight:800; background:#ffffff;">
+                <input type="date" id="inpReserveDate" onchange="reservePickerTouched=true;" style="flex:1.2; min-width:0; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12.5px; font-weight:800; background:#ffffff;">
+                <select id="selReserveTime" onchange="reservePickerTouched=true;" style="flex:1; min-width:0; height:34px; border:1.5px solid #cbd5e1; border-radius:8px; padding:0 6px; font-size:12.5px; font-weight:800; background:#ffffff;">
                     <option value="10:00">오전 10:00</option><option value="11:00">오전 11:00</option>
                     <option value="12:00">오후 12:00</option><option value="13:00">오후 01:00</option>
                     <option value="14:00" selected>오후 02:00</option><option value="15:00">오후 03:00</option>
@@ -394,17 +394,13 @@
                     <option value="18:00">오후 06:00</option><option value="19:00">오후 07:00</option>
                 </select>
             </div>
-            <div style="display:flex; gap:6px;">
-                <input type="text" id="inpGuestMemo" placeholder="간단 메모 (입력 안 해도 바로 예약)" style="flex:1; min-width:0; height:36px; border:1.5px solid #cbd5e1; border-radius:9px; padding:0 10px; font-size:12.5px; font-weight:750; background:#f8fafc; outline:none;">
-                <button type="button" onclick="issueShopReservationTicket()" style="height:36px; padding:0 14px; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:none; border-radius:9px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap; box-shadow:0 2px 8px rgba(37,99,235,0.28);">🎫 예약하기</button>
-            </div>
         </div>
 
         <div class="chat-feed" id="shopChatFeed"></div>
 
         <div class="chat-composer">
-            <input type="text" id="inpShopChatMsg" placeholder="메시지 입력..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendShopChatMessage(); }" style="flex:1; min-width:0; height:40px; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 12px; font-size:13.5px; font-weight:750; background:#f8fafc; outline:none;">
-            <button type="button" onclick="sendShopChatMessage()" style="height:40px; padding:0 15px; background:#0f172a; color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap;">전송</button>
+            <input type="text" id="inpShopChatMsg" placeholder="예약합니다 (또는 추가 내용 입력)..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); handleUnifiedChatAction(); }" style="flex:1; min-width:0; height:40px; border:1.5px solid #cbd5e1; border-radius:10px; padding:0 12px; font-size:13.5px; font-weight:750; background:#f8fafc; outline:none;">
+            <button type="button" id="btnShopChatSend" onclick="handleUnifiedChatAction()" style="height:40px; padding:0 16px; background:linear-gradient(135deg,#0284c7,#2563eb); color:#ffffff; border:none; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap;">예약하기</button>
         </div>
     </section>
     </div>
@@ -534,6 +530,7 @@
         activeShopName = (shopName || "").trim();
         if (!activeShopName) return;
         localStorage.setItem("yetalk_shop_last_active_shop", activeShopName);
+        if (currentTopMode === "owner") markOwnerShopRead(activeShopName);
         renderCurrentView();
     }
 
@@ -646,6 +643,11 @@
                 }
                 hdrTitle.textContent = `${activeShopName} · 사장님 예약 확인`;
                 document.getElementById("inpShopChatMsg").placeholder = "손님에게 보낼 답변 입력...";
+                const sendBtn = document.getElementById("btnShopChatSend");
+                if (sendBtn) {
+                    sendBtn.textContent = "전송";
+                    sendBtn.style.background = "#0f172a";
+                }
                 renderShopFeed();
             } else {
                 vChat.style.display = "flex";
@@ -675,7 +677,17 @@
             }
             hdrTitle.textContent = activeShopName;
             renderGuestIdentity();
-            document.getElementById("inpShopChatMsg").placeholder = (currentTopMode === "owner") ? "손님에게 보낼 답변 입력..." : "가게에 남길 채팅 메시지 입력...";
+            document.getElementById("inpShopChatMsg").placeholder = (currentTopMode === "owner") ? "손님에게 보낼 답변 입력..." : "예약합니다 (또는 추가 내용 입력)...";
+            const sendBtn = document.getElementById("btnShopChatSend");
+            if (sendBtn) {
+                if (currentTopMode === "owner") {
+                    sendBtn.textContent = "전송";
+                    sendBtn.style.background = "#0f172a";
+                } else {
+                    sendBtn.textContent = "예약하기";
+                    sendBtn.style.background = "linear-gradient(135deg,#0284c7,#2563eb)";
+                }
+            }
             renderShopFeed();
         } else {
             vList.style.display = "flex";
@@ -760,10 +772,12 @@
                 const safe = escapeHtml(s.name);
                 const safeJs = String(s.name).replace(/'/g, "\\'");
                 const phone = s.phone || "";
+                const unreadCnt = getOwnerUnreadCount(s.name);
+                const unreadBadge = unreadCnt > 0 ? `<span style="background:#ef4444; color:#ffffff; font-size:11px; font-weight:900; padding:2px 7px; border-radius:999px; white-space:nowrap;">새글 ${unreadCnt}</span>` : '';
                 return `
                     <div onclick="openShopChat('${safeJs}')" style="background:#ffffff; border:1.5px solid #86efac; border-radius:12px; padding:10px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;">
                         <div style="min-width:0; flex:1;">
-                            <div style="font-size:16px; font-weight:950; color:#0f172a; display:flex; align-items:center; gap:6px;"><span style="width:7px; height:7px; border-radius:50%; background:#0f172a; flex-shrink:0;"></span><span>${safe}</span></div>
+                            <div style="font-size:16px; font-weight:950; color:#0f172a; display:flex; align-items:center; gap:6px;"><span style="width:7px; height:7px; border-radius:50%; background:#0f172a; flex-shrink:0;"></span><span>${safe}</span>${unreadBadge}</div>
                             ${s.addr ? `<div style="font-size:12px; font-weight:800; color:#64748b; margin-top:2px;">📍 ${escapeHtml(s.addr)}</div>` : ''}
                         </div>
                         <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -815,11 +829,13 @@
                 const safeShopJs = String(tk._shopName || "").replace(/'/g, "\\'");
                 const safeIdJs = String(tk.id || "").replace(/'/g, "\\'");
                 const timeOnly = String(tk.whenText || "").replace(/^\d{4}-\d{2}-\d{2}\s*/, "");
+                const shopUnread = getOwnerUnreadCount(tk._shopName);
+                const unreadTag = shopUnread > 0 ? `<span style="background:#ef4444; color:#ffffff; font-size:11px; font-weight:900; padding:1.5px 7px; border-radius:999px; margin-left:4px;">새글 ${shopUnread}</span>` : '';
 
                 html += `
                     <div onclick="openShopChat('${safeShopJs}')" style="background:#ffffff; border:1.6px solid ${tk.cancelled ? '#e2e8f0' : '#7dd3fc'}; border-radius:13px; padding:12px 13px; display:flex; flex-direction:column; gap:6px; cursor:pointer; opacity:${tk.cancelled ? 0.65 : 1};">
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                            <div style="font-size:16.5px; font-weight:950; color:#0f172a;">👤 ${escapeHtml(tk.author || '방문 손님')} <span style="font-size:13px; color:#0284c7;">#${escapeHtml(tk.ticketNo)}</span></div>
+                            <div style="font-size:16px; font-weight:950; color:#0f172a; display:flex; align-items:center; flex-wrap:wrap; gap:4px;"><span>👤 ${escapeHtml(tk.author || '방문 손님')}</span> <span style="font-size:13px; color:#0284c7;">#${escapeHtml(tk.ticketNo)}</span>${unreadTag}</div>
                             ${stBadge}
                         </div>
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13.5px; font-weight:850; color:#334155;">
@@ -1187,8 +1203,30 @@
         try { localStorage.setItem(getShopChatStorageKey(), JSON.stringify(list || [])); } catch(e) {}
     }
 
+    let reservePickerTouched = false;
+
+    function getOwnerReadMap() {
+        try {
+            const raw = JSON.parse(localStorage.getItem("yetalk_shop_owner_read_ts_v1") || "{}");
+            return (raw && typeof raw === "object") ? raw : {};
+        } catch(e) { return {}; }
+    }
+    function markOwnerShopRead(shopName) {
+        if (!shopName) return;
+        const map = getOwnerReadMap();
+        map[shopName] = Date.now();
+        try { localStorage.setItem("yetalk_shop_owner_read_ts_v1", JSON.stringify(map)); } catch(e) {}
+    }
+    function getOwnerUnreadCount(shopName) {
+        if (!shopName) return 0;
+        const lastRead = Number(getOwnerReadMap()[shopName] || 0);
+        const msgs = loadShopMessages(shopName);
+        return msgs.filter(m => m.sender === "customer" && Number(m.ts || 0) > lastRead).length;
+    }
+
     function setReserveMode(mode) {
         reserveMode = mode;
+        reservePickerTouched = true;
         document.getElementById("btnModeNow")?.classList.toggle("active", mode === "now");
         document.getElementById("btnModeToday")?.classList.toggle("active", mode === "today");
         document.getElementById("btnModeDate")?.classList.toggle("active", mode === "date");
@@ -1198,7 +1236,24 @@
         if (rDate) rDate.style.display = (mode === "date") ? "flex" : "none";
     }
 
-    function issueShopReservationTicket() {
+    function handleUnifiedChatAction() {
+        if (!activeShopName) return;
+        if (currentTopMode === "owner") {
+            sendShopChatMessage();
+            return;
+        }
+        const inp = document.getElementById("inpShopChatMsg");
+        const txt = (inp?.value || "").trim();
+        const msgs = loadShopMessages();
+        const hasActiveTicket = msgs.some(m => m.kind === "ticket" && !m.cancelled);
+        if (!hasActiveTicket || !txt || reservePickerTouched) {
+            issueShopReservationTicket(txt);
+        } else {
+            sendShopChatMessage();
+        }
+    }
+
+    function issueShopReservationTicket(memoOpt) {
         if (!activeShopName) return;
         const now = new Date();
         const todayIso = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -1228,13 +1283,14 @@
                 localStorage.setItem("yetalk_guest_surname_last4", authorId);
             }
         }
-        const memo = (document.getElementById("inpGuestMemo")?.value || "").trim();
+        const memo = (typeof memoOpt === "string" ? memoOpt : (document.getElementById("inpShopChatMsg")?.value || "")).trim();
         const list = loadShopMessages();
         const sameDay = list.filter(m => m.kind === "ticket" && m.dateKey === dateKey && !m.cancelled);
         const ticketNo = String(sameDay.length + 1).padStart(2, "0");
 
         list.push({
             id: "tk_" + Date.now(),
+            ts: Date.now(),
             kind: "ticket",
             sender: "customer",
             author: authorId || "방문 손님",
@@ -1249,7 +1305,9 @@
             createdAt: nowHm
         });
         saveShopMessages(list);
-        if (document.getElementById("inpGuestMemo")) document.getElementById("inpGuestMemo").value = "";
+        reservePickerTouched = false;
+        const chatInp = document.getElementById("inpShopChatMsg");
+        if (chatInp) chatInp.value = "";
         renderShopFeed();
         showShopToast(`🎫 ${activeShopName} 예약번호 #${ticketNo} 발급!`);
     }
@@ -1304,6 +1362,7 @@
         const author = (currentTopMode === "owner") ? `${activeShopName} 사장님` : (getGuestIdentity() || "손님");
         list.push({
             id: "msg_" + Date.now(),
+            ts: Date.now(),
             kind: "text",
             sender: (currentTopMode === "owner") ? "owner" : "customer",
             author: author,
@@ -1311,6 +1370,7 @@
             createdAt: hm
         });
         saveShopMessages(list);
+        if (currentTopMode === "owner") markOwnerShopRead(activeShopName);
         inp.value = "";
         renderShopFeed();
     }
@@ -1320,7 +1380,7 @@
         if (!feed) return;
         const list = loadShopMessages();
         if (list.length === 0) {
-            feed.innerHTML = `<div style="text-align:center; padding:26px 14px; color:#64748b; font-size:13px; font-weight:800;">위 <b>[🎫 예약하기]</b>를 누르거나 아래 채팅으로 대화를 시작하세요.</div>`;
+            feed.innerHTML = `<div style="text-align:center; padding:26px 14px; color:#64748b; font-size:13px; font-weight:800;">아래 입력창에 내용을 적거나 바로 <b>[예약하기]</b>를 눌러 예약을 시작하세요.</div>`;
             return;
         }
         feed.innerHTML = list.map(m => {
