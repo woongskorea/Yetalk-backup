@@ -267,7 +267,7 @@
         <div class="top-title-row">
             <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
                 <span style="width:28px; height:28px; border-radius:9px; background:linear-gradient(135deg,#2563eb,#1d4ed8); display:inline-flex; align-items:center; justify-content:center; font-size:15px; color:#ffffff; flex-shrink:0; box-shadow:0 2px 6px rgba(37,99,235,0.25);">💬</span>
-                <strong id="hdrMainTitle" style="font-size:20px; font-weight:950; letter-spacing:-0.6px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">예약의 대표 <span style="color:#2563eb;">예약톡</span></strong>
+                <strong id="hdrMainTitle" style="font-size:19.5px; font-weight:950; letter-spacing:-0.6px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">QRQR예약의 대표 <span style="color:#2563eb;">예약톡</span></strong>
                 <button type="button" id="hdrRoleChip" onclick="promptGuestIdentity()" title="회원정보 변경 (성 + 휴대폰 뒷4자리)" style="font-size:11px; font-weight:850; padding:3px 9px; border-radius:999px; background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; cursor:pointer; white-space:nowrap; flex-shrink:0;">회원</button>
             </div>
             <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
@@ -311,7 +311,7 @@
 
         <!-- 등록 완료 후 바로 아래에 보이는 QR코드 & A4 인쇄 카드 -->
         <div id="registeredShopQrPreviewCard" style="display:none; background:#ffffff; border:2px solid #38bdf8; border-radius:16px; padding:16px 14px; flex-direction:column; align-items:center; text-align:center; gap:10px; box-shadow:0 3px 12px rgba(2,132,199,0.12);">
-            <div id="dispRegisteredShopBigName" style="font-size:26px; font-weight:950; color:#0f172a; letter-spacing:-0.6px; line-height:1.2;">🏪 서울미용실</div>
+            <div id="dispRegisteredShopBigName" style="font-size:26px; font-weight:950; color:#0f172a; letter-spacing:-0.6px; line-height:1.2;">서울미용실</div>
             <div style="position:relative; background:linear-gradient(135deg, #0e74d6 0%, #0f2a70 100%); border:4px solid #bae6fd; box-shadow:0 0 0 3px #38bdf8, 0 6px 18px rgba(14,116,214,0.28); border-radius:28px; padding:18px; display:inline-block;">
                 <span style="position:absolute; top:-10px; right:14px; font-size:22px; filter:drop-shadow(0 2px 3px rgba(0,0,0,0.3));">❤️</span>
                 <div style="background:#ffffff; border-radius:14px; padding:10px;">
@@ -438,7 +438,23 @@
     function getGuestShops() {
         try {
             const raw = JSON.parse(localStorage.getItem("yetalk_visited_shops_v2") || "[]");
-            return Array.isArray(raw) ? raw : [];
+            if (!Array.isArray(raw)) return [];
+            let changed = false;
+            const cleaned = raw.map(s => {
+                if (s && typeof s.name === "string" && /^https?:\/\//i.test(s.name.trim())) {
+                    try {
+                        const u = new URL(s.name.trim());
+                        const extracted = u.searchParams.get("shop") || u.searchParams.get("clinic") || u.searchParams.get("name");
+                        if (extracted) {
+                            changed = true;
+                            return { ...s, name: extracted.trim() };
+                        }
+                    } catch(e) {}
+                }
+                return s;
+            });
+            if (changed) saveGuestShops(cleaned);
+            return cleaned;
         } catch(e) { return []; }
     }
     function saveGuestShops(list) {
@@ -544,6 +560,9 @@
 
         document.body.classList.toggle("pc-owner-split", isPcWide && currentTopMode === "owner");
 
+        const bottomAd = document.querySelector(".ad-slot-bottom");
+        if (bottomAd) bottomAd.style.display = (currentTopMode === "connect") ? "none" : "flex";
+
         if (currentTopMode === "connect") {
             vConnect.style.display = "flex";
             if (vSplit) vSplit.style.display = "none";
@@ -553,7 +572,7 @@
             btnQr.style.display = "none";
             const callBtn = document.getElementById("btnCallActiveShop");
             if (callBtn) callBtn.style.display = "none";
-            hdrTitle.innerHTML = '예약의 대표 <span style="color:#2563eb;">예약톡</span>';
+            hdrTitle.innerHTML = 'QR예약의 대표 <span style="color:#2563eb;">예약톡</span>';
             renderGuestIdentity();
             const ownerCard = document.getElementById("cardOwnerShopRegister");
             const wrap = document.getElementById("myOwnerShopsAdminWrap");
@@ -606,7 +625,7 @@
                 vChat.style.display = "flex";
                 btnBack.style.display = "none";
                 btnQr.style.display = "none";
-                hdrTitle.innerHTML = '예약의 대표 <span style="color:#2563eb;">예약톡</span> · 사장님 예약 확인';
+                hdrTitle.innerHTML = 'QR예약의 대표 <span style="color:#2563eb;">예약톡</span> · 사장님 예약 확인';
                 document.getElementById("shopChatFeed").innerHTML = `<div style="text-align:center; padding:48px 16px; color:#334155; font-size:15px; font-weight:850;">[홈]에서 내 가게를 등록하시면 이곳에 사장님 예약 확인창이 열립니다.</div>`;
             }
             renderGuestIdentity();
@@ -640,7 +659,7 @@
             btnQr.style.display = "none";
             const callBtn = document.getElementById("btnCallActiveShop");
             if (callBtn) callBtn.style.display = "none";
-            hdrTitle.innerHTML = '예약의 대표 <span style="color:#2563eb;">예약톡</span>';
+            hdrTitle.innerHTML = 'QR예약의 대표 <span style="color:#2563eb;">예약톡</span>';
             const noticeBar = document.getElementById("guestGuideNoticeBar");
             if (noticeBar) noticeBar.style.display = (currentTopMode === "guest") ? "flex" : "none";
             renderGuestIdentity();
@@ -718,7 +737,7 @@
                 return `
                     <div onclick="openShopChat('${safeJs}')" style="background:#ffffff; border:1.5px solid #86efac; border-radius:12px; padding:10px 13px; display:flex; align-items:center; justify-content:space-between; gap:8px; cursor:pointer;">
                         <div style="min-width:0; flex:1;">
-                            <div style="font-size:16px; font-weight:950; color:#0f172a;">🏪 ${safe}</div>
+                            <div style="font-size:16px; font-weight:950; color:#0f172a; display:flex; align-items:center; gap:6px;"><span style="width:7px; height:7px; border-radius:50%; background:#0f172a; flex-shrink:0;"></span><span>${safe}</span></div>
                             ${s.addr ? `<div style="font-size:12px; font-weight:800; color:#64748b; margin-top:2px;">📍 ${escapeHtml(s.addr)}</div>` : ''}
                         </div>
                         <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
@@ -778,7 +797,7 @@
                             ${stBadge}
                         </div>
                         <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13.5px; font-weight:850; color:#334155;">
-                            <span>🏪 ${escapeHtml(tk._shopName)}</span>
+                            <span>● ${escapeHtml(tk._shopName)}</span>
                             <span style="color:#0284c7; font-weight:950;">🕒 ${escapeHtml(timeOnly || tk.whenText)}</span>
                         </div>
                         ${tk.memo ? `<div style="font-size:12.5px; font-weight:800; color:#475569; background:#f8fafc; border-radius:7px; padding:5px 8px;">📝 ${escapeHtml(tk.memo)}</div>` : ''}
@@ -833,7 +852,7 @@
             return `
                 <div class="shop-list-card" onclick="openShopChat('${safeJs}')" style="padding:14px 14px; border:1.8px solid ${tk ? '#7dd3fc' : '#cbd5e1'}; flex-direction:column; align-items:stretch; gap:6px;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                        <div style="font-size:18px; font-weight:950; color:#0f172a; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;">🏪 ${safe}</div>
+                        <div style="font-size:18px; font-weight:950; color:#0f172a; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; display:flex; align-items:center; gap:6px;"><span style="width:7px; height:7px; border-radius:50%; background:#0f172a; flex-shrink:0;"></span><span>${safe}</span></div>
                         ${phone ? `<a href="tel:${escapeHtml(phone.replace(/[^0-9+]/g, ''))}" onclick="event.stopPropagation();" style="height:30px; padding:0 10px; background:#f0fdf4; border:1.2px solid #86efac; color:#15803d; border-radius:8px; font-size:13px; font-weight:950; text-decoration:none; display:inline-flex; align-items:center; gap:3px; flex-shrink:0; white-space:nowrap;">📞 ${escapeHtml(phone)}</a>` : ''}
                     </div>
                     ${whenLine}
@@ -864,13 +883,17 @@
                             if (codes && codes.length > 0 && codes[0].rawValue) {
                                 const raw = codes[0].rawValue.trim();
                                 let shopName = raw;
+                                let qrAddr = "";
+                                let qrPhone = "";
                                 try {
                                     const u = new URL(raw);
-                                    const sp = u.searchParams.get("shop");
+                                    const sp = u.searchParams.get("shop") || u.searchParams.get("clinic") || u.searchParams.get("name");
                                     if (sp) shopName = sp.trim();
+                                    qrAddr = (u.searchParams.get("addr") || u.searchParams.get("region") || "").trim();
+                                    qrPhone = (u.searchParams.get("phone") || "").trim();
                                 } catch(e) {}
                                 if (shopName) {
-                                    addGuestShopRecord(shopName);
+                                    addGuestShopRecord(shopName, qrAddr, qrPhone);
                                     stopQrCamera();
                                     showShopToast(`⭐ [${shopName}] 단골 가게에 등록되었습니다!`);
                                     switchTopMode("guest");
@@ -906,7 +929,7 @@
             return `
                 <div style="background:#f8fafc; border:1.5px solid #bbf7d0; border-radius:11px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
                     <div style="min-width:0; flex:1;" onclick="renderRegisteredShopQrPreview('${safeJs}')">
-                        <div style="font-size:15px; font-weight:950; color:#0f172a;">${idx + 1}. 🏪 ${safe}</div>
+                        <div style="font-size:15px; font-weight:950; color:#0f172a;">${idx + 1}. ● ${safe}</div>
                         <div style="font-size:12px; font-weight:750; color:#475569; margin-top:2px;">${s.owner ? escapeHtml(s.owner) : ''}${s.phone ? ' · ' + escapeHtml(s.phone) : ''}${s.addr ? ' · ' + escapeHtml(s.addr) : ''}</div>
                     </div>
                     <div style="display:flex; gap:4px; flex-shrink:0;">
@@ -1020,7 +1043,7 @@
         lastRegisteredPreviewShopName = targetName;
         const shopUrl = `https://yetalk.cc/shop.html?shop=${encodeURIComponent(targetName)}`;
         imgEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(shopUrl)}`;
-        if (titleEl) titleEl.textContent = `🏪 ${targetName}`;
+        if (titleEl) titleEl.textContent = `${targetName}`;
         card.style.display = "flex";
     }
 
@@ -1288,7 +1311,7 @@
                                 <span style="font-size:12px; font-weight:950; color:${stColor};">${stLabel}</span>
                             </div>
                             <div style="font-size:13.5px; font-weight:850; color:#0f172a; line-height:1.5;">
-                                <div>🏪 상점: <b>${escapeHtml(m.shopName)}</b></div>
+                                <div>● 상점: <b>${escapeHtml(m.shopName)}</b></div>
                                 <div>📅 예약일시: <b>${escapeHtml(m.whenText)}</b></div>
                                 ${m.memo ? `<div>📝 메모: ${escapeHtml(m.memo)}</div>` : ''}
                             </div>
@@ -1323,7 +1346,7 @@
         const w = window.open("", "_blank", "width=1050,height=780");
         if (!w) { window.print(); return; }
         const safe = escapeHtml(activeShopName);
-        w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${safe} QR 예약 안내</title><style>@page{size:A4 landscape;margin:12mm;}*{box-sizing:border-box;}body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;text-align:center;margin:0;padding:8px 16px;color:#0f172a;background:#ffffff;} .print-bar{margin-bottom:12px;} .btn-p{background:#0284c7;color:#fff;border:none;border-radius:10px;padding:10px 24px;font-size:16px;font-weight:900;cursor:pointer;} @media print{.print-bar{display:none!important;}} .hero{display:flex;align-items:center;justify-content:space-between;gap:28px;background:linear-gradient(135deg,#f8fbff,#e6f2ff);border:2.5px solid #bae6fd;border-radius:22px;padding:22px 32px;max-width:960px;margin:0 auto 18px auto;text-align:left;} .qr-frame{background:linear-gradient(135deg,#0e74d6,#0f2a70);border:4px solid #7dd3fc;border-radius:26px;padding:16px;flex-shrink:0;position:relative;} .qr-inner{background:#fff;border-radius:14px;padding:10px;} .qr-inner img{width:195px;height:195px;display:block;}</style></head><body><div class="print-bar"><button class="btn-p" onclick="window.print()">🖨️ 바로 인쇄하기</button></div><div class="hero"><div><div style="font-size:56px;font-weight:950;color:#0f2942;line-height:1.15;margin-bottom:10px;">예약의 대표 예약톡</div><div style="font-size:23px;font-weight:800;color:#1e3a5f;line-height:1.5;">한 번만 QR 찍으시면 단골 등록이 됩니다.<br>예약톡으로 예약하시면 됩니다.</div></div><div class="qr-frame"><span style="position:absolute;top:-10px;right:14px;font-size:24px;">❤️</span><div class="qr-inner"><img src="${qrUrl}" alt="QR"></div></div></div><h1 style="font-size:64px;font-weight:950;color:#0284c7;margin:6px 0 12px 0;">🏪 ${safe}</h1><p style="font-size:24px;font-weight:800;color:#1e293b;margin:0 0 16px 0;">스마트폰 카메라로 위 QR을 스캔 후 <b>[예약하기]</b> 버튼만 누르세요!</p><div style="font-size:21px;font-weight:850;color:#15803d;background:#f0fdf4;border:2.5px solid #22c55e;border-radius:16px;padding:15px 24px;max-width:960px;margin:0 auto;">✅ 상점명 · 예약일시 · 예약번호가 내 휴대폰 채팅창에 바로 표시됩니다.</div><script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script></body></html>`);
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${safe} QR 예약 안내</title><style>@page{size:A4 landscape;margin:12mm;}*{box-sizing:border-box;}body{font-family:'Malgun Gothic','Apple SD Gothic Neo',sans-serif;text-align:center;margin:0;padding:8px 16px;color:#0f172a;background:#ffffff;} .print-bar{margin-bottom:12px;} .btn-p{background:#0284c7;color:#fff;border:none;border-radius:10px;padding:10px 24px;font-size:16px;font-weight:900;cursor:pointer;} @media print{.print-bar{display:none!important;}} .hero{display:flex;align-items:center;justify-content:space-between;gap:28px;background:linear-gradient(135deg,#f8fbff,#e6f2ff);border:2.5px solid #bae6fd;border-radius:22px;padding:22px 32px;max-width:960px;margin:0 auto 18px auto;text-align:left;} .qr-frame{background:linear-gradient(135deg,#0e74d6,#0f2a70);border:4px solid #7dd3fc;border-radius:26px;padding:16px;flex-shrink:0;position:relative;} .qr-inner{background:#fff;border-radius:14px;padding:10px;} .qr-inner img{width:195px;height:195px;display:block;}</style></head><body><div class="print-bar"><button class="btn-p" onclick="window.print()">🖨️ 바로 인쇄하기</button></div><div class="hero"><div><div style="font-size:56px;font-weight:950;color:#0f2942;line-height:1.15;margin-bottom:10px;">QR예약의 대표 예약톡</div><div style="font-size:23px;font-weight:800;color:#1e3a5f;line-height:1.5;">한 번만 QR 찍으시면 단골 등록이 됩니다.<br>예약톡으로 예약하시면 됩니다.</div></div><div class="qr-frame"><span style="position:absolute;top:-10px;right:14px;font-size:24px;">❤️</span><div class="qr-inner"><img src="${qrUrl}" alt="QR"></div></div></div><h1 style="font-size:64px;font-weight:950;color:#0284c7;margin:6px 0 12px 0;">${safe}</h1><p style="font-size:24px;font-weight:800;color:#1e293b;margin:0 0 16px 0;">스마트폰 카메라로 위 QR을 스캔 후 <b>[예약하기]</b> 버튼만 누르세요!</p><div style="font-size:21px;font-weight:850;color:#15803d;background:#f0fdf4;border:2.5px solid #22c55e;border-radius:16px;padding:15px 24px;max-width:960px;margin:0 auto;">✅ 상점명 · 예약일시 · 예약번호가 내 휴대폰 채팅창에 바로 표시됩니다.</div><script>window.onload=function(){setTimeout(function(){window.print();},500);};<\/script></body></html>`);
         w.document.close();
     }
 
