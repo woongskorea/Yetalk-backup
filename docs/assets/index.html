@@ -14447,9 +14447,23 @@ const BIBLICAL_TIME_SLOTS = [
         localStorage.setItem("yetalk_user_bible_ch", String(currentUserBibleCh));
         localStorage.setItem("yetalk_last_read_date", getTodayDateStr());
 
+        // 🌟 성경 본문 표시 시 찬송가(HYMN) 상태 완전 해제 및 성경 상단 바 복원
+        const _hymnBar = document.getElementById("hymnControlBar");
+        if (_hymnBar) _hymnBar.style.display = "none";
+        const _hymnVideoSec = document.getElementById("hymnInlineVideoSection");
+        if (_hymnVideoSec) _hymnVideoSec.style.display = "none";
+        const _hymnYtWrap = document.getElementById("hymnYtDirectLinkWrap");
+        if (_hymnYtWrap) _hymnYtWrap.style.display = "none";
+        const _tabHymn = document.getElementById("tabHomeHymn");
+        if (_tabHymn) _tabHymn.classList.remove("active");
+        const _verBar = document.getElementById("bibleVersionBarWrap");
+        if (_verBar) _verBar.style.display = "flex";
+        const _curBookBadge = document.getElementById("bibleCurrentBookBadge");
+        if (_curBookBadge) _curBookBadge.style.display = "flex";
+
         // 🌟 구약/신약 교차 이동 시 상단 탭 활성화 자동 동기화 및 구약/신약별 최근 위치 보존
         const metaInfo = getBibleBookMeta(currentUserBibleBook);
-        if (metaInfo && metaInfo.type && currentHomeTestament !== 'HYMN') {
+        if (metaInfo && metaInfo.type) {
             const isOT = (metaInfo.type === 'OT');
             currentHomeTestament = metaInfo.type;
             localStorage.setItem("yetalk_last_testament", metaInfo.type);
@@ -15837,6 +15851,17 @@ const BIBLICAL_TIME_SLOTS = [
                 }).catch(err => {
                     console.warn("Firestore 동기화 알림:", err);
                 });
+                const curChurchName = (localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || localStorage.getItem("yetalk_registered_home_church") || "").trim();
+                const curChurchId = curChurchName.replace(/\s+/g, "");
+                if (curChurchId) {
+                    const churchCfgRef = doc(window.yetalkDb, "yetalk_church_configs", curChurchId);
+                    setDoc(churchCfgRef, {
+                        churchName: curChurchName,
+                        linkMode: adminLinkMode,
+                        homepageUrl: adminChurchUrl,
+                        updatedAt: serverTimestamp()
+                    }, { merge: true }).catch(() => {});
+                }
             } catch(e) {
                 console.warn("Firestore save error:", e);
             }
@@ -15860,6 +15885,29 @@ const BIBLICAL_TIME_SLOTS = [
             // 🌟 [사용자 요청] 예톡TV 또는 메일성경찬송에 등록된 최신 유튜브를 모든 회원이 즉각 반영받도록 실시간 동기화
             const refSuite = doc(window.yetalkDb, "yetalk_global_config", "suite_video");
             const refTvTop = doc(window.yetalkDb, "yetalk_global_config", "tv_top_video");
+
+            // 🌟 [사용자 요청] 우리교회 홈페이지 연결 설정(예톡 교회앱 vs 기존 홈페이지 URL) 모든 성도 기기 실시간 동기화
+            const _syncChurchName = (localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || localStorage.getItem("yetalk_registered_home_church") || "").trim();
+            const _syncChurchId = _syncChurchName.replace(/\s+/g, "");
+            if (_syncChurchId && !window._yetalkChurchLinkSyncId) {
+                window._yetalkChurchLinkSyncId = _syncChurchId;
+                const refChurchCfg = doc(window.yetalkDb, "yetalk_church_configs", _syncChurchId);
+                onSnapshot(refChurchCfg, (snap) => {
+                    if (!snap.exists()) return;
+                    const cfg = snap.data() || {};
+                    if (cfg.linkMode) localStorage.setItem("yetalk_church_link_mode", cfg.linkMode);
+                    if (cfg.homepageUrl !== undefined) localStorage.setItem("yetalk_existing_church_url", cfg.homepageUrl || "");
+                    try {
+                        const cKey = localStorage.getItem("yetalk_church_key");
+                        const cMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
+                        if (cKey && cMap[cKey]) {
+                            if (cfg.linkMode) cMap[cKey].linkMode = cfg.linkMode;
+                            if (cfg.homepageUrl !== undefined) cMap[cKey].homepageUrl = cfg.homepageUrl || "";
+                            localStorage.setItem("yetalk_registered_churches", JSON.stringify(cMap));
+                        }
+                    } catch(e) {}
+                }, () => {});
+            }
 
             function applyGlobalVideoData(data) {
                 if (!data) return;
@@ -21494,6 +21542,22 @@ ${inviteUrl}`;
 
         churchMap[churchKey].homepageUrl = url;
         localStorage.setItem("yetalk_registered_churches", JSON.stringify(churchMap));
+        localStorage.setItem("yetalk_existing_church_url", url);
+        if (window.yetalkDb && window.yetalkFs) {
+            try {
+                const { doc, setDoc, serverTimestamp } = window.yetalkFs;
+                const cName = (churchMap[churchKey].name || localStorage.getItem("yetalk_church_name") || "").trim();
+                const cId = cName.replace(/\s+/g, "");
+                if (cId) {
+                    setDoc(doc(window.yetalkDb, "yetalk_church_configs", cId), {
+                        churchName: cName,
+                        homepageUrl: url,
+                        linkMode: churchMap[churchKey].linkMode || localStorage.getItem("yetalk_church_link_mode") || "yetalk",
+                        updatedAt: serverTimestamp()
+                    }, { merge: true }).catch(() => {});
+                }
+            } catch(e) {}
+        }
 
         const actRow = document.getElementById("churchHomepageActionRow");
         if (actRow) actRow.style.display = url ? "flex" : "none";
@@ -23704,7 +23768,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.selectLiveWorshipStream = selectLiveWorshipStream;
     window.toggleOtherChurchesDropdown = toggleOtherChurchesDropdown;
 
-    function handleChristianNav(tab) {
+    async function handleChristianNav(tab) {
         document.querySelectorAll(".quick-nav-bar .btn-quick-chip").forEach(btn => btn.classList.remove("active"));
         if (tab === 'live_worship' || tab === 'live') {
             document.getElementById('chipTabLiveWorship')?.classList.add('active');
@@ -23725,6 +23789,24 @@ window.openLiveWorshipView = openLiveWorshipView;
                         if (cMap[cKey].linkMode) linkMode = cMap[cKey].linkMode;
                     }
                 } catch(e) {}
+                const normId = myChurch.replace(/\s+/g, '');
+                if (normId && window.yetalkDb && window.yetalkFs) {
+                    try {
+                        const { doc, getDoc } = window.yetalkFs;
+                        const snap = await getDoc(doc(window.yetalkDb, 'yetalk_church_configs', normId));
+                        if (snap.exists()) {
+                            const cfg = snap.data() || {};
+                            if (cfg.linkMode) {
+                                linkMode = cfg.linkMode;
+                                localStorage.setItem('yetalk_church_link_mode', cfg.linkMode);
+                            }
+                            if (cfg.homepageUrl !== undefined) {
+                                extUrl = (cfg.homepageUrl || '').trim();
+                                localStorage.setItem('yetalk_existing_church_url', extUrl);
+                            }
+                        }
+                    } catch(e) {}
+                }
                 if (linkMode === 'external' && extUrl) {
                     const target = (extUrl.startsWith('http://') || extUrl.startsWith('https://')) ? extUrl : ('https://' + extUrl);
                     const isPcBrowser = !window.AndroidInterface && window.innerWidth >= 1024;
@@ -30778,8 +30860,9 @@ window.openLiveWorshipView = openLiveWorshipView;
         const ch = (nums && nums.length >= 1) ? parseInt(nums[0], 10) : 1;
         const vNum = (nums && nums.length >= 2) ? parseInt(nums[1], 10) : 0;
 
+        const meta = (typeof getBibleBookMeta === "function") ? getBibleBookMeta(bookName) : { totalCh: 150, type: "NT" };
+        currentHomeTestament = (meta && meta.type === "OT") ? "OT" : "NT";
         currentUserBibleBook = bookName;
-        const meta = (typeof getBibleBookMeta === "function") ? getBibleBookMeta(bookName) : { totalCh: 150 };
         const safeCh = Math.max(1, Math.min(meta.totalCh || 150, ch || 1));
         currentUserBibleCh = safeCh;
         localStorage.setItem("yetalk_user_bible_book", bookName);

@@ -1722,6 +1722,20 @@ function saveMasterTargetChurchStyle() {
             localStorage.setItem("yetalk_existing_church_url", url);
         }
     } catch(e) {}
+    if (window.yetalkDb && window.yetalkFs) {
+        try {
+            const { doc, setDoc, serverTimestamp } = window.yetalkFs;
+            const cId = String(name || key || "").replace(/\s+/g, "");
+            if (cId) {
+                setDoc(doc(window.yetalkDb, "yetalk_church_configs", cId), {
+                    churchName: name,
+                    linkMode: mode,
+                    homepageUrl: url,
+                    updatedAt: serverTimestamp()
+                }, { merge: true }).catch(() => {});
+            }
+        } catch(e) {}
+    }
     const msgEl = document.getElementById("masterTargetSaveMsg");
     if (msgEl) {
         msgEl.innerText = `✅ [${name}] 설정 저장 완료 (${mode === "external" ? "기존 홈페이지: " + url : "예톡 교회앱"})`;
