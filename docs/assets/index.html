@@ -6139,7 +6139,7 @@
                     padding-top: max(6px, env(safe-area-inset-top, 6px)) !important;
                 }
                 body.bible-focus-top-mode #inlineVerticalBibleFinderList {
-                    max-height: 75vh !important;
+                    max-height: calc(100dvh - 155px) !important;
                 }
             </style>
             <!-- 🌟 [사용자 요청] 2줄 압축(여유있게): 1줄 [아침/점심/저녁 통독 + 1장/2장/3장] / 2줄 [✝예톡(홈) + 성경책 장▼ + 개역개정 보기] + 성경 찾기 펼침 패널 -->
@@ -6172,7 +6172,7 @@
                         <button type="button" id="btnInlineFinderNT" onclick="switchInlineBibleFinderTab('NT')" style="height:36px; border-radius:10px; border:1.5px solid #cbd5e1; background:#ffffff; color:#475569; font-size:14px; font-weight:900; cursor:pointer;">신약 (27권)</button>
                         <button type="button" onclick="toggleInlineBibleFinder(false)" style="height:36px; border-radius:10px; border:1px solid #cbd5e1; background:#ffffff; color:#475569; font-size:13px; font-weight:900; cursor:pointer;">✕</button>
                     </div>
-                    <div id="inlineVerticalBibleFinderList" style="display:flex; flex-direction:column; gap:5px; max-height:62vh; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-right:2px;"></div>
+                    <div id="inlineVerticalBibleFinderList" style="display:flex; flex-direction:column; gap:5px; max-height:62vh; overflow-y:auto; -webkit-overflow-scrolling:touch; padding-right:2px; padding-bottom:135px;"></div>
                 </div>
             </div>
 
@@ -30604,6 +30604,8 @@ window.openLiveWorshipView = openLiveWorshipView;
         const willOpen = (typeof forceState === "boolean")
             ? forceState
             : (panel.style.display === "none" || !panel.style.display);
+        if (inlineFinderAutoTimer) { clearTimeout(inlineFinderAutoTimer); inlineFinderAutoTimer = null; }
+        inlineFinderActiveBook = "";
         panel.style.display = willOpen ? "flex" : "none";
         if (arrow) arrow.innerText = willOpen ? "▲" : "▼";
         if (willOpen) {
@@ -30619,6 +30621,8 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.toggleInlineBibleFinder = toggleInlineBibleFinder;
 
     function switchInlineBibleFinderTab(t) {
+        if (inlineFinderAutoTimer) { clearTimeout(inlineFinderAutoTimer); inlineFinderAutoTimer = null; }
+        inlineFinderActiveBook = "";
         inlineFinderTestament = (t === "NT") ? "NT" : "OT";
         const btnOT = document.getElementById("btnInlineFinderOT");
         const btnNT = document.getElementById("btnInlineFinderNT");
@@ -30646,10 +30650,10 @@ window.openLiveWorshipView = openLiveWorshipView;
             const isActive = (inlineFinderActiveBook === bookName);
             const activeRing = isActive ? `box-shadow:0 0 0 2px ${st.tx};` : "";
             const jumpBox = isActive ? `
-                <div style="display:flex; align-items:center; gap:6px; padding:7px 8px 3px 8px; border-top:1px dashed ${st.bd}; margin-top:6px;" onclick="event.stopPropagation();">
-                    <span style="font-size:12.5px; font-weight:900; color:${st.tx}; white-space:nowrap;">${bookName}</span>
-                    <input type="text" id="inpInlineBookJump" inputmode="decimal" placeholder="예: 7.7 (7장 7절)" oninput="onInlineBookJumpInput('${safeBook}', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); executeInlineBookJump('${safeBook}', this.value); }" style="flex:1; min-width:0; height:36px; border:1.5px solid ${st.tx}; border-radius:9px; padding:0 10px; font-size:14px; font-weight:900; color:#0f172a; background:#ffffff; outline:none;">
-                    <button type="button" onclick="executeInlineBookJump('${safeBook}', document.getElementById('inpInlineBookJump')?.value || '')" style="height:36px; padding:0 12px; background:${st.tx}; color:#ffffff; border:none; border-radius:9px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">이동</button>
+                <div style="display:flex; align-items:center; gap:5px; padding:7px 2px 2px 2px; border-top:1px dashed ${st.bd}; margin-top:6px;" onclick="event.stopPropagation();">
+                    <input type="text" id="inpInlineBookJump" inputmode="decimal" placeholder="예: 7.7 (7장 7절)" oninput="onInlineBookJumpInput('${safeBook}', this.value)" onkeydown="if(event.key==='Enter'){ event.preventDefault(); executeInlineBookJump('${safeBook}', this.value); }" style="flex:1; min-width:0; height:34px; border:1.5px solid ${st.tx}; border-radius:9px; padding:0 10px; font-size:13.5px; font-weight:900; color:#0f172a; background:#ffffff; outline:none;">
+                    <button type="button" onclick="executeInlineBookJump('${safeBook}', document.getElementById('inpInlineBookJump')?.value || '')" style="height:34px; padding:0 12px; background:${st.tx}; color:#ffffff; border:none; border-radius:9px; font-size:13px; font-weight:950; cursor:pointer; white-space:nowrap;">이동</button>
+                    <button type="button" onclick="closeInlineBookJumpBox()" style="height:34px; width:34px; background:#ffffff; color:#64748b; border:1px solid #cbd5e1; border-radius:9px; font-size:13px; font-weight:900; cursor:pointer; flex-shrink:0;" title="닫기">✕</button>
                 </div>
             ` : "";
             return `
@@ -30665,6 +30669,13 @@ window.openLiveWorshipView = openLiveWorshipView;
             `;
         }).join("");
     }
+
+    function closeInlineBookJumpBox() {
+        if (inlineFinderAutoTimer) { clearTimeout(inlineFinderAutoTimer); inlineFinderAutoTimer = null; }
+        inlineFinderActiveBook = "";
+        renderInlineBibleFinderList();
+    }
+    window.closeInlineBookJumpBox = closeInlineBookJumpBox;
 
     function openInlineBookJumpBox(bookName) {
         if (inlineFinderAutoTimer) { clearTimeout(inlineFinderAutoTimer); inlineFinderAutoTimer = null; }
