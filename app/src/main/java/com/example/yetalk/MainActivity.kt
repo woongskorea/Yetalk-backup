@@ -1162,6 +1162,41 @@ class MainActivity : AppCompatActivity() {
                         }
 
                         webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                if (url != null && url.contains("bskorea.or.kr")) {
+                                    view?.settings?.textZoom = 120
+                                    val formatJs = """
+                                        (function(){
+                                            function formatVerses(){
+                                                var nodes = document.querySelectorAll('sup, span');
+                                                for (var i = 0; i < nodes.length; i++) {
+                                                    var el = nodes[i];
+                                                    if (el.getAttribute('data-yt-vbr')) continue;
+                                                    var txt = (el.textContent || '').trim();
+                                                    if (!/^\d{1,3}$/.test(txt)) continue;
+                                                    var n = parseInt(txt, 10);
+                                                    if (n < 2 || n > 176) continue;
+                                                    if (el.closest('header, nav, button, a, select')) continue;
+                                                    var prev = el.previousSibling;
+                                                    if (!prev) continue;
+                                                    if (prev.nodeType === 1 && prev.tagName === 'BR') continue;
+                                                    el.setAttribute('data-yt-vbr', '1');
+                                                    var br = document.createElement('br');
+                                                    el.parentNode.insertBefore(br, el);
+                                                }
+                                            }
+                                            formatVerses();
+                                            setTimeout(formatVerses, 450);
+                                            setTimeout(formatVerses, 1200);
+                                        })();
+                                    """.trimIndent()
+                                    view?.evaluateJavascript(formatJs, null)
+                                } else {
+                                    view?.settings?.textZoom = 100
+                                }
+                            }
+
                             override fun shouldOverrideUrlLoading(
                                 view: WebView?,
                                 request: WebResourceRequest?
@@ -1228,6 +1263,7 @@ class MainActivity : AppCompatActivity() {
                 externalWebView?.stopLoading()
                 externalWebView?.loadUrl("about:blank")
                 externalWebView?.clearHistory()
+                externalWebView?.settings?.textZoom = if (url.contains("bskorea.or.kr")) 120 else 100
                 externalWebView?.loadUrl(url)
                 externalWebDialog?.show()
             } catch (e: Exception) {
