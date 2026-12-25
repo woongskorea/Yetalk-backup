@@ -14178,6 +14178,10 @@ const BIBLICAL_TIME_SLOTS = [
         if (localStorage.getItem("yetalk_tongdok_active") === null && !(localStorage.getItem("yetalk_tongdok_book") || "").trim()) {
             localStorage.setItem("yetalk_tongdok_active", "true");
             localStorage.setItem("yetalk_tongdok_book", "마태복음");
+            if (!localStorage.getItem("yetalk_tongdok_start_label")) {
+                const _now = new Date();
+                localStorage.setItem("yetalk_tongdok_start_label", `${_now.getMonth() + 1}월 ${_now.getDate()}일 통독 시작`);
+            }
             if (!localStorage.getItem("yetalk_meal_bible_pace")) {
                 localStorage.setItem("yetalk_meal_bible_pace", "1");
             }
@@ -30663,7 +30667,11 @@ window.openLiveWorshipView = openLiveWorshipView;
         if (typeof setTongdokAnchor === "function" && typeof getTodayDateStr === "function") {
             setTongdokAnchor(bookName, 1, getTodayDateStr());
         }
-        if (typeof updateAutoTimeSlotButtonUI === "function") updateAutoTimeSlotButtonUI();
+        if (typeof loadPersonalBibleSettings === "function") {
+            loadPersonalBibleSettings();
+        } else if (typeof updateAutoTimeSlotButtonUI === "function") {
+            updateAutoTimeSlotButtonUI();
+        }
         renderInlineBibleFinderList();
         if (typeof showBibleToast === "function") showBibleToast(`🔴 [${bookName}] ${startLabel}!`);
     }
@@ -30672,7 +30680,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     function renderInlineBibleFinderList() {
         const listEl = document.getElementById("inlineVerticalBibleFinderList");
         if (!listEl) return;
-        const activeTongdokBook = (localStorage.getItem("yetalk_tongdok_book") || "").trim();
+        const activeTongdokBook = (localStorage.getItem("yetalk_tongdok_book") || "").trim() || "마태복음";
         const tongdokStartLabel = (localStorage.getItem("yetalk_tongdok_start_label") || "").trim() || `${new Date().getMonth() + 1}월 ${new Date().getDate()}일 통독 시작`;
         const books = Object.keys(INLINE_BIBLE_BOOK_INFO).filter(b => INLINE_BIBLE_BOOK_INFO[b][0] === inlineFinderTestament);
         listEl.innerHTML = books.map(bookName => {
@@ -30686,7 +30694,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                 ? `<span style="color:#475569;">${eraPart} · </span><span style="color:#dc2626; font-weight:950;">${tongdokStartLabel}</span>`
                 : desc;
             const dotHtml = isTongdokBook
-                ? `<button type="button" onclick="setInlineTongdokBook('${safeBook}', event)" title="현재 통독 시작 성경" style="width:38px; height:30px; padding:0; border:none; background:transparent; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;"><span style="width:14px; height:14px; border-radius:50%; background:#ef4444; box-shadow:0 0 0 3px rgba(239,68,68,0.22); display:block;"></span></button>`
+                ? `<button type="button" onclick="setInlineTongdokBook('${safeBook}', event)" title="현재 통독 시작 성경" style="width:38px; height:30px; padding:0; border:none; background:transparent; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;"><span style="width:13px; height:13px; border-radius:50%; background:#ef4444; display:block;"></span></button>`
                 : `<button type="button" onclick="setInlineTongdokBook('${safeBook}', event)" title="이 성경으로 통독 시작 지정" style="width:38px; height:30px; padding:0; border:none; background:transparent; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;"><span style="width:8px; height:8px; border-radius:50%; background:${st.tx}; display:block;"></span></button>`;
             const activeRing = isActive ? `box-shadow:0 0 0 2px ${st.tx};` : "";
             const jumpBox = isActive ? `
