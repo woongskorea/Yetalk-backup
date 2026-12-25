@@ -6125,12 +6125,14 @@
             <style>
                 body.bible-focus-top-mode .app-header,
                 body.bible-focus-top-mode #topBibleQuickActionRow,
-                body.bible-focus-top-mode .notice-board-unified-section,
-                body.bible-focus-top-mode #bibleBooksUnfoldedWrapper,
-                body.bible-focus-top-mode .bible-simple-nav-bar,
-                body.bible-focus-top-mode .home-middle-collapsible,
-                body.bible-focus-top-mode #hymnControlBar {
+                body.bible-focus-top-mode #portalBody > *:not(#dailyBibleReadingSection),
+                body.bible-focus-top-mode #dailyBibleReadingSection > *:not(#bibleVersionBarWrap):not(#bbrContentBody):not(#bbrBottomMetaRow):not(style) {
                     display: none !important;
+                }
+                body.bible-focus-top-mode #bibleVersionBarWrap {
+                    position: sticky;
+                    top: 0;
+                    z-index: 50;
                 }
                 body.bible-focus-top-mode #dailyBibleReadingSection {
                     margin-top: 0 !important;
@@ -30463,6 +30465,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     window.jumpToQuickBookChapterVerse = jumpToQuickBookChapterVerse;
 
     function goSimpleHomeFromBibleBar() {
+        window._bibleFocusCooldownUntil = Date.now() + 900;
         document.body.classList.remove("bible-focus-top-mode");
         toggleInlineBibleFinder(false);
         if (typeof foldHomeBibleBooks === "function") foldHomeBibleBooks();
@@ -30471,6 +30474,31 @@ window.openLiveWorshipView = openLiveWorshipView;
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
     window.goSimpleHomeFromBibleBar = goSimpleHomeFromBibleBar;
+
+    (function bindAutoBibleFocusOnScroll() {
+        const attach = () => {
+            const portalBody = document.getElementById("portalBody");
+            if (!portalBody || portalBody._autoBibleFocusBound) return;
+            portalBody._autoBibleFocusBound = true;
+            portalBody.addEventListener("scroll", () => {
+                if (document.body.classList.contains("bible-focus-top-mode")) return;
+                if (window._bibleFocusCooldownUntil && Date.now() < window._bibleFocusCooldownUntil) return;
+                const bar = document.getElementById("bibleVersionBarWrap");
+                if (!bar || bar.style.display === "none") return;
+                const barRect = bar.getBoundingClientRect();
+                const bodyRect = portalBody.getBoundingClientRect();
+                if (portalBody.scrollTop > 40 && barRect.top <= bodyRect.top + 16) {
+                    document.body.classList.add("bible-focus-top-mode");
+                    portalBody.scrollTop = 0;
+                }
+            }, { passive: true });
+        };
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", attach);
+        } else {
+            attach();
+        }
+    })();
 
     const INLINE_BIBLE_CAT_STYLE = {
         pentateuch: { bg: "#fff1f2", bd: "#fecdd3", tx: "#be185d", tag: "모세오경" },
