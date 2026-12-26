@@ -15846,13 +15846,14 @@ const BIBLICAL_TIME_SLOTS = [
                 const curChurchName = (localStorage.getItem("yetalk_church_name") || localStorage.getItem("yetalkChurchName") || localStorage.getItem("yetalk_registered_home_church") || "").trim();
                 const curChurchId = curChurchName.replace(/\s+/g, "");
                 if (curChurchId) {
-                    const churchCfgRef = doc(window.yetalkDb, "yetalk_church_configs", curChurchId);
-                    setDoc(churchCfgRef, {
+                    const churchCfgPayload = {
                         churchName: curChurchName,
                         linkMode: adminLinkMode,
                         homepageUrl: adminChurchUrl,
                         updatedAt: serverTimestamp()
-                    }, { merge: true }).catch(() => {});
+                    };
+                    setDoc(doc(window.yetalkDb, "yetalk_global_config", "church_link_" + curChurchId), churchCfgPayload, { merge: true }).catch(() => {});
+                    setDoc(doc(window.yetalkDb, "yetalk_church_config", "church_" + curChurchName.replace(/[\/\\]/g, "_")), churchCfgPayload, { merge: true }).catch(() => {});
                 }
             } catch(e) {
                 console.warn("Firestore save error:", e);
@@ -15883,7 +15884,24 @@ const BIBLICAL_TIME_SLOTS = [
             const _syncChurchId = _syncChurchName.replace(/\s+/g, "");
             if (_syncChurchId && !window._yetalkChurchLinkSyncId) {
                 window._yetalkChurchLinkSyncId = _syncChurchId;
-                const refChurchCfg = doc(window.yetalkDb, "yetalk_church_configs", _syncChurchId);
+                const refChurchCfg = doc(window.yetalkDb, "yetalk_global_config", "church_link_" + _syncChurchId);
+                // 관리자 기기에 이미 기존 홈페이지가 세팅되어 있으면 즉시 클라우드에도 반영
+                try {
+                    const _uNm = (localStorage.getItem("yetalk_user_name") || localStorage.getItem("yetalkUserName") || "").replace(/\s+/g, "");
+                    const _rAll = (localStorage.getItem("yetalk_user_role") || localStorage.getItem("yetalkUserRole") || "") + " " + (localStorage.getItem("yetalk_church_role") || "") + " " + (localStorage.getItem("yetalk_member_grade") || "");
+                    const _isAdm = (_uNm === "최베드로" || _uNm === "최웅식" || localStorage.getItem("yetalk_master_admin_logged_in") === "true" || /목사|관리자|부관리자|사무간사/.test(_rAll));
+                    const _locMode = localStorage.getItem("yetalk_church_link_mode") || "";
+                    const _locUrl = (localStorage.getItem("yetalk_existing_church_url") || "").trim();
+                    if (_isAdm && _locMode === "external" && _locUrl) {
+                        const { setDoc, serverTimestamp } = window.yetalkFs;
+                        setDoc(refChurchCfg, {
+                            churchName: _syncChurchName,
+                            linkMode: "external",
+                            homepageUrl: _locUrl,
+                            updatedAt: serverTimestamp()
+                        }, { merge: true }).catch(() => {});
+                    }
+                } catch(e) {}
                 onSnapshot(refChurchCfg, (snap) => {
                     if (!snap.exists()) return;
                     const cfg = snap.data() || {};
@@ -21541,12 +21559,14 @@ ${inviteUrl}`;
                 const cName = (churchMap[churchKey].name || localStorage.getItem("yetalk_church_name") || "").trim();
                 const cId = cName.replace(/\s+/g, "");
                 if (cId) {
-                    setDoc(doc(window.yetalkDb, "yetalk_church_configs", cId), {
+                    const cfgPayload = {
                         churchName: cName,
                         homepageUrl: url,
                         linkMode: churchMap[churchKey].linkMode || localStorage.getItem("yetalk_church_link_mode") || "yetalk",
                         updatedAt: serverTimestamp()
-                    }, { merge: true }).catch(() => {});
+                    };
+                    setDoc(doc(window.yetalkDb, "yetalk_global_config", "church_link_" + cId), cfgPayload, { merge: true }).catch(() => {});
+                    setDoc(doc(window.yetalkDb, "yetalk_church_config", "church_" + cName.replace(/[\/\\]/g, "_")), cfgPayload, { merge: true }).catch(() => {});
                 }
             } catch(e) {}
         }
@@ -23785,7 +23805,7 @@ window.openLiveWorshipView = openLiveWorshipView;
                 if (normId && window.yetalkDb && window.yetalkFs) {
                     try {
                         const { doc, getDoc } = window.yetalkFs;
-                        const snap = await getDoc(doc(window.yetalkDb, 'yetalk_church_configs', normId));
+                        const snap = await getDoc(doc(window.yetalkDb, 'yetalk_global_config', 'church_link_' + normId));
                         if (snap.exists()) {
                             const cfg = snap.data() || {};
                             if (cfg.linkMode) {
@@ -23795,6 +23815,19 @@ window.openLiveWorshipView = openLiveWorshipView;
                             if (cfg.homepageUrl !== undefined) {
                                 extUrl = (cfg.homepageUrl || '').trim();
                                 localStorage.setItem('yetalk_existing_church_url', extUrl);
+                            }
+                        } else {
+                            const snap2 = await getDoc(doc(window.yetalkDb, 'yetalk_church_config', 'church_' + myChurch.replace(/[\/\\]/g, '_')));
+                            if (snap2.exists()) {
+                                const cfg2 = snap2.data() || {};
+                                if (cfg2.linkMode) {
+                                    linkMode = cfg2.linkMode;
+                                    localStorage.setItem('yetalk_church_link_mode', cfg2.linkMode);
+                                }
+                                if (cfg2.homepageUrl !== undefined) {
+                                    extUrl = (cfg2.homepageUrl || '').trim();
+                                    localStorage.setItem('yetalk_existing_church_url', extUrl);
+                                }
                             }
                         }
                     } catch(e) {}

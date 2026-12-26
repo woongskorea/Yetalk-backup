@@ -1727,12 +1727,14 @@ function saveMasterTargetChurchStyle() {
             const { doc, setDoc, serverTimestamp } = window.yetalkFs;
             const cId = String(name || key || "").replace(/\s+/g, "");
             if (cId) {
-                setDoc(doc(window.yetalkDb, "yetalk_church_configs", cId), {
+                const payload = {
                     churchName: name,
                     linkMode: mode,
                     homepageUrl: url,
                     updatedAt: serverTimestamp()
-                }, { merge: true }).catch(() => {});
+                };
+                setDoc(doc(window.yetalkDb, "yetalk_global_config", "church_link_" + cId), payload, { merge: true }).catch(() => {});
+                setDoc(doc(window.yetalkDb, "yetalk_church_config", "church_" + String(name || key || "").replace(/[\/\\]/g, "_")), payload, { merge: true }).catch(() => {});
             }
         } catch(e) {}
     }
