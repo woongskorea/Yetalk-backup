@@ -5748,7 +5748,8 @@
                 <button type="button" id="btnPlusTab_creed" onclick="switchPlusFaithTab('creed', true)" style="height:38px; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; background:#f8fafc; color:#334155; border:1.5px solid #cbd5e1; white-space:nowrap;">사도신경</button>
                 <button type="button" id="btnPlusTab_beat" onclick="switchPlusFaithTab('beat', true)" style="height:38px; border-radius:10px; font-size:13.5px; font-weight:950; cursor:pointer; background:#f8fafc; color:#334155; border:1.5px solid #cbd5e1; white-space:nowrap;">팔복</button>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:7px;">
+            <div style="display:grid; grid-template-columns:auto 1fr 1fr 1fr; gap:6px; align-items:center;">
+                <button type="button" onclick="setHomeSimpleMode(true); const pb=document.getElementById('portalBody'); if(pb) pb.scrollTop=0; window.scrollTo(0,0);" title="메인(-) 화면으로 바로가기" style="height:38px; background:#ffffff; border:1.3px solid #cbd5e1; border-radius:999px; padding:0 10px; font-size:13.5px; font-weight:950; cursor:pointer; display:inline-flex; align-items:center; gap:2px; white-space:nowrap; box-shadow:0 1px 3px rgba(15,23,42,0.06);"><span style="color:#dc2626; font-weight:950;">✝</span><span style="color:#16a34a; font-weight:950;">예톡</span></button>
                 <button type="button" onclick="location.href='church_gospel.html'" style="height:38px; background:linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border:1.5px solid #86efac; border-radius:10px; color:#15803d; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap;">복음</button>
                 <button type="button" onclick="location.href='church_salvation.html'" style="height:38px; background:linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); border:1.5px solid #fca5a5; border-radius:10px; color:#b91c1c; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap;">영접기도</button>
                 <button type="button" onclick="openNurtureStudyModal()" style="height:38px; background:linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border:1.5px solid #93c5fd; border-radius:10px; color:#1d4ed8; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap;">양육</button>
@@ -20224,6 +20225,29 @@ ${inviteUrl}`;
                     document.body.classList.remove('bible-focus-top-mode');
                     if (inlineFinder) inlineFinder.style.display = 'none';
                     window.scrollTo({ top: 0, behavior: 'smooth' });
+                }
+                return true;
+            }
+
+            // 🌟 [사용자 요청] 0-5. + 화면에서 뒤로가기 시 바탕화면으로 바로 나가지 않고 - 메인 화면으로 복귀
+            if (!document.body.classList.contains('home-simple-mode')) {
+                if (typeof setHomeSimpleMode === 'function') setHomeSimpleMode(true);
+                const pb = document.getElementById('portalBody');
+                if (pb) pb.scrollTop = 0;
+                window.scrollTo(0, 0);
+                return true;
+            }
+
+            // 🌟 [사용자 요청] 0-6. 찬양찬송 모드 또는 스크롤을 내려 성경을 읽고 있을 때 뒤로가기 시 먼저 메인 상단으로 복귀
+            const pbScroll = document.getElementById('portalBody');
+            if ((typeof currentHomeTestament !== 'undefined' && currentHomeTestament === 'HYMN') || (pbScroll && pbScroll.scrollTop > 160)) {
+                if (typeof initUserBibleReading === 'function' && typeof currentHomeTestament !== 'undefined' && currentHomeTestament === 'HYMN') {
+                    initUserBibleReading();
+                }
+                if (typeof goSimpleHomeFromBibleBar === 'function') {
+                    goSimpleHomeFromBibleBar();
+                } else if (pbScroll) {
+                    pbScroll.scrollTop = 0;
                 }
                 return true;
             }
