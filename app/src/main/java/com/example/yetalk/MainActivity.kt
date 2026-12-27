@@ -304,7 +304,7 @@ class MainActivity : AppCompatActivity() {
             trimmed == "https://yetalk.cc" || trimmed == "https://yetalk.cc/" ||
             trimmed == "http://yetalk.cc" || trimmed == "http://yetalk.cc/"
         ) {
-            return "https://yetalk.cc/assets/onemain.html"
+            return "https://yetalk.cc/assets/index.html"
         }
         if (trimmed.startsWith("https://yetalk.cc/assets/") || trimmed.startsWith("https://yetalk.kr/assets/")) {
             return trimmed
@@ -314,7 +314,7 @@ class MainActivity : AppCompatActivity() {
         }
         if (trimmed.startsWith("https://yetalk.cc/") || trimmed.startsWith("http://yetalk.cc/")) {
             val sub = trimmed.substringAfter("yetalk.cc/").trimStart('/')
-            return if (sub.isEmpty()) "https://yetalk.cc/assets/onemain.html" else "https://yetalk.cc/assets/$sub"
+            return if (sub.isEmpty()) "https://yetalk.cc/assets/index.html" else "https://yetalk.cc/assets/$sub"
         }
         return trimmed
     }
