@@ -11449,33 +11449,82 @@ const BIBLICAL_TIME_SLOTS = [
 
     const NT_BOOKS_SET_FOR_ORIG = new Set(["마태복음","마가복음","누가복음","요한복음","사도행전","로마서","고린도전서","고린도후서","갈라디아서","에베소서","빌립보서","골로새서","데살로니가전서","데살로니가후서","디모데전서","디모데후서","디도서","빌레몬서","히브리서","야고보서","베드로전서","베드로후서","요한일서","요한이서","요한삼서","유다서","요한계시록"]);
 
+    const GENERIC_ORIG_KEYWORDS = new Set(["하나님", "여호와", "예수", "주", "가라사대", "말하", "사람", "아들", "듣", "보"]);
+
+    const BOOK_FALLBACK_ORIG_OT = {
+        "창세기": "바라(בָּרָא) — 무(無)에서 유(有)를 지으신 하나님의 절대 창조",
+        "출애굽기": "가알(גָּאַל) — 종 된 백성을 값 치르고 구속하여 건져내심",
+        "레위기": "카도쉬(קָדוֹשׁ) — 세상과 구별되어 거룩하신 하나님께 속함",
+        "민수기": "미드바르(מִדְבָּר) — 광야에서 다바르(하나님의 말씀)를 듣는 훈련",
+        "신명기": "샤마(שָׁמַע) — 마음을 다해 하나님 말씀을 듣고 순종함",
+        "시편": "테힐라(תְּהִלָּה) — 고난과 기쁨 속에서 올려드리는 믿음의 찬양",
+        "잠언": "호크마(חָכְמָה) — 여호와를 경외함에서 나오는 참된 삶의 지혜",
+        "이사야": "예슈아(יְשׁוּעָה) — 환난에서 건지시는 하나님의 구원과 소망"
+    };
+
+    const BOOK_FALLBACK_ORIG_NT = {
+        "마태복음": "바실레이아(βασιλεία) — 만왕의 왕 예수님과 함께 임한 하늘 나라",
+        "마가복음": "디아코네오(διακονέω) — 섬기고 대속물로 목숨을 주러 오신 종 예수",
+        "누가복음": "소테리아(σωτηρία) — 잃어버린 죄인과 약한 자를 찾아온 구원",
+        "요한복음": "조에(ζωή) — 예수 그리스도를 믿음으로 누리는 영원한 생명",
+        "사도행전": "뒤나미스(δύναμις) — 성령이 임하실 때 증인으로 받는 하늘의 능력",
+        "로마서": "디카이오쉬네(δικαιοσύνη) — 믿음으로 값없이 의롭다 하심을 얻는 은혜",
+        "고린도전서": "아가페(ἀγάπη) — 십자가에서 드러난 가장 크고 영원한 사랑",
+        "에베소서": "카리스(χάρις) — 공로 없이 거저 주시는 하나님의 풍성한 은혜",
+        "요한계시록": "니카오(νικάω) — 어린양의 보혈로 끝까지 이기는 성도의 승리"
+    };
+
     function getVerseOriginalWordNotes(bookName, chNum, verseNum, krText) {
+        const ch = parseInt(chNum, 10) || 1;
+        const v = parseInt(verseNum, 10) || 1;
+        const isNt = NT_BOOKS_SET_FOR_ORIG.has(bookName);
+
         if (window.VERIFIED_VERSE_ORIGINAL_WORDS) {
-            const exactKey = `${bookName}_${parseInt(chNum, 10)}_${parseInt(verseNum, 10)}`;
+            const exactKey = `${bookName}_${ch}_${v}`;
             const verifiedList = window.VERIFIED_VERSE_ORIGINAL_WORDS[exactKey];
             if (Array.isArray(verifiedList) && verifiedList.length > 0) {
-                return verifiedList.join("<br>");
+                return verifiedList[0];
             }
         }
-        if (!krText) return "";
-        const glossary = window.BIBLICAL_ORIGINAL_GLOSSARY || [];
-        const isNt = NT_BOOKS_SET_FOR_ORIG.has(bookName);
-        const notes = [];
-        // 문맥 오매칭(예: '여자의' -> '의', '뱀의 홍수' -> '생수') 방지를 위해 2글자 이상 & 단어 경계 일치만 허용
-        const ambiguousSingle = new Set(["의", "물", "영", "빛", "길", "삶", "복"]);
-        for (const entry of glossary) {
-            const matched = entry.k.some(kw => {
-                if (!kw || kw.length < 2 || ambiguousSingle.has(kw)) return false;
-                const escKw = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-                const re = new RegExp(`(?:^|[\\s"'.,!?(])${escKw}(?:은|는|이|가|을|를|에|에서|으로|로|과|와|도|만|의|하|함|됨)?(?:$|[\\s"'.,!?)])`);
-                return re.test(krText);
-            });
-            if (matched) {
-                notes.push(isNt ? entry.nt : entry.ot);
-                if (notes.length >= 2) break;
+
+        const specificMatches = [];
+        const genericMatches = [];
+        if (krText) {
+            const glossary = window.BIBLICAL_ORIGINAL_GLOSSARY || [];
+            const ambiguousSingle = new Set(["의", "물", "영", "빛", "길", "삶", "복"]);
+            for (const entry of glossary) {
+                const matchedKw = entry.k.find(kw => {
+                    if (!kw || kw.length < 2 || ambiguousSingle.has(kw)) return false;
+                    const escKw = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                    const re = new RegExp(`(?:^|[\\s"'.,!?(])${escKw}(?:은|는|이|가|을|를|에|에서|으로|로|과|와|도|만|의|하|함|됨|이며|이고|이나|이니|이라|이요|하신|하는|하며|하고|하여|한|된|되|께서|에게|께|부터|까지)?(?:$|[\\s"'.,!?)])`);
+                    return re.test(krText);
+                });
+                if (matchedKw) {
+                    const text = isNt ? entry.nt : entry.ot;
+                    if (!text) continue;
+                    const isGeneric = entry.k.some(k => GENERIC_ORIG_KEYWORDS.has(k));
+                    if (isGeneric) {
+                        genericMatches.push(text);
+                    } else {
+                        specificMatches.push(text);
+                    }
+                }
             }
         }
-        return notes.join("<br>");
+
+        // 절마다 다른 원어 1개가 나오도록 구체적 매칭 우선 + 절 번호 기반 순환 선택
+        if (specificMatches.length > 0) {
+            return specificMatches[(ch * 13 + v) % specificMatches.length];
+        }
+        if (genericMatches.length > 0) {
+            return genericMatches[(ch * 13 + v) % genericMatches.length];
+        }
+
+        // 절 내 직접 매칭이 어려운 경우 기존 장/책 단위 대표 원어로 자연스럽게 연결
+        if (isNt) {
+            return BOOK_FALLBACK_ORIG_NT[bookName] || "로고스(λόγος) — 살아 역사하시며 구원을 이루시는 예수 그리스도의 말씀";
+        }
+        return BOOK_FALLBACK_ORIG_OT[bookName] || "헤세드(חֶסֶד) — 언약 백성을 끝까지 포기하지 않으시는 하나님의 신실한 사랑";
     }
 
     window.copyBibleStudyBox = function(btn) {
@@ -11521,8 +11570,9 @@ const BIBLICAL_TIME_SLOTS = [
         const origNotesHtml = getVerseOriginalWordNotes(book, ch, verseNum, origPlain);
 
         const hasOrig = !!origNotesHtml;
+        const origHeaderLabel = NT_BOOKS_SET_FOR_ORIG.has(book) ? "💎 신약 헬라어 원어:" : "💎 구약 히브리어 원어:";
         const origStudyBlock = hasOrig
-            ? `<div class="bible-orig-study-box" style="margin:0; padding:7px 9px; background:#f0fdf4; font-size:15.5px; color:#065f46; line-height:1.6; font-weight:700;"><div style="font-weight:900; color:#047857; margin-bottom:2px;">💎 핵심 원어:</div>${origNotesHtml}</div>`
+            ? `<div class="bible-orig-study-box" style="margin:0; padding:7px 9px; background:#f0fdf4; font-size:15.5px; color:#065f46; line-height:1.6; font-weight:700;"><div style="font-weight:900; color:#047857; margin-bottom:2px;">${origHeaderLabel}</div>${origNotesHtml}</div>`
             : "";
 
         let easyContextBlock = "";
