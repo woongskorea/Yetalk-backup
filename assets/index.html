@@ -28236,7 +28236,107 @@ window.openLiveWorshipView = openLiveWorshipView;
         modal.addEventListener("click", unlock, { passive: true });
     }
 
+    let _prayerWavUrlCache = {};
+    function buildPrayerPadWavBlobUrl(mode) {
+        if (_prayerWavUrlCache[mode]) return _prayerWavUrlCache[mode];
+        try {
+            const sampleRate = 22050;
+            const chordsQuiet = [
+                [261.63, 329.63, 392.00, 523.25],
+                [349.23, 440.00, 523.25, 659.25],
+                [220.00, 329.63, 392.00, 493.88],
+                [293.66, 392.00, 493.88, 587.33]
+            ];
+            const chordsMeditate = [
+                [293.66, 349.23, 440.00, 523.25],
+                [246.94, 349.23, 392.00, 493.88],
+                [261.63, 329.63, 392.00, 523.25],
+                [220.00, 261.63, 329.63, 440.00]
+            ];
+            const chordsFervent = [
+                [293.66, 392.00, 493.88, 587.33],
+                [329.63, 392.00, 493.88, 659.25],
+                [261.63, 329.63, 392.00, 523.25],
+                [293.66, 369.99, 440.00, 587.33]
+            ];
+            const chords = (mode === "fervent") ? chordsFervent : (mode === "meditate" ? chordsMeditate : chordsQuiet);
+            const chordSec = (mode === "fervent") ? 2.2 : (mode === "meditate" ? 2.8 : 3.2);
+            const totalSec = chordSec * chords.length;
+            const numSamples = Math.floor(sampleRate * totalSec);
+            const pcm = new Float32Array(numSamples);
+            const noteGap = (mode === "fervent") ? 0.28 : 0.40;
+            const noteDur = 1.9;
+            const masterVol = (mode === "fervent") ? 0.28 : (mode === "meditate" ? 0.24 : 0.21);
+
+            chords.forEach((notes, cIdx) => {
+                const cStart = cIdx * chordSec;
+                notes.forEach((freq, nIdx) => {
+                    const t0 = cStart + nIdx * noteGap;
+                    const sStart = Math.floor(t0 * sampleRate);
+                    const sLen = Math.floor(noteDur * sampleRate);
+                    for (let i = 0; i < sLen; i++) {
+                        const idx = (sStart + i) % numSamples;
+                        const t = i / sampleRate;
+                        const env = (t < 0.04) ? (t / 0.04) : Math.exp(-2.6 * (t - 0.04));
+                        const wave = Math.sin(2 * Math.PI * freq * t) + 0.18 * Math.sin(2 * Math.PI * freq * 2 * t);
+                        pcm[idx] += wave * env * masterVol;
+                    }
+                });
+            });
+
+            const buf = new ArrayBuffer(44 + numSamples * 2);
+            const view = new DataView(buf);
+            const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+            writeStr(0, "RIFF");
+            view.setUint32(4, 36 + numSamples * 2, true);
+            writeStr(8, "WAVE");
+            writeStr(12, "fmt ");
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeStr(36, "data");
+            view.setUint32(40, numSamples * 2, true);
+            for (let i = 0; i < numSamples; i++) {
+                const s = Math.max(-0.98, Math.min(0.98, pcm[i]));
+                view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            const blobUrl = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+            _prayerWavUrlCache[mode] = blobUrl;
+            return blobUrl;
+        } catch(e) {
+            return null;
+        }
+    }
+
     function startBuiltinPrayerPad(mode) {
+        stopBuiltinPrayerPad();
+        const wavUrl = buildPrayerPadWavBlobUrl(mode || "quiet");
+        if (wavUrl) {
+            try {
+                if (!dailyRepentPrayerAudio) {
+                    dailyRepentPrayerAudio = new Audio(wavUrl);
+                } else {
+                    dailyRepentPrayerAudio.src = wavUrl;
+                }
+                dailyRepentPrayerAudio.loop = true;
+                dailyRepentPrayerAudio.volume = 1.0;
+                const p = dailyRepentPrayerAudio.play();
+                if (p && typeof p.then === "function") {
+                    p.catch(() => {
+                        startBuiltinPrayerPadWebAudio(mode);
+                    });
+                }
+                return true;
+            } catch(e) {}
+        }
+        return startBuiltinPrayerPadWebAudio(mode);
+    }
+
+    function startBuiltinPrayerPadWebAudio(mode) {
         stopBuiltinPrayerPad();
         try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -30785,15 +30885,26 @@ window.openLiveWorshipView = openLiveWorshipView;
                     const isFocusTop = document.body.classList.contains("bible-focus-top-mode");
                     const verBar = isFocusTop ? null : placeBibleVersionBarAbove(target);
                     const scrollTarget = verBar || target;
-                    scrollTarget.style.scrollMarginTop = isFocusTop ? "136px" : "12px";
-                    scrollTarget.scrollIntoView({ behavior: "auto", block: "start" });
-                    highlightFoundBibleVerse(target);
-                    // 모바일 키보드가 닫히며 화면 높이가 바뀐 뒤에도 찾은 절 바로 위 버튼 바가 유지되도록 처리
-                    setTimeout(() => {
-                        if (scrollTarget) {
+                    const alignTarget = () => {
+                        if (isFocusTop) {
+                            const fixedBar = document.getElementById("bibleVersionBarWrap");
+                            const portalBody = document.getElementById("portalBody");
+                            const barBottom = fixedBar ? Math.ceil(fixedBar.getBoundingClientRect().bottom) : 136;
+                            const delta = target.getBoundingClientRect().top - (barBottom + 10);
+                            if (portalBody && portalBody.scrollHeight > portalBody.clientHeight + 2) {
+                                portalBody.scrollTop += delta;
+                            } else {
+                                window.scrollBy(0, delta);
+                            }
+                        } else {
+                            scrollTarget.style.scrollMarginTop = "12px";
                             scrollTarget.scrollIntoView({ behavior: "auto", block: "start" });
                         }
-                    }, 320);
+                    };
+                    alignTarget();
+                    highlightFoundBibleVerse(target);
+                    // 모바일 키보드가 닫히며 화면 높이가 바뀐 뒤에도 찾은 절이 상단 바 바로 아래에 정확히 위치하도록 재정렬
+                    setTimeout(alignTarget, 320);
                     return;
                 } else if (typeof showBibleToast === "function") {
                     showBibleToast(`${book} ${ch}장에는 ${vNum}절이 없습니다.`);
@@ -31113,14 +31224,25 @@ window.openLiveWorshipView = openLiveWorshipView;
                     const isFocusTop = document.body.classList.contains("bible-focus-top-mode");
                     const verBar = isFocusTop ? null : placeBibleVersionBarAbove(target);
                     const scrollTarget = verBar || target;
-                    scrollTarget.style.scrollMarginTop = isFocusTop ? "136px" : "12px";
-                    scrollTarget.scrollIntoView({ behavior: "auto", block: "start" });
-                    highlightFoundBibleVerse(target);
-                    setTimeout(() => {
-                        if (scrollTarget) {
+                    const alignTarget = () => {
+                        if (isFocusTop) {
+                            const fixedBar = document.getElementById("bibleVersionBarWrap");
+                            const portalBody = document.getElementById("portalBody");
+                            const barBottom = fixedBar ? Math.ceil(fixedBar.getBoundingClientRect().bottom) : 136;
+                            const delta = target.getBoundingClientRect().top - (barBottom + 10);
+                            if (portalBody && portalBody.scrollHeight > portalBody.clientHeight + 2) {
+                                portalBody.scrollTop += delta;
+                            } else {
+                                window.scrollBy(0, delta);
+                            }
+                        } else {
+                            scrollTarget.style.scrollMarginTop = "12px";
                             scrollTarget.scrollIntoView({ behavior: "auto", block: "start" });
                         }
-                    }, 300);
+                    };
+                    alignTarget();
+                    highlightFoundBibleVerse(target);
+                    setTimeout(alignTarget, 300);
                 } else if (typeof showBibleToast === "function") {
                     showBibleToast(`${bookName} ${safeCh}장에는 ${vNum}절이 없습니다.`);
                 }
