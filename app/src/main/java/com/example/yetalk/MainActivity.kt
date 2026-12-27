@@ -980,6 +980,11 @@ class MainActivity : AppCompatActivity() {
                         val padH = (12 * resources.displayMetrics.density).toInt()
                         val padV = (8 * resources.displayMetrics.density).toInt()
                         setPadding(padH, padV, padH, padV)
+                        ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+                            val topInset = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()).top
+                            v.setPadding(padH, padV + topInset, padH, padV)
+                            insets
+                        }
                     }
 
                     fun makeTopPillBg(colorHex: String): android.graphics.drawable.GradientDrawable {
