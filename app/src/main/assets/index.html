@@ -5219,6 +5219,29 @@
                 border: 1px solid #e2e8f0 !important;
                 margin: 0 !important;
             }
+            body.bible-focus-top-mode #bibleVersionBarWrap {
+                max-width: 860px !important;
+                margin: 0 auto !important;
+                border-radius: 0 0 14px 14px !important;
+            }
+            #fourSpiritualLawsModal {
+                background: rgba(15, 23, 42, 0.5) !important;
+                align-items: center !important;
+                justify-content: center !important;
+                padding: 18px !important;
+                box-sizing: border-box !important;
+            }
+            #fourSpiritualLawsModal > div {
+                width: 100% !important;
+                max-width: 760px !important;
+                box-sizing: border-box !important;
+            }
+            #fourSpiritualLawsModal > div:first-child {
+                border-radius: 18px 18px 0 0 !important;
+            }
+            #fourSpiritualLawsModal > div:last-child {
+                border-radius: 0 0 18px 18px !important;
+            }
 
             .church-pc-wing {
                 display: flex !important;
@@ -5828,6 +5851,8 @@
             <!-- 1. 비디오 플레이어 (화면 가로 세로 꽉 채움) -->
             <div id="liveWorshipPlayerContainer" style="position:absolute; inset:0; width:100%; height:100%; background:#000000; overflow:hidden; z-index:1;">
                 <iframe id="liveWorshipPlayerIframe" style="width:100%; height:100%; border:none; object-fit:cover;" src="" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                <!-- 말씀·회개 스크롤/휠 넘기기 및 터치 재생 토글 오버레이 -->
+                <div id="liveWorshipGestureShield" style="position:absolute; inset:0; z-index:15; background:transparent; touch-action:none; cursor:pointer;" title="위아래 스크롤로 다음/이전 영상 이동 · 클릭 시 일시정지/재생"></div>
                 <!-- 화면 고정 오버레이 쉴드 -->
                 <div id="liveWorshipScreenLockShield" style="display:none; position:absolute; inset:0; background:rgba(0,0,0,0.01); z-index:50;"></div>
             </div>
@@ -23024,6 +23049,63 @@ https://woongskorea.github.io/Yetalk-backup/
         }
     }
     window.playNextYetalkVideo = playNextYetalkVideo;
+
+    function stepLiveWorshipPlaylist(dir) {
+        const key = (typeof currentLiveChannelKey !== 'undefined') ? currentLiveChannelKey : 'yetalk';
+        if (key === 'yetalk' && currentYetalkPlaylistIds && currentYetalkPlaylistIds.length > 0) {
+            if (dir < 0) {
+                currentYetalkVideoIndex = (currentYetalkVideoIndex - 2 + currentYetalkPlaylistIds.length) % currentYetalkPlaylistIds.length;
+            }
+            playNextYetalkVideo();
+        } else if (key === 'iren' && currentIrenPlaylistIds && currentIrenPlaylistIds.length > 0) {
+            if (dir < 0) {
+                currentIrenVideoIndex = (currentIrenVideoIndex - 2 + currentIrenPlaylistIds.length) % currentIrenPlaylistIds.length;
+            }
+            playNextIrenVideo();
+        }
+    }
+    window.stepLiveWorshipPlaylist = stepLiveWorshipPlaylist;
+
+    (function bindLiveWorshipScrollAndSwipe() {
+        let touchStartY = 0;
+        let wheelLockUntil = 0;
+        let isPausedByShield = false;
+        const init = () => {
+            const shield = document.getElementById('liveWorshipGestureShield');
+            if (!shield || shield.dataset.bound) return;
+            shield.dataset.bound = '1';
+            shield.addEventListener('wheel', (e) => {
+                if (typeof isLiveWorshipOpen !== 'undefined' && !isLiveWorshipOpen) return;
+                if (Math.abs(e.deltaY) < 2) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const now = Date.now();
+                if (now < wheelLockUntil) return;
+                wheelLockUntil = now + 700;
+                stepLiveWorshipPlaylist(e.deltaY > 0 ? 1 : -1);
+            }, { passive: false });
+            shield.addEventListener('touchstart', (e) => {
+                if (e.touches && e.touches[0]) touchStartY = e.touches[0].clientY;
+            }, { passive: true });
+            shield.addEventListener('touchend', (e) => {
+                if (!e.changedTouches || !e.changedTouches[0]) return;
+                const dy = touchStartY - e.changedTouches[0].clientY;
+                if (Math.abs(dy) >= 42) {
+                    stepLiveWorshipPlaylist(dy > 0 ? 1 : -1);
+                }
+            }, { passive: true });
+            shield.addEventListener('click', () => {
+                const ifr = document.getElementById('liveWorshipPlayerIframe');
+                if (ifr && ifr.contentWindow) {
+                    isPausedByShield = !isPausedByShield;
+                    const cmd = isPausedByShield ? 'pauseVideo' : 'playVideo';
+                    ifr.contentWindow.postMessage(`{"event":"command","func":"${cmd}","args":""}`, '*');
+                }
+            });
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+        else init();
+    })();
 
     function playNextIrenVideo() {
         if (!currentIrenPlaylistIds || currentIrenPlaylistIds.length === 0) return;
