@@ -27821,220 +27821,48 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
     window.togglePrayerVideoPin = togglePrayerVideoPin;
 
-    const PRAYER_C_TEXTS = {
-        repent: `<p style="margin:0 0 12px 0; color:#fca5a5; font-weight:900;">[회개 기도]</p>
-<p style="margin:0 0 12px 0;">거룩하신 하나님 아버지, 오늘도 주님의 십자가 앞에 나아와 나의 모든 죄와 허물을 고백하며 회개합니다.</p>
-<p style="margin:0 0 12px 0;">입술과 생각과 행동으로 주님 뜻에서 벗어났던 모든 교만과 불순종, 미움과 나태함을 예수 그리스도의 보혈로 깨끗이 씻어 주시옵소서.</p>
-<p style="margin:0;">상한 심령을 외면하지 않으시는 주님, 정결한 영을 새롭게 하사 주님 기뻐하시는 거룩한 자녀로 살아가게 하소서. 예수님의 이름으로 기도합니다. 아멘.</p>`,
-        word: `<p style="margin:0 0 12px 0; color:#fde68a; font-weight:900;">[말씀 기도]</p>
-<p style="margin:0 0 12px 0;">"주의 말씀은 내 발에 등이요 내 길에 빛이니이다" (시편 119:105)</p>
-<p style="margin:0 0 12px 0;">살아계신 하나님, 오늘 주신 생명의 말씀을 내 마음판에 깊이 새깁니다. 세상 염려와 두려움이 밀려올 때도 주님의 약속의 말씀을 붙잡고 믿음으로 승리하게 하소서.</p>
-<p style="margin:0;">말씀이 내 삶과 가정과 일터에 능력으로 나타나게 하시고, 오늘도 주님과 동행하는 복된 하루 되게 하소서. 예수님의 이름으로 기도합니다. 아멘.</p>`
-    };
+    function updatePrayerDarkTopChangeBtnLabel() {
+        const btn = document.getElementById("btnPrayerDarkTopMusicChange");
+        if (!btn) return;
+        const mode = _activeDarkPrayerMode || ((selectedPrayerTrack === 2) ? "fervent" : ((selectedPrayerTrack === 1 || selectedPrayerTrack === 4) ? "meditate" : "quiet"));
+        const label = (mode === "fervent") ? "뜨거운 기도음악 변경" : ((mode === "meditate") ? "묵상 기도음악 변경" : "조용한 기도음악 변경");
+        btn.innerText = "🎵 " + label;
+    }
+    window.updatePrayerDarkTopChangeBtnLabel = updatePrayerDarkTopChangeBtnLabel;
 
-    function getPrayerRoomTheme() {
-        const t = localStorage.getItem("yetalk_prayer_room_theme") || "A";
-        return (t === "B" || t === "C") ? t : "A";
+    function openCurrentDarkPrayerMusicChange() {
+        const mode = _activeDarkPrayerMode || ((selectedPrayerTrack === 2) ? "fervent" : ((selectedPrayerTrack === 1 || selectedPrayerTrack === 4) ? "meditate" : "quiet"));
+        const trackNum = (mode === "fervent") ? 2 : ((mode === "meditate") ? 1 : 3);
+        openAdminChangePrayerMusicModal(trackNum);
     }
-    function selectPrayerRoomTheme(theme) {
-        const t = (theme === "B" || theme === "C") ? theme : "A";
-        localStorage.setItem("yetalk_prayer_room_theme", t);
-        localStorage.setItem("yetalk_prayer_dark_mode", "true");
-        applyPrayerDarkModeUI();
-    }
-    window.selectPrayerRoomTheme = selectPrayerRoomTheme;
-
-    function selectPrayerCSubTab(sub) {
-        const s = (sub === "word") ? "word" : "repent";
-        localStorage.setItem("yetalk_prayer_c_sub", s);
-        const btnRepent = document.getElementById("btnPrayerCRepent");
-        const btnWord = document.getElementById("btnPrayerCWord");
-        const contentBox = document.getElementById("prayerCContentBox");
-        if (btnRepent) {
-            if (s === "repent") {
-                btnRepent.style.background = "linear-gradient(135deg, #991b1b, #dc2626)";
-                btnRepent.style.color = "#ffffff";
-                btnRepent.style.borderColor = "#f87171";
-            } else {
-                btnRepent.style.background = "#111827";
-                btnRepent.style.color = "#94a3b8";
-                btnRepent.style.borderColor = "#334155";
-            }
-        }
-        if (btnWord) {
-            if (s === "word") {
-                btnWord.style.background = "linear-gradient(135deg, #991b1b, #dc2626)";
-                btnWord.style.color = "#ffffff";
-                btnWord.style.borderColor = "#f87171";
-            } else {
-                btnWord.style.background = "#111827";
-                btnWord.style.color = "#94a3b8";
-                btnWord.style.borderColor = "#334155";
-            }
-        }
-        if (contentBox) {
-            contentBox.innerHTML = PRAYER_C_TEXTS[s] || PRAYER_C_TEXTS.repent;
-            contentBox.scrollTop = 0;
-        }
-    }
-    window.selectPrayerCSubTab = selectPrayerCSubTab;
+    window.openCurrentDarkPrayerMusicChange = openCurrentDarkPrayerMusicChange;
 
     function applyPrayerDarkModeUI() {
         const isDark = localStorage.getItem("yetalk_prayer_dark_mode") !== "false";
-        const theme = getPrayerRoomTheme();
         const modal = document.getElementById("dailyRepentVictoryModal");
         const btn = document.getElementById("btnPrayerDarkModeToggle");
         const crossBox = document.getElementById("prayerDarkCrossBox");
-        const crossPath = document.getElementById("prayerDarkCrossPath");
-        const crossSvg = document.getElementById("prayerDarkCrossSvg");
-        const cSubRow = document.getElementById("prayerCSubMenuRow");
-        const cContentBox = document.getElementById("prayerCContentBox");
-        const clockEl = document.getElementById("prayerDarkClockDisplay");
-
         if (modal) {
             modal.classList.remove("prayer-theme-A", "prayer-theme-B", "prayer-theme-C");
-            if (isDark) {
-                modal.classList.add("prayer-dark-mode", "prayer-theme-" + theme);
-            } else {
-                modal.classList.remove("prayer-dark-mode");
-            }
+            if (isDark) modal.classList.add("prayer-dark-mode");
+            else modal.classList.remove("prayer-dark-mode");
         }
         if (btn) {
-            if (isDark) {
-                btn.style.background = "#1e293b";
-                btn.style.color = "#fef08a";
-                btn.style.borderColor = "#475569";
-                btn.style.fontSize = "13.5px";
-                btn.style.padding = "7px 10px";
-                btn.innerText = "☀️ 밝은 화면";
-            } else {
-                btn.style.background = "#0f172a";
-                btn.style.color = "#fef08a";
-                btn.style.borderColor = "#475569";
-                btn.style.fontSize = "13.5px";
-                btn.style.padding = "7px 10px";
-                btn.innerText = "골방기도실";
-            }
+            btn.style.background = isDark ? "#1e293b" : "#0f172a";
+            btn.style.color = "#fef08a";
+            btn.style.borderColor = "#475569";
+            btn.style.fontSize = "13.5px";
+            btn.style.padding = "7px 10px";
+            btn.innerText = isDark ? "☀️ 밝은 화면" : "골방기도실";
         }
-
-        // A/B/C 탭 버튼 스타일 (어두운 화면에서도 또렷하게 보이도록 명암 강화)
-        ["A", "B", "C"].forEach(k => {
-            const tb = document.getElementById("btnPrayerTheme" + k);
-            if (!tb) return;
-            const active = (theme === k);
-            if (theme === "B") {
-                tb.style.background = active ? "#dc2626" : "#f1f5f9";
-                tb.style.color = active ? "#ffffff" : "#1e293b";
-                tb.style.borderColor = active ? "#b91c1c" : "#cbd5e1";
-                tb.style.boxShadow = active ? "0 2px 8px rgba(220,38,38,0.28)" : "none";
-            } else {
-                tb.style.background = active ? (k === "C" ? "#dc2626" : "#f59e0b") : "#1e293b";
-                tb.style.color = active ? (k === "C" ? "#ffffff" : "#0f172a") : "#e2e8f0";
-                tb.style.borderColor = active ? (k === "C" ? "#f87171" : "#fef08a") : "#475569";
-                tb.style.boxShadow = active ? "0 2px 10px rgba(250,204,21,0.3)" : "none";
-            }
-        });
-
-        // 십자가 색상/크기 (A: 큰 황금 십자가, B: 큰 빨강 십자가, C: 위 작은 붉은 십자가)
         if (crossBox) {
             crossBox.style.setProperty("display", isDark ? "flex" : "none", "important");
-            crossBox.style.background = (theme === "B") ? "#ffffff" : "#000000";
-            if (theme === "C") {
-                crossBox.style.setProperty("flex", "0 0 auto", "important");
-                crossBox.style.setProperty("min-height", "0", "important");
-                crossBox.style.setProperty("padding", "6px 0 4px 0", "important");
-            } else {
-                crossBox.style.setProperty("flex", "1 1 0", "important");
-                crossBox.style.setProperty("min-height", "80px", "important");
-                crossBox.style.setProperty("padding", "4px 0", "important");
-            }
         }
-        if (crossSvg) {
-            if (theme === "C") {
-                crossSvg.style.setProperty("height", "52px", "important");
-                crossSvg.style.setProperty("max-height", "52px", "important");
-                crossSvg.style.setProperty("width", "auto", "important");
-                crossSvg.style.filter = "drop-shadow(0 0 10px rgba(220,38,38,0.55))";
-            } else if (theme === "B") {
-                crossSvg.style.removeProperty("height");
-                crossSvg.style.setProperty("max-height", "100%", "important");
-                crossSvg.style.setProperty("width", "auto", "important");
-                crossSvg.style.filter = "drop-shadow(0 4px 18px rgba(220,38,38,0.35))";
-            } else {
-                crossSvg.style.removeProperty("height");
-                crossSvg.style.setProperty("max-height", "100%", "important");
-                crossSvg.style.setProperty("width", "auto", "important");
-                crossSvg.style.filter = "drop-shadow(0 0 22px rgba(250,204,21,0.55))";
-            }
-        }
-        if (crossPath) {
-            if (theme === "B" || theme === "C") {
-                crossPath.setAttribute("fill", "#dc2626");
-                crossPath.setAttribute("stroke", "#991b1b");
-            } else {
-                crossPath.setAttribute("fill", "#fef08a");
-                crossPath.setAttribute("stroke", "#f59e0b");
-            }
-        }
-
-        // C 모드 전용 회개 기도 / 말씀 기도 가로 메뉴 & 내용
-        if (cSubRow) cSubRow.style.display = (isDark && theme === "C") ? "grid" : "none";
-        if (cContentBox) cContentBox.style.display = (isDark && theme === "C") ? "block" : "none";
-        if (isDark && theme === "C") {
-            selectPrayerCSubTab(localStorage.getItem("yetalk_prayer_c_sub") || "repent");
-        }
-
-        // 시계 색상
-        if (clockEl) {
-            clockEl.style.color = (theme === "B") ? "#b91c1c" : "#fef08a";
-        }
-
-        updatePrayerDarkLiveIndicator();
+        updatePrayerDarkTopChangeBtnLabel();
         updateDarkPrayerModeButtonsUI();
         updatePrayerTimerHourMinute();
     }
     window.applyPrayerDarkModeUI = applyPrayerDarkModeUI;
-
-    function updatePrayerDarkLiveIndicator() {
-        const theme = getPrayerRoomTheme();
-        const lightBtn = document.getElementById("btnPrayerDarkBottomLight");
-        const minEl = document.getElementById("dispPrayerDarkMinutes");
-        const inviteBtn = document.getElementById("btnPrayerDarkKakaoInvite");
-        if (theme === "B") {
-            if (lightBtn) {
-                lightBtn.style.background = "#ffffff";
-                lightBtn.style.borderColor = "#fca5a5";
-                lightBtn.style.color = "#b91c1c";
-            }
-            if (minEl) {
-                minEl.style.background = "#ffffff";
-                minEl.style.borderColor = "#fca5a5";
-                minEl.style.color = "#b91c1c";
-            }
-            if (inviteBtn) {
-                inviteBtn.style.background = "#ffffff";
-                inviteBtn.style.borderColor = "#fca5a5";
-                inviteBtn.style.color = "#b91c1c";
-            }
-        } else {
-            if (lightBtn) {
-                lightBtn.style.background = "#111827";
-                lightBtn.style.borderColor = "#334155";
-                lightBtn.style.color = "#94a3b8";
-            }
-            if (minEl) {
-                minEl.style.background = "#111827";
-                minEl.style.borderColor = "#334155";
-                minEl.style.color = "#94a3b8";
-            }
-            if (inviteBtn) {
-                inviteBtn.style.background = "#111827";
-                inviteBtn.style.borderColor = "#334155";
-                inviteBtn.style.color = "#94a3b8";
-            }
-        }
-    }
-    window.updatePrayerDarkLiveIndicator = updatePrayerDarkLiveIndicator;
 
     function togglePrayerDarkMode() {
         const next = localStorage.getItem("yetalk_prayer_dark_mode") !== "true";
@@ -28758,7 +28586,6 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
 
     function updateDarkPrayerModeButtonsUI() {
-        const theme = (typeof getPrayerRoomTheme === "function") ? getPrayerRoomTheme() : "A";
         const map = {
             quiet: document.getElementById("btnDarkPrayQuiet"),
             meditate: document.getElementById("btnDarkPrayMeditate"),
@@ -28768,32 +28595,19 @@ window.openLiveWorshipView = openLiveWorshipView;
             const b = map[k];
             if (!b) return;
             const isActive = (_activeDarkPrayerMode === k && isDailyRepentPlaying);
-            if (theme === "B") {
-                if (isActive) {
-                    b.style.background = "#fef2f2";
-                    b.style.color = "#dc2626";
-                    b.style.borderColor = "#dc2626";
-                    b.style.boxShadow = "0 1px 4px rgba(220,38,38,0.16)";
-                } else {
-                    b.style.background = "#ffffff";
-                    b.style.color = "#475569";
-                    b.style.borderColor = "#e2e8f0";
-                    b.style.boxShadow = "none";
-                }
+            if (isActive) {
+                b.style.background = "#1e293b";
+                b.style.color = "#fde68a";
+                b.style.borderColor = "#a16207";
+                b.style.boxShadow = "none";
             } else {
-                if (isActive) {
-                    b.style.background = "#1e293b";
-                    b.style.color = "#fde68a";
-                    b.style.borderColor = "#a16207";
-                    b.style.boxShadow = "none";
-                } else {
-                    b.style.background = "#111827";
-                    b.style.color = "#94a3b8";
-                    b.style.borderColor = "#334155";
-                    b.style.boxShadow = "none";
-                }
+                b.style.background = "#111827";
+                b.style.color = "#94a3b8";
+                b.style.borderColor = "#334155";
+                b.style.boxShadow = "none";
             }
         });
+        if (typeof updatePrayerDarkTopChangeBtnLabel === "function") updatePrayerDarkTopChangeBtnLabel();
     }
 
     function selectDarkPrayerMode(mode) {
@@ -29138,7 +28952,10 @@ window.openLiveWorshipView = openLiveWorshipView;
     }
     window.saveAllPrayerTrackUrls = saveAllPrayerTrackUrls;
 
-    function openAdminChangePrayerMusicModal() {
+    function openAdminChangePrayerMusicModal(trackOverride) {
+        if (trackOverride && [1, 2, 3].includes(Number(trackOverride))) {
+            modalEditingTrack = Number(trackOverride);
+        }
         const modal = document.getElementById("modalDailyRepentMusicChange");
         renderPrayerMusicTracksList();
         if (modal) {
@@ -30693,29 +30510,8 @@ window.openLiveWorshipView = openLiveWorshipView;
                 display: grid !important;
                 margin: 0 auto 2px auto !important;
             }
-            #dailyRepentVictoryModal.prayer-dark-mode #prayerThemeTabRow {
-                display: grid !important;
-            }
-            #dailyRepentVictoryModal.prayer-dark-mode #prayerDarkClockDisplay {
-                display: block !important;
-            }
-            /* B 기도실: 하얀 바탕 + 빨간색 포인트 */
-            #dailyRepentVictoryModal.prayer-dark-mode.prayer-theme-B,
-            #dailyRepentVictoryModal.prayer-dark-mode.prayer-theme-B #prayerRoomInnerBox,
-            #dailyRepentVictoryModal.prayer-dark-mode.prayer-theme-B #prayerRoomScrollBody,
-            #dailyRepentVictoryModal.prayer-dark-mode.prayer-theme-B #prayerDarkCrossBox {
-                background: #ffffff !important;
-                color: #0f172a !important;
-            }
-            #dailyRepentVictoryModal.prayer-dark-mode.prayer-theme-B #btnPrayerAmenSubmit {
-                background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
-                color: #ffffff !important;
-                border: none !important;
-                box-shadow: 0 3px 10px rgba(220,38,38,0.28) !important;
-            }
-            #dailyRepentVictoryModal.prayer-dark-mode.prayer-theme-B .prayer-admob-footer {
-                background: #f8fafc !important;
-                border-top-color: #e2e8f0 !important;
+            #dailyRepentVictoryModal.prayer-dark-mode #prayerDarkTopMusicBar {
+                display: flex !important;
             }
         </style>
         <div id="prayerRoomInnerBox" style="width:100%; height:100%; max-width:680px; margin:0 auto; background:#ffffff; display:flex; flex-direction:column; overflow:hidden; box-sizing:border-box;">
@@ -30781,26 +30577,17 @@ window.openLiveWorshipView = openLiveWorshipView;
                     </div>
                 </div>
 
-                <!-- 🌟 [사용자 요청] A/B/C 기도실 상단 전환 탭 -->
-                <div id="prayerThemeTabRow" style="display:none; width:100%; max-width:340px; margin:max(14px, env(safe-area-inset-top, 14px)) auto 6px auto; grid-template-columns:repeat(3, 1fr); gap:8px; flex-shrink:0; position:relative; z-index:3;">
-                    <button type="button" id="btnPrayerThemeA" onclick="event.stopPropagation(); selectPrayerRoomTheme('A')" style="background:#f59e0b; color:#0f172a; border:1.5px solid #fef08a; border-radius:999px; padding:8px 4px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap;">A 기도실</button>
-                    <button type="button" id="btnPrayerThemeB" onclick="event.stopPropagation(); selectPrayerRoomTheme('B')" style="background:#1e293b; color:#e2e8f0; border:1.5px solid #475569; border-radius:999px; padding:8px 4px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap;">B 기도실</button>
-                    <button type="button" id="btnPrayerThemeC" onclick="event.stopPropagation(); selectPrayerRoomTheme('C')" style="background:#1e293b; color:#e2e8f0; border:1.5px solid #475569; border-radius:999px; padding:8px 4px; font-size:13.5px; font-weight:950; cursor:pointer; white-space:nowrap;">C 기도실</button>
+                <!-- 🌟 [사용자 요청] 제일 위 기도음악 변경 버튼 1개 (선택된 기도모드에 맞춰 변경/원상복구) -->
+                <div id="prayerDarkTopMusicBar" style="display:none; width:100%; max-width:340px; margin:max(12px, env(safe-area-inset-top, 12px)) auto 4px auto; justify-content:center; flex-shrink:0; position:relative; z-index:3;">
+                    <button type="button" id="btnPrayerDarkTopMusicChange" onclick="event.stopPropagation(); openCurrentDarkPrayerMusicChange();" style="background:#111827; color:#e2e8f0; border:1px solid #334155; border-radius:999px; padding:7px 18px; font-size:13px; font-weight:850; cursor:pointer; white-space:nowrap;">🎵 조용한 기도음악 변경</button>
                 </div>
 
-                <!-- 🌟 [사용자 요청] 기도실 십자가 (A: 큰 황금, B: 큰 빨강, C: 위 작은 붉은 십자가) -->
+                <!-- 🌟 [사용자 요청] 기도실 십자가 (검은 바탕 + 큰 황금 십자가) -->
                 <div id="prayerDarkCrossBox" style="display:none; flex:1; width:100%; min-height:240px; margin:4px 0; background:#000000; align-items:center; justify-content:center; flex-direction:column; position:relative; z-index:2; box-sizing:border-box;">
                     <svg id="prayerDarkCrossSvg" viewBox="0 0 100 150" style="width:min(58vw, 215px); height:auto; max-height:325px; filter:drop-shadow(0 0 22px rgba(250,204,21,0.55));">
                         <path id="prayerDarkCrossPath" d="M 41,4 L 59,4 L 59,42 L 92,42 L 92,60 L 59,60 L 59,146 L 41,146 L 41,60 L 8,60 L 8,42 L 41,42 Z" fill="#fef08a" stroke="#f59e0b" stroke-width="1.5" />
                     </svg>
                 </div>
-
-                <!-- 🌟 [사용자 요청] C 기도실 전용 가로 메뉴 (회개 기도 · 말씀 기도) 및 기도문 내용 -->
-                <div id="prayerCSubMenuRow" style="display:none; width:100%; max-width:340px; margin:4px auto 8px auto; grid-template-columns:1fr 1fr; gap:8px; flex-shrink:0; position:relative; z-index:3;">
-                    <button type="button" id="btnPrayerCRepent" onclick="event.stopPropagation(); selectPrayerCSubTab('repent')" style="background:linear-gradient(135deg, #991b1b, #dc2626); color:#ffffff; border:1.5px solid #f87171; border-radius:10px; padding:9px 8px; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap;">회개 기도</button>
-                    <button type="button" id="btnPrayerCWord" onclick="event.stopPropagation(); selectPrayerCSubTab('word')" style="background:#111827; color:#94a3b8; border:1.5px solid #334155; border-radius:10px; padding:9px 8px; font-size:14px; font-weight:950; cursor:pointer; white-space:nowrap;">말씀 기도</button>
-                </div>
-                <div id="prayerCContentBox" style="display:none; width:100%; max-width:340px; flex:1 1 0; min-height:110px; overflow-y:auto; margin:0 auto 8px auto; background:#0b1120; border:1px solid #334155; border-radius:14px; padding:14px 16px; color:#e2e8f0; font-size:15px; font-weight:700; line-height:1.75; word-break:keep-all; box-sizing:border-box; position:relative; z-index:2;"></div>
 
                 <!-- 대제목: [사용자 요청] 강력한 회개와 믿음 선포 기도문 -->
                 <div id="prayerRoomBodyTitleWrap" style="text-align:center; padding-bottom:10px; border-bottom:1.5px solid #e2e8f0; margin-bottom:14px;">
@@ -30864,9 +30651,6 @@ window.openLiveWorshipView = openLiveWorshipView;
                     </div>
                 </div>
 
-                <!-- 🌟 [사용자 요청] 십자가 아래 시계 표시 -->
-                <div id="prayerDarkClockDisplay" style="display:none; text-align:center; font-size:30px; font-weight:950; color:#fef08a; letter-spacing:-0.5px; font-variant-numeric:tabular-nums; margin:2px auto 8px auto; flex-shrink:0;">오전 9:00</div>
-
                 <!-- 하단 은혜의 확인 버튼 (감사게시판 자동 연동) -->
                 <div style="display:flex; justify-content:center; margin-top:6px; padding-bottom:4px;">
                     <button type="button" id="btnPrayerAmenSubmit" onclick="submitDailyRepentAmenToThanksBoard()" style="height:48px; width:100%; max-width:340px; background:linear-gradient(135deg, #1d4ed8, #1e3a8a); color:#ffffff; border:none; border-radius:12px; font-size:15.5px; font-weight:950; cursor:pointer; box-shadow:0 3px 12px rgba(29,78,216,0.35); display:inline-flex; align-items:center; justify-content:center; gap:6px;" title="감사게시판에 아멘 결단 등록">
@@ -30874,11 +30658,10 @@ window.openLiveWorshipView = openLiveWorshipView;
                     </button>
                 </div>
 
-                <!-- 🌟 [사용자 요청] 골방기도실 하단 1줄: [☀️ 밝은 화면] · [0분] · [💬 기도초청] -->
+                <!-- 🌟 [사용자 요청] 아멘 버튼 아래 1줄: [좌측: 기도시간(0분)] · [우측: 현재 시계] -->
                 <div id="prayerDarkBottomRow" style="display:none; width:100%; max-width:340px; margin:4px auto 6px auto; align-items:center; justify-content:space-between; gap:8px; box-sizing:border-box;">
-                    <button type="button" id="btnPrayerDarkBottomLight" onclick="event.stopPropagation(); togglePrayerDarkMode();" style="background:#111827; color:#94a3b8; border:1px solid #334155; border-radius:999px; padding:7px 12px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;"><span>☀️ 밝은 화면</span></button>
-                    <span id="dispPrayerDarkMinutes" style="font-size:13.5px; font-weight:850; color:#94a3b8; background:#111827; border:1px solid #334155; padding:6px 12px; border-radius:999px; white-space:nowrap; line-height:1.15;">0분</span>
-                    <button type="button" id="btnPrayerDarkKakaoInvite" onclick="event.stopPropagation(); sharePrayerDarkRoomKakao();" style="background:#111827; color:#94a3b8; border:1px solid #334155; border-radius:999px; padding:7px 14px; font-size:12.5px; font-weight:800; cursor:pointer; display:inline-flex; align-items:center; gap:5px; white-space:nowrap;">💬 기도초청</button>
+                    <span id="dispPrayerDarkMinutes" style="font-size:14px; font-weight:900; color:#e2e8f0; background:#111827; border:1px solid #334155; padding:7px 14px; border-radius:999px; white-space:nowrap; line-height:1.15;">0분</span>
+                    <span id="prayerDarkClockDisplay" style="font-size:16px; font-weight:950; color:#fef08a; background:#111827; border:1px solid #334155; padding:7px 14px; border-radius:999px; white-space:nowrap; line-height:1.15; font-variant-numeric:tabular-nums;">오전 9:00</span>
                 </div>
 
                 <!-- 🌟 [사용자 요청] 골방기도실 하단 동그라미 3버튼: [조용한 기도] · [묵상 기도] · [뜨거운 기도] -->
