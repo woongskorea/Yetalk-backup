@@ -21066,7 +21066,7 @@ ${inviteUrl}`;
     function normalizeChurchKey(cName, pName) {
         const cleanChurch = (cName || "").replace(/\s+/g, '').toLowerCase();
         const cleanPastor = (pName || "").replace(/\s+/g, '').replace(/^(담임)?목사님?/g, '').replace(/(담임)?목사(님)?$/g, '').toLowerCase();
-        if (cleanChurch.includes("부산제일") && (!cleanPastor || cleanPastor.includes("정찬석") || cleanPastor.startsWith("정찬"))) {
+        if (cleanChurch.includes("부산제일") && cleanPastor.includes("정찬석")) {
             return "부산제일감리교회_정찬석";
         }
         return cleanChurch + "_" + cleanPastor;
@@ -26964,19 +26964,18 @@ window.openLiveWorshipView = openLiveWorshipView;
         };
 
         try {
-            // 🌟 동일 교회(예: 부산제일감리교회 + 정찬석/정찬석목사/공백 등) 기존 분산 문서 모두 통합 병합
+            // 🌟 동일 교회(예: 부산제일감리교회/부산제일교회 + 정찬석/정찬석목사 등) 기존 분산 문서 통합 병합 (단, 담임목사 정찬석이 반드시 일치할 때만)
             if (typeof collection === "function" && typeof getDocs === "function") {
-                const churchPrefix = churchKey.split("_")[0] || "";
-                const isBusan = churchKey.includes("부산제일");
+                const isBusanJeong = (churchKey === "부산제일감리교회_정찬석");
                 getDocs(collection(db, "yetalk_church_members")).then((qSnap) => {
                     const combined = [];
                     qSnap.forEach((d) => {
                         const dId = (d.id || "").replace(/\s+/g, "").toLowerCase();
                         const dData = d.data() || {};
                         const dChurch = (dData.churchName || "").replace(/\s+/g, "").toLowerCase();
-                        const matched = isBusan
-                            ? (dId.includes("부산제일") || dChurch.includes("부산제일"))
-                            : (churchPrefix && (dId.startsWith(churchPrefix + "_") || dChurch === churchPrefix));
+                        const matched = isBusanJeong
+                            ? ((dId.includes("부산제일") || dChurch.includes("부산제일")) && dId.includes("정찬석"))
+                            : (dId === churchKey.replace(/\s+/g, "").toLowerCase());
                         if (matched && Array.isArray(dData.members)) {
                             combined.push(...dData.members);
                         }
@@ -27367,7 +27366,7 @@ window.openLiveWorshipView = openLiveWorshipView;
     function normalizeChurchKey(cName, pName) {
         const cleanChurch = (cName || "").replace(/\s+/g, '').toLowerCase();
         const cleanPastor = (pName || "").replace(/\s+/g, '').replace(/^(담임)?목사님?/g, '').replace(/(담임)?목사(님)?$/g, '').toLowerCase();
-        if (cleanChurch.includes("부산제일") && (!cleanPastor || cleanPastor.includes("정찬석") || cleanPastor.startsWith("정찬"))) {
+        if (cleanChurch.includes("부산제일") && cleanPastor.includes("정찬석")) {
             return "부산제일감리교회_정찬석";
         }
         return cleanChurch + "_" + cleanPastor;
