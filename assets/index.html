@@ -5688,7 +5688,12 @@
         }
     </style>
 </head>
-<body class="home-simple-mode">
+<body class="home-simple-mode app-boot-hide">
+    <style>
+        body.app-boot-hide #portalBody { opacity: 0; }
+        #portalBody { transition: opacity 0.12s ease-out; }
+    </style>
+    <script>setTimeout(function(){ document.body && document.body.classList.remove("app-boot-hide"); }, 350);</script>
 
 <div class="yetalk-pc-layout-wrapper">
     <!-- 🌟 [사용자 요청] 좌측 광고 날개 (PC 230px, 모바일에서는 display:none) -->
@@ -5943,18 +5948,16 @@
         <article class="goodnews-large-card" id="goodnewsCard" style="border-color:#cbd5e1; box-shadow:0 2px 10px rgba(15,23,42,0.04);">
             <div class="goodnews-header" style="margin-bottom:2px;">
                 <button type="button" class="goodnews-badge" id="gnBadge" onclick="cycleTodayBiblicalTimeSlots()" style="width:100%; min-height:40px; box-sizing:border-box; background:linear-gradient(135deg, #166534 0%, #14532d 100%); color:#f8fafc; font-size:14px; font-weight:900; padding:10px 10px; border-radius:12px; border:1px solid #86efac; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 6px rgba(22,101,52,0.16); user-select:none; -webkit-user-select:none; touch-action:manipulation; white-space:nowrap; overflow:hidden;" title="터치 시 오늘 지나온 3시간대 말씀 순환 둘러보기">
-                    <span id="dispBiblicalTimeHeader" style="letter-spacing:-0.4px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:inline-block; width:100%;">제6시 (12~15시) · 베드로의 정오 기도 (현재)</span>
+                    <span id="dispBiblicalTimeHeader" style="letter-spacing:-0.4px; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:inline-block; width:100%;"></span>
                 </button>
             </div>
 
-            <div class="goodnews-text" id="gnText" style="padding:2px 2px 4px 2px; margin-top:2px; line-height:1.68; font-size:19.5px;">
-                “두려워하지 말라 내가 너와 함께 함이라 놀라지 말라 나는 네 하나님이 됨이라”
-            </div>
+            <div class="goodnews-text" id="gnText" style="padding:2px 2px 4px 2px; margin-top:2px; line-height:1.68; font-size:19.5px;"></div>
             <!-- 🌟 [사용자 요청] 좌측 작은 말씀전달 네모 박스 + 우측 본문 장절 ➔ (말씀예배 제거해 공간 절약) -->
             <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px; margin-bottom:0;">
                 <button type="button" onclick="shareHourlyVerseKakao()" title="이 시간의 성경 시간대 말씀 카톡 전달" style="background:#fef9c3; border:1px solid #eab308; color:#713f12; font-size:12px; font-weight:900; padding:6px 10px; border-radius:8px; cursor:pointer; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; flex-shrink:0;">💬 말씀 전달</button>
                 <button type="button" class="btn-verse-circle" id="btnGoodnewsVerseAction" onclick="openGoodnewsMeditationModal()" title="성경 본문 보기" style="background:#ffffff; border:1.5px solid #16a34a; color:#166534; font-size:13.5px; font-weight:900; padding:5.5px 14px; border-radius:20px; cursor:pointer; box-shadow:none; display:inline-flex; align-items:center; gap:5px; transition:all 0.15s ease; white-space:nowrap;">
-                    <span id="gnRefText" style="color:#0f172a; font-weight:900; font-size:14px; letter-spacing:-0.2px;">이사야 41:10</span>
+                    <span id="gnRefText" style="color:#0f172a; font-weight:900; font-size:14px; letter-spacing:-0.2px;"></span>
                     <span style="color:#166534; font-weight:900; font-size:13px;">➔</span>
                 </button>
             </div></article>
@@ -21063,6 +21066,9 @@ ${inviteUrl}`;
     function normalizeChurchKey(cName, pName) {
         const cleanChurch = (cName || "").replace(/\s+/g, '').toLowerCase();
         const cleanPastor = (pName || "").replace(/\s+/g, '').replace(/^(담임)?목사님?/g, '').replace(/(담임)?목사(님)?$/g, '').toLowerCase();
+        if (cleanChurch.includes("부산제일") && (!cleanPastor || cleanPastor.includes("정찬석") || cleanPastor.startsWith("정찬"))) {
+            return "부산제일감리교회_정찬석";
+        }
         return cleanChurch + "_" + cleanPastor;
     }
     window.normalizeChurchKey = normalizeChurchKey;
@@ -21862,7 +21868,7 @@ ${inviteUrl}`;
         try {
             const churchName = localStorage.getItem("yetalk_church_name") || "부산제일감리교회";
             const pastorName = localStorage.getItem("yetalk_pastor_name") || "";
-            const churchKey = localStorage.getItem("yetalk_church_key") || normalizeChurchKey(churchName, pastorName);
+            const churchKey = normalizeChurchKey(churchName, pastorName);
 
             // 🌟 [사용자 요청] 내 정보 및 담임목사님 정보를 즉시 클라우드에 자동 등록/동기화하여 서로의 폰에서 즉각 보이도록 보장!
             const myName = (localStorage.getItem("yetalk_user_name") || "").trim();
@@ -21894,7 +21900,7 @@ ${inviteUrl}`;
         window._renderChristianFriendsModalContent = _renderChristianFriendsModalContent;
         const churchName = localStorage.getItem("yetalk_church_name") || "부산제일감리교회";
         const pastorName = localStorage.getItem("yetalk_pastor_name") || "";
-        const churchKey = localStorage.getItem("yetalk_church_key") || normalizeChurchKey(churchName, pastorName);
+        const churchKey = normalizeChurchKey(churchName, pastorName);
 
         const badge = document.getElementById("txtFriendChurchNameBadge");
         if (badge) badge.innerText = churchName;
@@ -26709,13 +26715,16 @@ window.openLiveWorshipView = openLiveWorshipView;
 
     window.addEventListener("DOMContentLoaded", () => {
         updateChristianHeaderUI();
+        requestAnimationFrame(() => {
+            document.body && document.body.classList.remove("app-boot-hide");
+        });
     });
     </script>
 
 <script type="module">
-    import { db, doc, getDoc, setDoc, onSnapshot, serverTimestamp } from "./firebase.js";
+    import { db, doc, getDoc, setDoc, onSnapshot, collection, getDocs, serverTimestamp } from "./firebase.js";
     window.yetalkDb = db;
-    window.yetalkFs = { doc, getDoc, setDoc, onSnapshot, serverTimestamp };
+    window.yetalkFs = { doc, getDoc, setDoc, onSnapshot, collection, getDocs, serverTimestamp };
     console.log("Yetalk Index Firebase Firestore module initialized.");
 
     // 🌟 [사용자 요청] 컴퓨터 ↔ 핸드폰 성경 통독 진도 실시간 클라우드 동기화
@@ -26916,52 +26925,73 @@ window.openLiveWorshipView = openLiveWorshipView;
     let _churchMemberUnsubscribe = null;
     function syncChurchMembersFromCloud(churchKey) {
         if (!db || !doc || !onSnapshot || !churchKey) return;
+        const mergeMembersList = (cloudList) => {
+            if (!Array.isArray(cloudList) || cloudList.length === 0) return;
+            const filtered = cloudList.filter(m => {
+                const name = typeof m === 'string' ? m : (m.nameOrId || m.name || '');
+                const norm = name.replace(/\s+/g, '').toLowerCase();
+                if (norm === 'furaha' || norm === 'furaha김') return false;
+                return !["정 권사", "김 성도", "박 사무사역", "정권사", "김성도", "박사무사역", "사무사역"].some(d => name.replace(/\s+/g, '') === d.replace(/\s+/g, ''));
+            });
+            if (filtered.length === 0) return;
+            let churchMap = {};
+            try { churchMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}"); } catch(e) { churchMap = {}; }
+            if (!churchMap[churchKey]) churchMap[churchKey] = { members: [] };
+            if (!Array.isArray(churchMap[churchKey].members)) churchMap[churchKey].members = [];
+
+            filtered.forEach(cm => {
+                const cmName = typeof cm === 'string' ? cm : (cm.nameOrId || cm.name || '');
+                const cmClean = (typeof getCleanPersonName === 'function') ? getCleanPersonName(cmName) : cmName.replace(/\s+/g, '');
+                if (cmName && !churchMap[churchKey].members.some(m => m.nameOrId === cmName || ((typeof getCleanPersonName === 'function') && getCleanPersonName(m.nameOrId) === cmClean))) {
+                    churchMap[churchKey].members.push(typeof cm === 'string' ? { nameOrId: cm, role: '성도' } : cm);
+                }
+                try {
+                    const cmRole = cm.role || "";
+                    if (cmRole && cmName) {
+                        syncMemberToChurchIntroData(churchName, pastorName, cmName, cmRole);
+                        const myName = (localStorage.getItem("yetalk_user_name") || "").trim();
+                        if (myName && getCleanPersonName(cmName) === getCleanPersonName(myName)) {
+                            localStorage.setItem("yetalk_church_role", cmRole);
+                            localStorage.setItem("yetalkChurchRole", cmRole);
+                        }
+                    }
+                } catch(e) {}
+            });
+            localStorage.setItem("yetalk_registered_churches", JSON.stringify(churchMap));
+            if (typeof window._renderChristianFriendsModalContent === "function") {
+                window._renderChristianFriendsModalContent();
+            }
+        };
+
         try {
+            // 🌟 동일 교회(예: 부산제일감리교회 + 정찬석/정찬석목사/공백 등) 기존 분산 문서 모두 통합 병합
+            if (typeof collection === "function" && typeof getDocs === "function") {
+                const churchPrefix = churchKey.split("_")[0] || "";
+                const isBusan = churchKey.includes("부산제일");
+                getDocs(collection(db, "yetalk_church_members")).then((qSnap) => {
+                    const combined = [];
+                    qSnap.forEach((d) => {
+                        const dId = (d.id || "").replace(/\s+/g, "").toLowerCase();
+                        const dData = d.data() || {};
+                        const dChurch = (dData.churchName || "").replace(/\s+/g, "").toLowerCase();
+                        const matched = isBusan
+                            ? (dId.includes("부산제일") || dChurch.includes("부산제일"))
+                            : (churchPrefix && (dId.startsWith(churchPrefix + "_") || dChurch === churchPrefix));
+                        if (matched && Array.isArray(dData.members)) {
+                            combined.push(...dData.members);
+                        }
+                    });
+                    if (combined.length > 0) mergeMembersList(combined);
+                }).catch(() => {});
+            }
+
             const memberDocRef = doc(db, "yetalk_church_members", churchKey);
             if (typeof _churchMemberUnsubscribe === "function") {
                 _churchMemberUnsubscribe();
             }
             _churchMemberUnsubscribe = onSnapshot(memberDocRef, (snap) => {
                 if (snap.exists() && snap.data() && Array.isArray(snap.data().members)) {
-                    let cloudList = snap.data().members;
-                    // 🌟 가짜 샘플 교우 완전 필터링
-                    cloudList = cloudList.filter(m => {
-                        const name = typeof m === 'string' ? m : (m.nameOrId || m.name || '');
-                        const norm = name.replace(/\s+/g, '').toLowerCase();
-                        if (norm === 'furaha' || norm === 'furaha김') return false;
-                        return !["정 권사", "김 성도", "박 사무사역", "정권사", "김성도", "박사무사역", "사무사역"].some(d => name.replace(/\s+/g, '') === d.replace(/\s+/g, ''));
-                    });
-                    if (cloudList.length > 0) {
-                        let churchMap = {};
-                        try {
-                            churchMap = JSON.parse(localStorage.getItem("yetalk_registered_churches") || "{}");
-                        } catch(e) { churchMap = {}; }
-                        if (!churchMap[churchKey]) churchMap[churchKey] = { members: [] };
-                        if (!Array.isArray(churchMap[churchKey].members)) churchMap[churchKey].members = [];
-                        
-                        cloudList.forEach(cm => {
-                            if (!churchMap[churchKey].members.some(m => m.nameOrId === cm.nameOrId)) {
-                                churchMap[churchKey].members.push(cm);
-                            }
-                            try {
-                                const cmRole = cm.role || "";
-                                const cmName = cm.nameOrId || cm.name || "";
-                                if (cmRole && cmName) {
-                                    syncMemberToChurchIntroData(churchName, pastorName, cmName, cmRole);
-                                    // 🌟 관리자가 직분을 변경한 경우 본인 기기 회원정보 직분도 자동 동기화
-                                    const myName = (localStorage.getItem("yetalk_user_name") || "").trim();
-                                    if (myName && getCleanPersonName(cmName) === getCleanPersonName(myName)) {
-                                        localStorage.setItem("yetalk_church_role", cmRole);
-                                        localStorage.setItem("yetalkChurchRole", cmRole);
-                                    }
-                                }
-                            } catch(e) {}
-                        });
-                        localStorage.setItem("yetalk_registered_churches", JSON.stringify(churchMap));
-                        if (typeof window._renderChristianFriendsModalContent === "function") {
-                            window._renderChristianFriendsModalContent();
-                        }
-                    }
+                    mergeMembersList(snap.data().members);
                 } else if (churchKey.includes("부산제일")) {
                     const busanDefaults = [
                         { nameOrId: "정찬석 목사", role: "담임목사" },
@@ -27337,6 +27367,9 @@ window.openLiveWorshipView = openLiveWorshipView;
     function normalizeChurchKey(cName, pName) {
         const cleanChurch = (cName || "").replace(/\s+/g, '').toLowerCase();
         const cleanPastor = (pName || "").replace(/\s+/g, '').replace(/^(담임)?목사님?/g, '').replace(/(담임)?목사(님)?$/g, '').toLowerCase();
+        if (cleanChurch.includes("부산제일") && (!cleanPastor || cleanPastor.includes("정찬석") || cleanPastor.startsWith("정찬"))) {
+            return "부산제일감리교회_정찬석";
+        }
         return cleanChurch + "_" + cleanPastor;
     }
 
